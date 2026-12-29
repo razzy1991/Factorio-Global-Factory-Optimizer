@@ -10,7 +10,9 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 ### Graphical Preview 0.1 backend coordination
 
-Private exports relative to `../Factorio Railway Optimizer/` (see `experimental/gfoe/extract.py`):
+[PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11) publishes the [0.1 contract](experimental/gfoe/API.md) for Claude before implementation. Use port 8765, exclusive bounds, terrain rectangles, and read the full plan alongside `error` on HTTP 422.
+
+Private exports relative to `../Factorio Railway Optimizer/Factorio Railway Optimizer/` (see `experimental/gfoe/extract.py`):
 developed `bridge/factory-bridge-v0.15.1/exports/nauvis-2538765433-t17738166-2/map.json`
 and lightly built `map.json`. Keep exports and derived map data local.
 

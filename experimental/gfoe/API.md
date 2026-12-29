@@ -6,6 +6,12 @@ Base URL `http://127.0.0.1:8765`. Send UTF-8 JSON with Content-Type application/
 Local HTTP frontends on localhost or 127.0.0.1 can use CORS including OPTIONS.
 The server reads request bodies only. No paths, saves, deployment or persistent state.
 
+Preview limits for this synchronous local service are 64 MiB per request, map
+dimensions up to 32,768 tiles each and 64 million tiles total, 64 rectangles per
+option and 10,000 new machines including production reserves. Use finite rates
+with up to 80 characters and decimal exponents between -30 and 30. Values outside
+these limits return HTTP 400. Unknown planning options are rejected.
+
 ## GET /api/health
 
 HTTP 200 `{"version":"0.1","status":"ok"}`.
@@ -17,7 +23,8 @@ and older chunk exports with coarse water cells use these fields.
 
 - `bounds: {left_top: Point, right_bottom: Point}`, `Point = {x:int,y:int}`.
 - `generated_chunks: Point[]` in **chunk** units (32 × 32). Only these chunks
-  within the bounds can provide known land. Omitted chunks stay unknown.
+  within the bounds can provide known land. Omitted chunks stay unknown. Both
+  the bridge's empty arrays and empty Lua objects mean no entries.
 - `water_runs: {x:int,y:int,n:positive int}[]` horizontal runs in tiles, or
   `water_cells: Point[]` with `cell_size: positive int` for coarse exports.
   A coarse cell blocks its whole square when runs are unavailable. Include an
@@ -89,6 +96,9 @@ never inferred from map entities. The site lists identify clear areas the player
 can reuse or expand into. Full containment wins in order of reuse, expansion,
 new construction. No preference overrides protection. No redevelopment.
 Site costs use construction 20%, logistics 35%, space 15%, expandability 30%.
+The respective estimates are clearing fraction, distance to linked supply or
+placed districts, distance to the group center and occupied fraction of an
+eight-tile surrounding strip. Only the footprint itself reserves land.
 
 - HTTP 200 `complete` means feasible production and every required new footprint
   placed. `partial` means feasible production with one or more missing sites,

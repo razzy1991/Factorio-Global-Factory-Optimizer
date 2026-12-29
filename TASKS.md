@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Production Planner v0.1 (solo) | Codex | Working | codex/production-district-v01 | experimental/gfoe production planner, tests, CI, report, TASKS.md, MASTER.md | Implement nominal recipes, capacity and plan output. Start: `67ee79f` |
+| Production Planner v0.1 (solo) | Codex | Review | codex/production-district-v01 | experimental/gfoe production planner, tests, CI, report, TASKS.md, MASTER.md | Harry reviews [PR #8](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/8) and [results](GFOE_PRODUCTION_V0.1_REPORT.md). Start: `67ee79f` |
 
 ## Not started
 

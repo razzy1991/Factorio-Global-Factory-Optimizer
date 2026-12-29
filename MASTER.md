@@ -1,6 +1,16 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · fresh-clone test trial finished (in review)
+## Current - 2026-12-29 · Production Planner v0.1 (Review)
+
+[PR #8](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/8) · [Report, example and replay](GFOE_PRODUCTION_V0.1_REPORT.md). Solo Codex milestone from `67ee79f` after PR #7 merged. The roadmap recipe deferral was lifted for this scope only. The standalone planner uses declared capacity and 12 base recipes. Both ore limits constrain the example to 40 of 60 nominal packs/min for each science type. Existing optimizer behavior is unchanged.
+
+All 12 new tests passed. Fresh clone across all seven modules had 37 passes and 12 private-input skips. With matching pinned releases and local fixtures all 49 passed. No Factorio verification. Stop for Harry's review.
+
+### Approved direction for Production Planner v0.2
+
+Use hierarchical districts of expandable modules. Weights are cost 20, logistics 35, space 15 and expandability 30. Prefer reuse, then expand, construct and finally redevelop. Redevelopment requires player approval. Direction only. Implementation needs separate approval.
+
+## Previous checkpoint - 2026-12-29 · fresh-clone test trial finished
 
 [PR #6](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/6) (Claude Code) was merged. PR #5 (Codex) was not merged. A synthetic test now fails if `locks()` stops checking `fixture_sha256`: it uses the same dataset name with different replay contents, and was seen to fail with the check removed. All 37 GFOE tests passed with the private inputs, none skipped. No production code changes. Stop for Harry's review.
 

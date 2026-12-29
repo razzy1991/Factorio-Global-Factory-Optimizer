@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GFOE Graphical Preview 0.1</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/app.mjs"></script>
+</head>
+<body>
+  <header>
+    <h1>GFOE <span>Graphical Preview 0.1</span></h1>
+    <div id="health" role="status"></div>
+    <div class="spacer"></div>
+    <label class="check"><input type="checkbox" id="demo-mode"> Demo mode</label>
+    <select id="scenario" aria-label="Demo scenario" hidden></select>
+    <button id="export" disabled>Export JSON</button>
+  </header>
+  <div id="demo-banner" role="status" hidden>
+    <strong>DEMO DATA</strong> <span>Invented example. Not your map, and not a plan from the GFOE backend.</span>
+  </div>
+  <main>
+    <form id="controls" aria-label="Planning controls" novalidate></form>
+    <section id="viewport" aria-label="Map">
+      <canvas id="map" tabindex="0" aria-label="Factory map. Drag to pan, scroll to zoom, arrow keys and plus or minus also work."></canvas>
+      <div id="empty">
+        <h2>No map loaded</h2>
+        <p>Import a Factorio map export, or turn on demo mode to look around with example data.</p>
+        <button type="button" id="empty-import">Import map export</button>
+        <button type="button" id="empty-demo">Open demo</button>
+      </div>
+      <fieldset id="layers"><legend>Layers</legend></fieldset>
+      <div id="zoom">
+        <button type="button" data-zoom="1.5" aria-label="Zoom in">+</button>
+        <button type="button" data-zoom="0.6667" aria-label="Zoom out">&minus;</button>
+        <button type="button" id="fit">Fit</button>
+      </div>
+      <div id="readout"></div>
+    </section>
+    <aside id="inspector" aria-label="Results" aria-live="polite"></aside>
+  </main>
+  <noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

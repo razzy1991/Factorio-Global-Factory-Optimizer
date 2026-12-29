@@ -1,0 +1,124 @@
+// Checks backend responses against experimental/gfoe/API.md. The first wrong field is reported by path.
+export const VERSION = "0.1";
+export const TERRAIN_KINDS = ["generated", "water", "cliff", "tree", "rock"];
+export const STRUCTURE_KINDS = ["structures", "rails", "rail_signals", "rail_supports", "rolling_stock",
+  "train_stops", "entity_ghosts", "enemy_spawners", "reserved"];
+
+export class SchemaError extends Error {
+  name = "SchemaError";
+  constructor(field, message) {
+    super(`${field} ${message}`);
+    this.field = field;
+  }
+}
+
+const fail = (field, message) => { throw new SchemaError(field, message); };
+const object = (v, f) => (v !== null && typeof v === "object" && !Array.isArray(v)) || fail(f, "must be an object");
+const array = (v, f) => Array.isArray(v) || fail(f, "must be a list");
+const string = (v, f) => typeof v === "string" || fail(f, "must be text");
+const boolean = (v, f) => typeof v === "boolean" || fail(f, "must be true or false");
+const number = (v, f) => Number.isFinite(v) || fail(f, "must be a number");
+const integer = (v, f) => Number.isSafeInteger(v) || fail(f, "must be a whole number");
+const count = (v, f) => (integer(v, f) && v >= 0) || fail(f, "must not be negative");
+const size = (v, f) => (integer(v, f) && v > 0) || fail(f, "must be a positive whole number");
+const oneOf = (v, options, f) => options.includes(v) || fail(f, `must be one of ${options.join(", ")}`);
+const exact = (v, f) => (typeof v === "string" && /^\d+(\/[1-9]\d*)?$/.test(v)) || fail(f, 'must be an exact rate such as "60" or "15/2"');
+const each = (v, f, check) => { array(v, f); v.forEach((x, i) => check(x, `${f}[${i}]`)); };
+const record = (v, f, check) => { object(v, f); for (const [k, x] of Object.entries(v)) check(x, `${f}.${k}`); };
+const fields = (v, f, checks) => { object(v, f); for (const [k, check] of Object.entries(checks)) check(v[k], f ? `${f}.${k}` : k); };
+const nullable = (check) => (v, f) => v === null || check(v, f);
+
+export function validateHealth(data) {
+  object(data, "response");
+  oneOf(data.version, [VERSION], "version");
+  oneOf(data.status, ["ok"], "status");
+  return data;
+}
+
+export function validateMap(data) {
+  object(data, "response");
+  fields(data.bounds, "bounds", { min_x: integer, min_y: integer, max_x: integer, max_y: integer });
+  const b = data.bounds;
+  if (b.max_x <= b.min_x) fail("bounds.max_x", "must be greater than bounds.min_x");
+  if (b.max_y <= b.min_y) fail("bounds.max_y", "must be greater than bounds.min_y");
+  const rect = { x: integer, y: integer, width: size, height: size };
+  each(data.terrain, "terrain", (t, f) => fields(t, f, { ...rect, kind: (v, k) => oneOf(v, TERRAIN_KINDS, k) }));
+  each(data.resources, "resources", (r, f) => fields(r, f, { x: integer, y: integer, name: string, amount: nullable(number) }));
+  each(data.structures, "structures", (s, f) => fields(s, f, { ...rect, name: string, kind: (v, k) => oneOf(v, STRUCTURE_KINDS, k) }));
+  return data;
+}
+
+function requirements(data, f) {
+  fields(data, f, {
+    raw: (v, k) => record(v, k, (r, p) => fields(r, p, { required: exact, limit: exact, deficit: exact })),
+    products: (v, k) => record(v, k, (r, p) => fields(r, p, {
+      required: exact, installed: exact, committed: exact, surplus_used: exact, operating: exact, machine: string,
+      required_machines: count, reserved_machines: count, machine_cap: nullable(count), machine_deficit: count,
+      inputs: (x, q) => record(x, q, exact),
+    })),
+  });
+}
+
+function production(data, f) {
+  fields(data, f, {
+    feasible: boolean, uniform_fraction: exact,
+    targets: (v, k) => record(v, k, (t, p) => fields(t, p, { requested: exact, achieved: exact, deficit: exact })),
+    limiting_constraints: (v, k) => each(v, k, (c, p) => fields(c, p, {
+      item: string, kind: (x, q) => oneOf(x, ["raw_limit", "machine_cap"], q),
+    })),
+    assumptions: (v, k) => each(v, k, string), required: requirements,
+  });
+  if (!data.feasible) requirements(data.achievable, `${f}.achievable`);
+}
+
+const flow = (v, f) => fields(v, f, { item: string, rate: number, medium: (x, k) => oneOf(x, ["belt", "fluid"], k), belts: count });
+
+function district(data, f) {
+  fields(data, f, {
+    id: string, kind: string, protected: boolean,
+    modules: (v, k) => each(v, k, (m, p) => fields(m, p, {
+      machine: string, machines: count,
+      steps: (x, q) => record(x, q, (s, r) => fields(s, r, { machines: count })),
+    })),
+    inputs: (v, k) => each(v, k, flow), outputs: (v, k) => each(v, k, flow),
+  });
+  if (data.protected && data.size === null) return;     // an existing site has no proposed size
+  array(data.size, `${f}.size`);
+  size(data.size[0], `${f}.size[0]`);
+  size(data.size[1], `${f}.size[1]`);
+}
+
+export function validatePlan(data) {
+  object(data, "response");
+  oneOf(data.version, [VERSION], "version");
+  oneOf(data.status, ["complete", "partial", "infeasible"], "status");
+  production(data.production, "production");
+  fields(data.districts, "districts", {
+    complete: boolean, districts: (v, k) => each(v, k, district), unmet: (v, k) => record(v, k, number),
+    shortages: (v, k) => record(v, k, exact), warnings: (v, k) => each(v, k, string),
+    reused: (v, k) => record(v, k, (r, p) => fields(r, p, { output: exact })),
+  });
+  each(data.warnings, "warnings", string);
+
+  const expected = new Set(data.districts.districts.filter((d) => !d.protected).map((d) => d.id)), seen = new Set();
+  each(data.placements, "placements", (p, f) => {
+    fields(p, f, { id: string, status: (v, k) => oneOf(v, ["placed", "unplaced", "blocked"], k) });
+    if (!expected.has(p.id)) fail(`${f}.id`, `"${p.id}" is not a proposed district`);
+    if (seen.has(p.id)) fail(`${f}.id`, `"${p.id}" appears twice`);
+    seen.add(p.id);
+    for (const key of ["x", "y", "width", "height"]) {
+      if (p.status !== "placed") p[key] === null || fail(`${f}.${key}`, `must be null when a district is ${p.status}`);
+      else (key === "x" || key === "y" ? integer : size)(p[key], `${f}.${key}`);
+    }
+  });
+  for (const id of expected) if (!seen.has(id)) fail("placements", `has no entry for district "${id}"`);
+
+  // A status must agree with its own content, so a plan can never look better than it is.
+  const missing = data.placements.find((p) => p.status !== "placed");
+  if (data.status !== "infeasible" && !data.production.feasible) fail("status", `is ${data.status}, but production is not feasible`);
+  if (data.status === "infeasible" && data.production.feasible) fail("status", "is infeasible, but production is feasible");
+  if (data.status === "complete" && missing) fail("status", `is complete, but ${missing.id} is ${missing.status}`);
+  if (data.status === "complete" && !data.districts.complete) fail("status", "is complete, but the district materials do not balance");
+  if (data.status === "partial" && !missing && data.districts.complete) fail("status", "is partial, but nothing is missing");
+  return data;
+}

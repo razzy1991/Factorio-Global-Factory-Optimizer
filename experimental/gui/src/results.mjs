@@ -1,0 +1,82 @@
+// Turns a checked plan into what the inspector shows, and into the export file.
+import { formatRate, toNumber } from "./rational.mjs";
+
+const CAVEAT = "Nominal rates and estimated footprints. Not verified in Factorio.";
+const REASONS = {
+  unplaced: "No site was selected. A limited search does not prove that none exists.",
+  blocked: "No eligible land, or the footprint is larger than the map.",
+};
+
+function outcome(plan) {
+  const missing = plan.placements.filter((p) => p.status !== "placed").length, all = plan.placements.length;
+  const gaps = [missing && `${missing} of ${all} districts have no site.`, !plan.districts.complete && "District materials do not balance."];
+  const sites = gaps[0] || "";
+  if (plan.status === "infeasible") {
+    const percent = formatRate(Math.floor(toNumber(plan.production.uniform_fraction) * 1000) / 10);
+    return { title: "Infeasible", detail: `Declared limits allow ${percent}% of the requested rates. ${sites}`.trim() };
+  }
+  if (plan.status === "partial") return { title: "Partial", detail: `Requested rates are feasible on paper. ${gaps.filter(Boolean).join(" ")}` };
+  return { title: "Complete", detail: "Requested rates are feasible on paper, and every new district has an estimated site." };
+}
+
+function shortages({ production, districts }) {
+  const rows = Object.entries(production.targets).filter(([, t]) => t.deficit !== "0")
+    .map(([item, t]) => ({ item, kind: "Target", missing: t.deficit, unit: "/min" }));
+  for (const [item, r] of Object.entries(production.required.raw)) {
+    if (r.deficit !== "0") rows.push({ item, kind: "Ore limit", missing: r.deficit, unit: "/min" });
+  }
+  for (const [item, p] of Object.entries(production.required.products)) {
+    if (p.machine_deficit) rows.push({ item, kind: "Machine cap", missing: String(p.machine_deficit), unit: " machines" });
+  }
+  for (const [item, rate] of Object.entries(districts.unmet)) {
+    if (!rows.some((r) => r.item === item)) rows.push({ item, kind: "District input", missing: String(rate), unit: "/min" });
+  }
+  return rows;
+}
+
+const mentions = (warning, id) => new RegExp(`(^|[^\\w-])${id.replace(/[^\w-]/g, "\\$&")}(?![\\w-])`).test(warning);
+
+export function describePlan(plan) {
+  const { production, districts } = plan, { required, achievable = null } = production;
+  const placed = new Map(plan.placements.map((p) => [p.id, p]));
+  return {
+    status: plan.status, error: plan.error ?? null, assumptions: production.assumptions,
+    outcome: { ...outcome(plan), caveat: CAVEAT },
+    targets: Object.entries(production.targets).map(([item, t]) => ({
+      item, ...t, share: toNumber(t.requested) ? toNumber(t.achieved) / toNumber(t.requested) : 1,
+    })),
+    limits: production.limiting_constraints, shortages: shortages(plan),
+    machines: Object.entries(required.products).map(([item, p]) => ({
+      item, machine: p.machine, requested: p.required_machines, reserve: p.reserved_machines, cap: p.machine_cap,
+      reused: p.surplus_used, achievable: achievable?.products[item]?.required_machines ?? null,
+    })),
+    materials: [
+      ...Object.entries(required.raw).map(([item, r]) => ({ item, ore: true, ...r, achievable: achievable?.raw[item]?.required ?? null })),
+      ...Object.entries(required.products).map(([item, p]) => ({
+        item, ore: false, required: p.required, limit: null, deficit: null, achievable: achievable?.products[item]?.required ?? null,
+      })),
+    ],
+    districts: districts.districts.map((d) => {
+      const site = placed.get(d.id), known = site?.status === "placed";
+      const notes = plan.warnings.filter((w) => mentions(w, d.id));
+      return {
+        ...d, estimate: d.size, status: site?.status ?? "existing",
+        footprint: known ? { x: site.x, y: site.y, width: site.width, height: site.height } : null,
+        reason: known || !site ? null : notes.join(" ") || REASONS[site.status],
+      };
+    }),
+    warnings: [...new Set([...plan.warnings, ...districts.warnings])],
+  };
+}
+
+/** The response is kept unchanged. The map itself is private and is left out. */
+export function exportPlan({ plan, request, options, summary, when = new Date() }) {
+  const demo = plan._demo === true, stamp = when.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
+  return {
+    filename: `gfoe-${demo ? "DEMO-" : ""}plan-${plan.status}-${stamp}.json`,
+    data: {
+      ...(demo && { _demo: true }), format: "gfoe-gui-export/0.1", exported_at: when.toISOString(), notice: CAVEAT,
+      map_bounds: summary?.bounds ?? null, production_request: request, options, result: plan,
+    },
+  };
+}

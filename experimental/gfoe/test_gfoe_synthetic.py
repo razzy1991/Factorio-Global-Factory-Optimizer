@@ -102,6 +102,22 @@ class SyntheticResearchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit(self.user, req, p, prior)
 
+    def test_prior_from_changed_replay(self):
+        prior = solve(self.user, Request(360), "exact")
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        _, data = synthetic.build(Path(folder.name))
+        path = data / "user.json"
+        fixture = json.loads(path.read_bytes())
+        fixture["supply"]["iron-ore"]["patches"][0]["stock"] -= 1
+        path.write_text(json.dumps(fixture))
+        changed = World("user", fixtures=data)
+        # Only the contents differ, so nothing but the digest can reject the prior.
+        self.assertEqual(changed.dataset, prior["dataset"])
+        self.assertNotEqual(changed.digest, prior["fixture_sha256"])
+        with self.assertRaisesRegex(ValueError, "different replay"):
+            locks(changed, prior)
+
     def test_repair(self):
         world = self.world("user")
         x, y, right, bottom = (v + world.radius for v in YARD)

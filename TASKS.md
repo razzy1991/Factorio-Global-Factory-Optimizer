@@ -6,14 +6,12 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Trial: fresh-clone test coverage | Claude Code | Review | claude/fresh-clone-tests | experimental/gfoe tests and input hooks, CI | Harry reviews PR #6. Start: `5521197` |
-| Close the fresh-clone test trial | Claude Code | Working | claude/close-fresh-clone-trial | TASKS.md, MASTER.md, one synthetic test | Add the fixture_sha256 test and record the result. Start: `57688b4` |
+| Close the fresh-clone test trial | Claude Code | Review | claude/close-fresh-clone-trial | TASKS.md, MASTER.md, one synthetic test | Harry reviews PR #7. Start: `57688b4` |
 
 ## Not started
 
 Suggestions only. Harry decides which go ahead and who takes them.
 
-- Make the 12 tests that need private or missing inputs runnable from a fresh clone.
 - Import one exported belt crossing in Factorio and check it. Needs Harry's PC.
 
 ## How a trial works

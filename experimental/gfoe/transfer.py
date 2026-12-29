@@ -1,5 +1,5 @@
 """Dedicated ordinary belts between pinned wagon outputs and catalog 0 inlets."""
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 from heapq import heappop, heappush
@@ -426,6 +426,68 @@ class Limits:
         check(self.trials >= 0 and self.states >= 0 and self.walk_states >= 0, "Negative transfer budget")
 
 
+def wagon_distances(snapshot, outputs, limits):
+    """Nearest surface exit for placement ranking only. Charge every expansion."""
+    nearest = {}
+    queue = deque()
+    for a in outputs:
+        path = snapshot.approaches[a.id]
+        if path:
+            nearest[path[-1]] = (0, a.id)
+            queue.append(path[-1])
+    # Leave most of the remaining budget for checked walks.
+    for _ in range(min(8192, (limits.states - limits.expanded) // 8)):
+        if not queue:
+            break
+        p = queue.popleft()
+        limits.expanded += 1
+        cost, source = nearest[p]
+        for d in range(0, 16, 4):
+            c = step(p, d)
+            if c not in nearest and snapshot.available(c, (), ()):
+                nearest[c] = (cost+1, source)
+                queue.append(c)
+    return nearest
+
+
+def split_sites(world, request, snapshot, spare, limits):
+    """Try separate banks when every iron exit faces a nearby barrier."""
+    ore = ORES[0]
+    outputs = [p for p in snapshot.ports.values() if p.item == ore and p.kind == "output"]
+    for a in outputs:
+        path = snapshot.approaches[a.id]
+        if path:
+            cell = path[-1]
+            for _ in range(REACH):
+                cell = step(cell, a.normal)
+                if not snapshot.available(cell, (), ()):
+                    break
+            else:
+                return
+    nearest = wagon_distances(snapshot, outputs, limits)
+    options = {}
+    for reserve in range(spare+1):
+        sites = []
+        for bank in world.candidates[ore, 1, reserve]:
+            x, y = bank.ports(0)[0]
+            dx, dy = STEPS[(bank.turn+2)%4]
+            access = floor(x+dx/2), floor(y+dy/2)
+            entry = access[0]+dx, access[1]+dy
+            if access not in nearest or entry not in nearest:
+                continue
+            if request.area:
+                left, top, right, bottom = request.area
+                if bank.x < left or bank.y < top or bank.box[2] > right or bank.box[3] > bottom:
+                    continue
+            if all(snapshot.available(c, (), ()) for c in cells(bank.box)):
+                sites.append((*nearest[entry], bank))
+        options[reserve] = sorted(sites)[:request.sites]
+    pairs = ((d+e, a, b) for d, u, a in options[spare] for e, v, b in options[0]
+             if u != v and not overlaps(a.box, b.box))
+    for _, a, b in sorted(pairs):
+        yield a, b
+
+
 def assignments(snapshot):
     inputs = [p for p in snapshot.ports.values() if p.kind == "input"]
     outputs = [p for p in snapshot.ports.values() if p.kind == "output"]
@@ -515,16 +577,19 @@ class Coordinator:
         self.skipped = 0
         self.skipped_fits = 0
 
-    def evaluate(self, key, rows, export):
-        start = perf_counter()
-        q = -key[0]
+    def snapshot(self, q, rows, export):
         selected = {service: self.services[service] for ore in ORES
                     for service, rate in allocate(self.world, self.request, ore, q*RATIO[ore])[0].items()
                     if rate}
         ports = endpoints(rows, selected, export, q)
-        snapshot = Snapshot(self.grid, rows, ports, export)
+        return Snapshot(self.grid, rows, ports, export)
+
+    def evaluate(self, key, rows, export):
+        start = perf_counter()
+        q = -key[0]
+        snapshot = self.snapshot(q, rows, export)
         choices, reasons = assignments(snapshot)
-        demands = {p.id for p in ports if p.kind == "input"}
+        demands = {p.id for p in snapshot.ports.values() if p.kind == "input"}
         if self.best is None:
             amounts = quantities(snapshot, [], q)
             old, revised = costs(self.world, self.request, key, rows, snapshot, [])

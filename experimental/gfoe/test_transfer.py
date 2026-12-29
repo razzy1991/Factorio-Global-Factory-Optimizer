@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from .model import ORES
 from .probe_v03 import controlled
 from .transfer import (Grid, Limits, Port, Snapshot, assignments, check_transfer,
-                       quantities, route)
+                       quantities, route, wagon_distances)
 
 
 def port(name, x, y, normal, demand=0, item=ORES[0]):
@@ -37,6 +37,21 @@ class Transfer(unittest.TestCase):
         result, reason = route(self.snapshot, self.a, self.b, set(), Limits())
         self.assertIsNone(reason)
         return result
+
+    def test_wagon_screen_counts_work_and_respects_barriers(self):
+        other = port("other", 5, -3, 12)
+        self.grid.hard.update((0, y) for y in range(-16, 16))
+        outputs = [self.a, other]
+        snapshot = Snapshot(self.grid, [], outputs)
+        limits = Limits(states=88, expanded=8)
+        wagon_distances(snapshot, outputs, limits)
+        self.assertEqual(limits.expanded, 18)
+        limits = Limits()
+        nearest = wagon_distances(snapshot, outputs, limits)
+        self.assertEqual(limits.expanded, len(nearest))
+        self.assertEqual(nearest[-1, -3], (4, self.a.id))
+        self.assertEqual(nearest[1, -3], (4, other.id))
+        self.assertNotIn((0, -3), nearest)
 
     def test_straight_and_bent(self):
         straight = self.path()

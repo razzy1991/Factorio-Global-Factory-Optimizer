@@ -10,9 +10,10 @@ from pathlib import Path
 from time import perf_counter
 
 from .extract import MAPS, extract, ports
-from .model import ENTITIES, LINE, ORES, PROFILES, RATIO, Request, World, check, locks, overlaps
+from .model import (ENTITIES, LINE, ORES, PROFILES, RATIO, SCALE, Request, World,
+                    check, locks, overlaps, validate_locks)
 from .solve import solve
-from .transfer import Coordinator, Limits, overlay
+from .transfer import Coordinator, Limits, overlay, split_sites
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[2] / "Factorio Railway Optimizer" / "Factorio Railway Optimizer"
@@ -113,12 +114,15 @@ class Feedback:
         self.hits = 0
 
     def __call__(self, key, pair):
+        return self.fit(key, tuple(choice.banks for choice in pair))
+
+    def fit(self, key, groups):
         if len(self.attempts) >= self.budget:
             return False
         rows = []
         reasons = []
-        for ore, choice in zip(ORES, pair):
-            for index, bank in enumerate(choice.banks):
+        for ore, banks in zip(ORES, groups):
+            for index, bank in enumerate(banks):
                 owner = f"{ore}/{index}"
                 if bank in self.cache:
                     self.hits += 1
@@ -145,7 +149,7 @@ class Feedback:
                         reasons.append([row["owner"], "blocked " + port["kind"] + " access", tile])
                     port["access_tile"] = tile
         self.attempts.append({"spm": -key[0], "ranks": key[-2:], "boxes": [
-            b.box for choice in pair for b in choice.banks], "conflicts": reasons})
+            b.box for banks in groups for b in banks], "conflicts": reasons})
         if reasons:
             if len(self.attempts) == 1:
                 rejected = {reason[0] for reason in reasons}
@@ -212,6 +216,23 @@ def preparation(world, rows):
             for kind, obstacles in world.obstacles.items()}
 
 
+def split_candidate(best, banks, coordinator):
+    key, (iron, copper) = best
+    world, request = coordinator.world, coordinator.request
+    validate_locks(world, dict(zip(ORES, (banks, copper.banks))))
+    # Same module count and spare. Replace just the iron distance estimates.
+    q = -key[0]
+    old = world.distances(ORES[0], iron.banks[0])
+    first, second = (next(world.distances(ORES[0], bank)) - length
+                     for bank, length in zip(banks, old, strict=True))
+    build = first + second
+    haul = LINE*first + (q*RATIO[ORES[0]]-LINE)*second
+    if key[2]+build > request.budget:
+        return None
+    score = key[1] + SCALE*build + PROFILES[request.preference][0]*haul
+    return (-q, score, key[2]+build, key[3]+haul, "split", key[5]), (banks, copper.banks)
+
+
 def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64, transfer=None):
     check(budget > 0 and request.spm > 0, "Positive physical budget and target required")
     start = perf_counter()
@@ -238,7 +259,23 @@ def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64, tra
             nonlocal coordinator
             coordinator = Coordinator(world, data, services, request, transfer)
             baseline = feedback.selected
-            coordinator.evaluate(best[0], baseline, export_banks(baseline, fixed, query)[0])
+            export = export_banks(baseline, fixed, query)[0]
+            iron = best[1][0].banks
+            if (not fixed[ORES[0]] and len(iron) == 1 and iron[0].built == 2
+                    and len(feedback.attempts) < budget and not coordinator.exhausted()):
+                snapshot = coordinator.snapshot(-best[0][0], baseline, export)
+                for banks in split_sites(world, request, snapshot, iron[0].spare, transfer):
+                    if len(feedback.attempts) >= budget or coordinator.exhausted():
+                        break
+                    split = split_candidate(best, banks, coordinator)
+                    if not split or not feedback.fit(*split):
+                        continue
+                    rows = feedback.selected
+                    coordinator.evaluate(split[0], rows, export_banks(rows, fixed, query)[0])
+                    feedback.selected = baseline
+                    if coordinator.rank and coordinator.rank[:2] == (best[0][0], 0):
+                        return
+            coordinator.evaluate(best[0], baseline, export)
             for key, pair in candidates:
                 if (key[0] != best[0][0] or coordinator.exhausted() or
                         len(feedback.attempts) >= budget or

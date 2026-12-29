@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Factory engineering research, spatial audit and benchmarks | Claude (from Codex) | Working | codex/factory-engineering-research | Reports, synthetic benchmarks, tests and handoff | Harry asked Claude to fix the [review findings](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15#issuecomment-8203793063) on [draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15) before merging. No planner changes. |
+| Factory engineering research, spatial audit and benchmarks | Claude (from Codex) | Review | codex/factory-engineering-research | Reports, synthetic benchmarks, tests and handoff | Review findings fixed. Harry merges [draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15), then assigns step 1 of the [approved fix order](GFOE_SPATIAL_AUDIT.md#approved-fix-order). |
 
 ### Graphical Preview 0.1 backend coordination
 

@@ -1,8 +1,8 @@
 # Factory engineering benchmarks
 
-**20 synthetic cases · 12 complete previews · 1 partial · 7 unsupported objectives.** All 28 districts in the 12 complete cases avoid protected land and each other. All 22 new ore links in those cases name the nearest eligible matching patch at the chosen site. Those successes coexist with long hauls. A correct ore label does not tell us whether the district is in the right place.
+**20 synthetic cases · 12 complete previews · 1 partial · 7 unsupported objectives.** All 28 districts in the 12 complete cases avoid protected land and each other. All 22 new ore links in those cases name the nearest eligible matching patch at the chosen site. Those successes coexist with long hauls. A correct ore label does not tell us whether the district is in the right place. Against the [approved pass marks](#approved-pass-marks), the current planner passes on **3 of the 12** maps.
 
-[Current scores](experimental/gfoe/engineering/current.jsonl) · [Pre-fix scores](experimental/gfoe/engineering/historical.jsonl) · [Spatial audit](GFOE_SPATIAL_AUDIT.md) · [Player evidence](FACTORIO_ENGINEERING_RESEARCH.md) · [Proposed thresholds](#proposed-thresholds-for-harry)
+[Current scores](experimental/gfoe/engineering/current.jsonl) · [Pre-fix scores](experimental/gfoe/engineering/historical.jsonl) · [Spatial audit](GFOE_SPATIAL_AUDIT.md) · [Player evidence](FACTORIO_ENGINEERING_RESEARCH.md) · [Approved pass marks](#approved-pass-marks)
 
 ## Replay
 
@@ -12,6 +12,7 @@ Use Python 3.11 from the repository root. The suite, historical replay and score
 python -B -m experimental.gfoe.engineering.run
 python -B -m experimental.gfoe.engineering.run --historical
 python -B -m experimental.gfoe.engineering.probe
+python -B -m experimental.gfoe.engineering.gates
 python -B -m unittest experimental.gfoe.test_engineering
 ```
 
@@ -51,7 +52,7 @@ All numbers below are **item-tiles per minute**, rounded to the nearest integer 
 - **Patch choice.** Separate uses the two iron and two copper deposits from #14. Competing puts copper at zero and iron at ±350, where averaging the iron deposits targets copper. Both request 900/min of each plate. Stock adds just 40 units near the origin against a 9,000-unit remote patch. Forest isolates clearing. All other standard deposits are 30×30 tiles at ten units per tile.
 - **Central versus distributed.** Two deposits at ±170 feed the same protected receiver at (0,0) with 900/min each. The open case lands near the mines. The central case supplies a 144×64 clear reuse window around the receiver and both banks use it. Central increases ore movement by 147,570 yet reduces total movement by 69,645 because of the plate leg and alignment. This tests two siting outcomes. The player supplies the preference, and only the scorer knows the receiver's role. Automatic strategy selection, throughput and train savings remain unsupported.
 - **Protected and mixed builds.** Protected combines a reservation, protected zone, ghost, cliff, missing chunk, water and rail. The mall requests 20 inserters, 30 belts and five assembling machine 1s per minute. Science is 60 each of red and green. These test the supported solid products only. No warehouse policy, lab placement or live pickup is inferred.
-- **Growth.** Established and expansion use the same fixed bank, bus, rail and future reservation. A 50% increase from 60 to 90 of each pack resizes **3/3** matched districts. Two centers move, at most **5.52 tiles**. None is added or removed. The historical growth counts are identical. The bank supplies 225/225 eligible idle plates/min in both plans (300 installed, 75 committed). The rate-weighted distance from its annotated output to new production goes from 114.49 to 115.97 tiles. The scorer alone knows the two port locations. This measures re-planning around fixed assets. The earlier proposal has not been built or locked.
+- **Growth.** Established and expansion use the same fixed bank, bus, rail and future reservation. A 50% increase from 60 to 90 of each pack resizes **3/3** matched districts. Two centers move, at most **5.52 tiles**. None is added or removed. The historical growth counts are identical. The bank supplies 225/225 eligible idle plates/min in both plans (300 installed, 75 committed). The rate-weighted distance from its annotated output to new production goes from 114.49 to 115.97 tiles. The scorer alone knows the two port locations. This measures re-planning around fixed assets. The earlier proposal has not been built or locked. This pair is not typical. See [growth on every map](#growth-on-every-map).
 - **Partial.** In `chambers`, 400 gears/min is production-feasible, yet only one of two districts fits in the chosen order. The placed bank has no full adjacent copy, no protected overlap and 18,242.81 mapped item-tiles/min. Its missing consumer makes total and excess unavailable. [The guided witness](GFOE_SPATIAL_AUDIT.md) recovers both sites. No partial layout qualifies for a cost comparison.
 
 ### Unsupported objectives
@@ -79,7 +80,7 @@ The first three retain nested geometry diagnostics. Unloading and rail both scor
 
 ## Three original alternatives on the same maps
 
-Each image pairs the actual preview on the left with an **illustrative player-style proposal** on the right. These are hand-selected coordinates using identical size estimates, flow rates, patch assignments and map exclusions. The alternatives all pass the rectangle checks. The arrows illustrate dependencies, including crossings that still require routing. Scores use centers even when labels require bending arrows. No player submission, third-party book or verified construction is depicted.
+Each image pairs the actual preview on the left with an **illustrative player-style proposal** on the right. These are hand-selected coordinates using identical size estimates, flow rates, patch assignments and map exclusions. The alternatives all pass the rectangle checks. They are illustrations, not the reference layouts used by the pass marks. The arrows illustrate dependencies, including crossings that still require routing. Scores use centers even when labels require bending arrows. No player submission, third-party book or verified construction is depicted.
 
 ### 1 · Clear the feed strip
 
@@ -97,23 +98,90 @@ The initial assembly district has no positioned neighbors. Shifting it into the 
 
 ![Both proposals protect the rail, bus, bank and reservation. The alternative gathers new lines south of the bus.](experimental/gfoe/engineering/expansion.png)
 
-The expanded request takes 675 iron and 225 copper plates/min. Keep the old 225 iron supply and add 450 iron south of its mine. Face science toward both plate feeds and keep the north reservation untouched. The existing output-to-science distance falls from 115.97 to 79.45 tiles. **192,080 → 127,031**. The southern concept still needs a real tap, crossings and lab destinations. It could require more player-approved relocation if the 60/min proposal were already built.
+The expanded request takes 675 iron and 225 copper plates/min. Keep the old 225 iron supply and add 450 iron south of its mine. Face science toward both plate feeds and keep the north reservation untouched. The existing output-to-science distance falls from 115.97 to 79.45 tiles. **192,080 → 127,031**. The southern concept still needs a real tap, crossings and lab destinations. It could require more player-approved relocation if the 60/min proposal were already built. A later search found 81,376, so this picture is not the best known layout for this map.
 
 The [alternative coordinates](experimental/gfoe/engineering/run.py) are executable. To regenerate the figures at this checkpoint use `python -B -m experimental.gfoe.engineering.charts` with Pillow and Arial or DejaVu Sans. The optional [illustrator](experimental/gfoe/engineering/charts.py) assumes these three fixtures' labels, views and 30-tile square deposits.
 
-## Proposed thresholds for Harry
+## Approved pass marks
 
-Only zero protected-area violations is already mandatory. The remaining numbers are proposed screening gates for discussion. They are not fitted player-performance targets or planner changes.
+Harry approved these on 2026-12-29 after the [independent review](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15#issuecomment-8203793063). [gates.py](experimental/gfoe/engineering/gates.py) checks them. They measure layouts and do not change the planner.
 
-| Proposed gate | Rationale and present result |
-|---|---|
-| Zero protected overlaps, zero new collisions, no unapproved displacement | Hard safety boundary. Zero observed overlaps, including diagnostic layouts. No construction attempted. |
-| All supported, demonstrably feasible requests complete at requested rate | Prevent an omitted district from winning. Currently 12/13. The chambers witness shows the gap. |
-| 100% correct explicit new ore assignments where stock and deposits are known | Catch averaged or wrong deposits and missing metadata. Currently 22/22 on complete cases. Unknown stock needs review. |
-| Total ≤110% of beside-ore on complete, comparable cases. For the three illustrated cases also require ≤125% of the reference | Allow some access cost and detect cases where the baseline keeps a poor consumer. First screen misses separate, competing, stock and forest. All three miss the second. Revisit if verified routes justify a detour. |
-| No change from adding unknown padding or freely removable trees to the two controlled audit pairs | No new usable land or paid work. Both pairs currently move. |
-| Use 100% of declared compatible idle output up to demand. Require a checked path before reporting physical reuse | 225/225 in both reuse cases. Physical reuse unsupported. |
-| ≥80% of placed districts have a free adjacent copy. At +50% demand keep all fixed assets, lose no matched function and move no center more than eight tiles | One full expansion side is more informative than scattered spare tiles. Eight tiles is today's collar, a proposed tolerance only for unbuilt plans. Room is 28/28 on complete inputs and maximum growth shift is 5.52. |
+| Pass mark | How it is checked | Current planner |
+|---|---|---|
+| Every feasible request is fully placed | `placed` | 12 of 13. `chambers` is partial. |
+| No protected overlap or new collision | `protected` | Passes everywhere |
+| Declared idle output is used first | `idle` | Passes, 225/225 in both reuse cases. Physical reuse stays unverified. |
+| Each new smelter claims the nearest suitable patch | `ore`. Skips patches fully built over. Prefers patches that last ten hours. | Passes on these maps, fails the examples below |
+| A smelter with no known customer is within 10 tiles of the nearest legal beside-ore spot | `near_ore`. Not applied inside an area the player marked. | Fails on `separate`, `competing`, `stock` and `forest` |
+| Linked places share connected land | `land`. Water and unseen tiles separate land. | Passes on these maps |
+| Total haul is at most 125% of the best known layout | `haul`, on all 12 maps | Fails on `forest`, `circuits`, `mall`, `science`, `established` and `expansion` |
+| At +50% demand, unbuilt districts move at most 8 tiles and none is lost | [Growth on every map](#growth-on-every-map) | Fails on 5 of 12 |
+| Built districts move 0 tiles | Not testable yet. The preview cannot lock a district from an earlier plan. | Unsupported |
+| Unseen padding and removable trees change nothing | The two audit pairs | Both fail |
+
+**Reported, not gated.** Room to expand was 28/28 on every complete map, and the bad layouts below also have full room. Ore life warns below ten hours at the requested rate. All 12 maps warn, because these fixtures hold only 9,000 units per patch.
+
+Ten tiles, 125% and ten hours are starting points to revisit with real builds. Ten hours is the least certain. They are constants at the top of `gates.py`.
+
+Two details were settled while writing the checks. A short-lived patch fails `ore` only when a longer-lived one exists, otherwise it only warns. The `land` check was added so that a layout cut off by water fails.
+
+### Why the 110% beside-ore gate was withdrawn
+
+The first draft allowed 110% of a baseline that keeps the plan's own consumer. If the consumer is badly placed, so is the baseline. These fixed layouts have a known verdict and are run as tests.
+
+| Layout | Of beside-ore | Old 110% gate | Of best known | New marks |
+|---|---:|---|---:|---|
+| Whole circuit factory in a far corner | 93% | Pass | 683% | Fails `haul` |
+| Factory at the origin, mines 600 tiles east | 95% | Pass | 701% | Fails `haul` |
+| Copper across a lake | 56% | Pass | 100% | Fails `land` |
+| Beside a patch with one minute of ore | 110% | Pass | 33% | Fails `ore`, `near_ore` |
+| Patch already covered by drills | 145% | Fail | 116% | Fails `ore`, `near_ore` |
+| Circuits by the ore | 76% | Pass | 100% | Passes |
+| Beside nine million ore | 337% | **Fail** | 100% | Passes |
+| Cleared feed strip in a forest | 124% | **Fail** | 100% | Passes |
+| Player-marked central bank, plate destination unknown | 479% | **Fail** | 100% | Passes |
+
+The four good layouts are their own haul reference, so their 100% is true by definition. The other marks are real checks.
+
+### Reference layouts
+
+An offline search looked for the lowest total haul on each of the 12 maps. It kept the same estimated footprints and links, all exclusions, and six clear tiles between new districts and ore for the feed. It started from each patch, the origin and four random points, then moved one district at a time to its best legal tile until nothing improved. The search is not included. The coordinates in `gates.py` are, and anyone can check their scores. Replace one whenever a better layout is found. They are best known, not proven best, and leave labs and final delivery out where no location is given.
+
+| Case | Current | Best known | Current as % of best |
+|---|---:|---:|---:|
+| separate | 65,706 | 54,907 | 120% |
+| competing | 65,706 | 54,907 | 120% |
+| stock | 31,953 | 27,454 | 116% |
+| forest | 121,951 | 27,454 | 444% |
+| distributed | 375,652 | 306,005 | 123% |
+| central | 306,006 | 306,006 | 100% |
+| protected | 93,401 | 76,490 | 122% |
+| circuits | 131,155 | 47,631 | 275% |
+| mall | 52,342 | 25,925 | 202% |
+| science | 105,002 | 66,003 | 159% |
+| established | 122,775 | 55,448 | 221% |
+| expansion | 192,080 | 81,376 | 236% |
+
+### Growth on every map
+
+Each request was planned again with 50% more output and ore. Nothing was treated as built.
+
+| Case | Largest move, tiles | At most 8 |
+|---|---:|---|
+| separate | 600.04 | Fails. The copper smelter switches patches. |
+| protected | 153.88 | Fails |
+| stock | 77.51 | Fails |
+| distributed | 77.51 | Fails |
+| expansion (90 to 135) | 57.70 | Fails |
+| competing | 6.58 | Passes |
+| forest | 6.50 | Passes |
+| established (60 to 90) | 5.52 | Passes |
+| central | 3.04 | Passes |
+| science | 0.71 | Passes |
+| circuits | 0.50 | Passes |
+| mall | 0.00 | Passes |
+
+No district was added or removed in any case.
 
 ## Comparing with real players later
 

@@ -4,6 +4,7 @@ import unittest
 
 from .api import integrated_plan
 from .engineering.cases import COPPER, IRON, PLATES, PORTS, chambers, established, fixture, grove
+from .engineering.gates import BEST, check, examples, failed, suite
 from .engineering.run import results
 from .engineering.score import beside, center, clear, score
 from .preview_map import masks, normalize
@@ -84,6 +85,24 @@ class EngineeringTests(unittest.TestCase):
         self.assertEqual(row["idle"], row["used"])
         self.assertEqual(row["growth"]["matched"], 3)
         self.assertGreater(row["reuse_distance"], 0)
+
+    def test_known_verdicts(self):
+        for name, expected, (data, plan, best) in examples():
+            with self.subTest(name=name):
+                self.assertEqual(failed(check(data, plan, best)[1]), expected)
+
+    def test_best_known_layouts_pass(self):
+        seen = set()
+        for name, data, plan, best, known in suite():
+            with self.subTest(name=name):
+                row, marks, _ = check(data, best, best, **known)
+                self.assertEqual(failed(marks), [])
+                self.assertTrue(marks["haul"])
+                self.assertLessEqual(row["total"], score(data, plan, **known)["total"] + 1e-6)
+            seen.add(name)
+        complete = {n for n, r in results() if r["status"] == "complete" and not n.endswith("_reference")}
+        self.assertEqual(seen, complete)
+        self.assertEqual(seen, BEST.keys())
 
     def test_suite_coverage(self):
         rows = dict(results())

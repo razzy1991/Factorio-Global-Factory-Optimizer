@@ -2,9 +2,11 @@
 
 ## Current - 2026-12-29 · Factory engineering research (Review)
 
-[Draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15) from `8ed3e34` (merged #14), verified at `b6316a5`. [Spatial audit](GFOE_SPATIAL_AUDIT.md) · [Player research](FACTORIO_ENGINEERING_RESEARCH.md) · [Benchmarks, figures and proposed thresholds](GFOE_ENGINEERING_BENCHMARKS.md). Replay with `python -B -m experimental.gfoe.engineering.run` or add `--historical` for `5b3ff6a`.
+[Draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15) from `8ed3e34` (merged #14). Codex wrote the research and benchmarks. Claude reviewed them and, at Harry's request, fixed the [review findings](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15#issuecomment-8203793063). [Spatial audit](GFOE_SPATIAL_AUDIT.md) · [Player research](FACTORIO_ENGINEERING_RESEARCH.md) · [Benchmarks and pass marks](GFOE_ENGINEERING_BENCHMARKS.md). Replay with `python -B -m experimental.gfoe.engineering.run`, `.probe` or `.gates`.
 
-Of 20 synthetic cases, 12 complete previews had 22/22 correct new ore assignments and zero protected overlaps. One partial has a feasible alternative and seven objectives are unsupported. All 113 Python and 94 GUI tests passed locally with both private exports and a temporary LF copy of the pinned Smelter release. No behavior changes or in-game verification. Stop for Harry's review.
+**Approved by Harry.** The [fix order](GFOE_SPATIAL_AUDIT.md#approved-fix-order) and the [pass marks](GFOE_ENGINEERING_BENCHMARKS.md#approved-pass-marks).
+
+Of 20 synthetic cases, 12 give complete previews, one is partial and seven objectives are unsupported. The current planner meets the per-layout pass marks on 3 of the 12, and 5 of 12 move more than eight tiles at +50% demand. No behavior changes or in-game verification. All 115 Python tests, including both private maps, and 94 GUI tests passed locally. Stop for Harry's review.
 
 ## Previous checkpoint - 2026-12-29 · Ore patch targeting (merged)
 

@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Set up the Claude Code and Codex handoff | Claude Code | Review | `claude/project-thread-iz3e8k` | AGENTS.md, CLAUDE.md, TASKS.md, test workflow | Harry reviews the pull request |
+| Connect more ore feeds on the lightly built map (Trial, from `b07810a9161ea9fb9f3877b05b7bb76918db99f5`) | Claude Code | Working | `claude/ore-routing` | experimental/gfoe belt routing and tests, reports | Find why both iron searches run out of budget |
 
 ## Not started
 

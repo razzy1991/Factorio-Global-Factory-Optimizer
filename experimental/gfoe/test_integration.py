@@ -8,7 +8,19 @@ from .extract import MAPS
 from .integrate import ROOT, integrate, load_inputs, service_review
 from .model import Request, World, locks
 
+HERE = Path(__file__).parent
+INPUTS = [HERE / "data" / (name + end) for name in MAPS for end in (".json", ".terrain.json")]
+INPUTS += [ROOT / name for name in MAPS.values()]
+INPUTS += [ROOT / pattern.format(name) for name in MAPS for pattern in (
+    "runs/{}152.json", "runs/preview152-{}.json", "runs/patches152-{}.json",
+    "results/traversal152-{}.json")]
+INPUTS += [ROOT / "smelter-blueprint-catalog.json", ROOT / "dist/railway-optimizer-v0.15.2.html",
+           ROOT / "Factorio Smelter Optimizer/dist/smelter-optimizer-v0.2.0.html"]
+MISSING = [path for path in INPUTS if not path.is_file()]
 
+
+@unittest.skipIf(MISSING, f"{len(MISSING)} private captures or pinned releases missing, "
+                          f"first: {MISSING[0] if MISSING else ''}")
 class PhysicalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

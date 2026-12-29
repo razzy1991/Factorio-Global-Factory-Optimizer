@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Game Intelligence Foundation | Codex | Working | codex/game-intelligence | Standalone game data, schema, tests, GAME_INTELLIGENCE.md and handoff | Audit and verify local prototype extraction. Start `8ed3e346218ac8194bd1377bd49fb315171fb0ea`. |
+| Game Intelligence Foundation | Codex | Review | codex/game-intelligence | Standalone game data, schema, tests, GAME_INTELLIGENCE.md and handoff | Harry reviews [draft PR #16](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/16) and [verification](GAME_INTELLIGENCE.md). Start `8ed3e346218ac8194bd1377bd49fb315171fb0ea`. |
 
 ### Graphical Preview 0.1 backend coordination
 

@@ -1,6 +1,12 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · Ore patch targeting (Review)
+## Current - 2026-12-29 · Game Intelligence Foundation (Review)
+
+[Draft PR #16](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/16) from `8ed3e34`, verified at `388bf35`. [Standalone exporter, schema, PowerShell replay and hashes](GAME_INTELLIGENCE.md). Factorio 2.1.23 produced byte-identical repeat exports with 217 base and 662 Space Age recipes. All 12 planner recipes and six machine speeds matched base. No planner integration.
+
+All 10 synthetic, 107 existing Python and 94 GUI tests passed locally, including both private maps with a temporary LF copy of the pinned Smelter release. Other builds and custom mod profiles remain unverified. Stop for Harry's review.
+
+## Previous checkpoint - 2026-12-29 · Ore patch targeting (merged)
 
 [Draft PR #14](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/14) from `5b3ff6a`, tested at `8868b7d`. Both 900/min plate cases failed on main and now put both smelters closer to their own ore. Replay with `python -B -m unittest experimental.gfoe.test_preview.OreTests`.
 

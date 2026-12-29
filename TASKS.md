@@ -6,15 +6,12 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Connect lightly built ore feeds from `b07810a9161ea9fb9f3877b05b7bb76918db99f5` | Codex | Review | `codex/ore-routing` | GFOE belt routing and tests | Harry compares [draft PR #3](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/3) |
-| Set up the Claude Code and Codex handoff | Claude Code | Review | `claude/project-thread-iz3e8k` | AGENTS.md, CLAUDE.md, TASKS.md, test workflow | Harry reviews the pull request |
 
 ## Not started
 
 Suggestions only. Harry decides which go ahead and who takes them.
 
 - Make the 12 tests that need private or missing inputs runnable from a fresh clone.
-- Suggested first trial: route ore on the lightly built map. Only 1 of 3 smelter feeds connects today, so count the feeds connected. Needs the private map data on Harry's PC.
 - Import one exported belt crossing in Factorio and check it. Needs Harry's PC.
 
 ## How a trial works

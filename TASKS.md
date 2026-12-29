@@ -1,0 +1,37 @@
+# Tasks - Claude Code and Codex
+
+Who is working on what. MASTER.md records what has been verified; this file records who owns the next change.
+
+## Active
+
+| Task | Owner | Status | Branch | Files or area | Next step |
+|---|---|---|---|---|---|
+| Set up the Claude Code and Codex handoff | Claude Code | Review | `claude/project-thread-iz3e8k` | AGENTS.md, CLAUDE.md, TASKS.md, test workflow | Harry reviews the pull request |
+
+## Not started
+
+Suggestions only. Harry decides which go ahead and who takes them.
+
+- Make the 12 tests that need private or missing inputs runnable from a fresh clone.
+- Suggested first trial: route ore on the lightly built map. Only 1 of 3 smelter feeds connects today, so count the feeds connected. Needs the private map data on Harry's PC.
+- Import one exported belt crossing in Factorio and check it. Needs Harry's PC.
+
+## How a trial works
+
+For now, Claude Code and Codex each build the same coding task separately, and Harry picks which result to merge. Harry can also give a task to one agent, which then skips to the next section.
+
+1. **Set up.** Harry approves the task and how it will be judged. Both agents start from the same `main` commit, on `claude/<task>` and `codex/<task>`. Each adds its own row to Active, marked Trial, with the starting commit.
+2. **Build separately.** Each agent opens its own draft pull request into `main`. Do not read, copy or change the other agent's branch or pull request until Harry has picked. Both may change the same files.
+3. **Report the same things.** In the pull request, give the starting commit, the checks run and their results, the agreed measure before and after, what was tested in Factorio, and known limits. Then set the status to Review and stop.
+4. **Harry picks.** Harry compares tests passed, how well it works in Factorio and how easy it is to follow, then merges one. Close the other pull request without merging and keep its branch for reference.
+5. **Start again from the winner.** Both agents start the next task from the updated `main`, on new branches.
+
+## How to claim and hand over work
+
+1. **Check.** Fetch, then read this file on `main` and look at the open pull requests. An open pull request is a live claim, even if its row has not been merged here yet. In a trial, the other agent's pull request does not block yours.
+2. **Claim.** Only take work Harry has approved. Create a branch (`claude/<task>` or `codex/<task>`), add or update your row in Active, push it and open a draft pull request before changing anything else.
+3. **Stay in your area.** One agent per branch. Outside a trial, each task has one owner, and if you need files another active task lists, agree the order with Harry first.
+4. **Hand over.** Outside a trial, one agent can pass a task to the other. Push everything, set the status to Handover, and write the next step in the row. In the pull request, say what is done, what is not, which checks ran and their results, and any input that exists only on Harry's PC. The next agent changes Owner to itself before continuing on that branch.
+5. **Finish.** Update MASTER.md with the verified result, set the status to Review and stop. Only Harry decides what merges into `main`. Remove finished rows in the next pull request.
+
+Status is one of: Working, Handover, Blocked, Review.

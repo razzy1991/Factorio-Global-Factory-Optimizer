@@ -19,4 +19,4 @@ jobs:
       # Both need experimental/gfoe/data/, which is private. test_integration also
       # needs local Railway captures and the Smelter Optimizer release.
       - name: Tests that work from a fresh clone
-        run: python -B -m unittest -v experimental.gfoe.test_connectors experimental.gfoe.test_transfer
+        run: python -B -m unittest -v experimental.gfoe.test_connectors experimental.gfoe.test_transfer experimental.gfoe.test_relocate

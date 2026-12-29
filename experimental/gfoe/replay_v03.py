@@ -64,7 +64,9 @@ def run(output, compare=False):
                 check(result["partial_export"]["owners"] == ["copper-ore/0"] and not t["routes"], label)
             else:
                 check(result["construction"]["new_smelter_entities"] == 1044, label)
-                expected = 3 if label == "restricted" else 2 if label.startswith("user") else 1
+                expected = 3 if label == "restricted" or name == "imported" else 2
+                if label == "tiny":
+                    expected = 1
                 check(mixed or len(t["routes"]) == expected, label)
                 if not mixed and label.startswith("user"):
                     check(t["skipped_fits"] and t["cache_hits"] and
@@ -74,7 +76,8 @@ def run(output, compare=False):
             if label == "tiny":
                 check(t["termination"] == "budget exhausted", label)
             if name == "imported":
-                check(len(t["blocked_services"]) == 2, label)
+                check(len(t["blocked_services"]) == 2 and len(t["routes"]) == 3 and
+                      len(t["plate_outlets_apart"]) == 3, label)
             image = overlay(result)
             ElementTree.fromstring(image)
             (output / f"{label}-{repeat}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

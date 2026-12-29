@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 from heapq import heappop, heappush
-from itertools import product, permutations
+from itertools import combinations, product, permutations
 from math import ceil, floor
 from time import perf_counter
 from xml.sax.saxutils import escape
@@ -14,6 +14,9 @@ from .model import ENTITIES, LINE, ORES, PROFILES, RATIO, SCALE, check, overlaps
 
 REACH = 5  # base underground-belt, center to center
 PAIR_COST = 8  # planning units, including both mouths
+SEPARATED = "proven separated from every wagon exit"
+PAIR_SEPARATED = "proven separated from this wagon exit"
+PROOF_AFTER = 40000  # states in one walk before testing whether it can succeed
 STEPS = ((0, -1), (1, 0), (0, 1), (-1, 0))
 
 
@@ -300,7 +303,7 @@ def distance(a, b):
     return abs(a[0]-b[0]) + abs(a[1]-b[1])
 
 
-def route(snapshot, a, b, occupied, limits):
+def route(snapshot, a, b, occupied, limits, separated=None):
     start, end = snapshot.approaches[a.id], snapshot.approaches[b.id]
     if not start or not end:
         return None, "blocked approach"
@@ -363,6 +366,14 @@ def route(snapshot, a, b, occupied, limits):
             return None, "state budget exhausted"
         if mixed and limits.expanded - walk_start >= limits.walk_states:
             return None, "walk budget exhausted"
+        if separated and limits.expanded - walk_start >= PROOF_AFTER:
+            before = limits.expanded
+            if separated():
+                return None, PAIR_SEPARATED
+            separated = None
+            walk_start += limits.expanded - before
+            if limits.expanded >= limits.states:
+                return None, "state budget exhausted"
         limits.expanded += 1
         if p == dst:
             path = []
@@ -413,6 +424,92 @@ def route(snapshot, a, b, occupied, limits):
     return None, "no mixed walk" if mixed else "no surface walk"
 
 
+class Regions:
+    """Relaxed station pockets that stay valid when smelters move.
+
+    A pocket crosses every tile that an ordinary or buried belt could ever use.
+    Row footprints, headings, reach and belt spacing are ignored, so an inlet
+    outside a closed pocket is proven unreachable, not merely unfound.
+    Every visited tile spends one search state.
+    """
+    def __init__(self, grid, walls, limits):
+        self.grid = grid
+        self.walls = walls
+        self.limits = limits
+        self.closed = []
+        self.joined = {}
+
+    def passable(self, p):
+        g = self.grid
+        x, y = p[0]+g.radius, p[1]+g.radius
+        return (0 <= x < 2*g.radius and 0 <= y < 2*g.radius and
+                bool(g.below[y] >> x & 1) and p not in g.hard and
+                p not in g.reserved and p not in self.walls)
+
+    def touches(self, p, region):
+        return p in region or any(step(p, d) in region for d in range(0, 16, 4))
+
+    def within(self, p, region):
+        """The closed region holds everything reachable from p, even if p is a wall."""
+        return p in region or all(step(p, d) in region for d in range(0, 16, 4)
+                                  if self.passable(step(p, d)))
+
+    def known(self, a, b):
+        """Answer from closed regions and earlier joins alone, spending no states."""
+        if a == b or a in self.joined and self.joined[a] is self.joined.get(b):
+            return False
+        for region in self.closed:
+            for p, other in ((a, b), (b, a)):
+                if self.within(p, region) and not self.touches(other, region):
+                    return True
+        return None
+
+    def join(self, a, b):
+        group = self.joined.get(a, {a}) | self.joined.get(b, {b})
+        self.joined.update((p, group) for p in group)
+
+    def feeds(self, exits, sinks):
+        """Upper bound on inlets that distinct exits could feed, from proven gaps only."""
+        owner = {}
+
+        def assign(sink, seen):
+            for i, end in enumerate(exits):
+                if i not in seen and not self.known(end, sink):
+                    seen.add(i)
+                    if i not in owner or assign(owner[i], seen):
+                        owner[i] = sink
+                        return True
+            return False
+
+        return sum(assign(sink, set()) for sink in sinks)
+
+    def separated(self, a, b):
+        """True when proven apart, False when joined, None without the budget to tell."""
+        answer = self.known(a, b)
+        if answer is not None:
+            return answer
+        sides = []
+        for start, goal in ((a, b), (b, a)):
+            sides.append(({start}, [(distance(start, goal), start)], goal))
+        while True:
+            for (seen, queue, goal), (other, _, _) in (sides, sides[::-1]):
+                if not queue:
+                    self.closed.append(frozenset(seen))
+                    return True
+                if self.limits.expanded >= self.limits.states:
+                    return None
+                self.limits.expanded += 1
+                _, p = heappop(queue)
+                for d in range(0, 16, 4):
+                    c = step(p, d)
+                    if c in other:
+                        self.join(a, b)
+                        return False
+                    if c not in seen and self.passable(c):
+                        seen.add(c)
+                        heappush(queue, (distance(c, goal), c))
+
+
 @dataclass
 class Limits:
     trials: int = 64
@@ -426,7 +523,7 @@ class Limits:
         check(self.trials >= 0 and self.states >= 0 and self.walk_states >= 0, "Negative transfer budget")
 
 
-def assignments(snapshot):
+def assignments(snapshot, apart=()):
     inputs = [p for p in snapshot.ports.values() if p.kind == "input"]
     outputs = [p for p in snapshot.ports.values() if p.kind == "output"]
     options = {}
@@ -434,12 +531,15 @@ def assignments(snapshot):
     for b in inputs:
         matching = [a for a in outputs if a.item == b.item and
                     snapshot.approaches[a.id] and a.capacity >= b.demand]
+        joined = [a for a in matching if (a.id, b.id) not in apart]
         if not snapshot.approaches[b.id]:
             reasons[b.id] = "blocked inlet approach"
         elif not matching:
             reasons[b.id] = "no eligible wagon approach or capacity"
+        elif not joined:
+            reasons[b.id] = SEPARATED
         else:
-            options[b] = matching
+            options[b] = joined
     sinks = sorted(options, key=lambda b: (len(options[b]), b.id))
     choices = []
     for sources in product(*(options[b] for b in sinks)):
@@ -514,6 +614,50 @@ class Coordinator:
         self.hits = 0
         self.skipped = 0
         self.skipped_fits = 0
+        self.regions = {}
+        self.relocated = 0
+        self.suspect = set()
+
+    def exits(self, snapshot):
+        """Usable wagon exits by ore, with the regions bounded by their approaches."""
+        ends = {ore: {p.id: snapshot.approaches[p.id][-1] for p in snapshot.ports.values()
+                      if p.kind == "output" and p.item == ore and snapshot.approaches[p.id]}
+                for ore in ORES}
+        walls = frozenset(c for group in ends.values() for p in group
+                          for c in snapshot.approaches[p])
+        if walls not in self.regions:
+            self.regions[walls] = Regions(self.grid, walls, self.limits)
+        return ends, self.regions[walls]
+
+    def separated(self, snapshot):
+        """Wagon and inlet pairs that no permitted belt could join, for suspect ores."""
+        ends, regions = self.exits(snapshot)
+        return {(a, b.id) for b in snapshot.ports.values()
+                if b.kind == "input" and b.item in self.suspect and snapshot.approaches[b.id]
+                for a, end in ends[b.item].items()
+                if regions.separated(end, snapshot.approaches[b.id][-1])}
+
+    def stranded(self):
+        """Exits, regions and connected feeds for ores whose best layout has a proven gap."""
+        snapshot, routes = self.best[0], self.best[3]
+        ends, regions = self.exits(snapshot)
+        count = Counter(snapshot.ports[r.sink].item for r in routes)
+        result = {}
+        for ore in ORES:
+            sinks = [p.access for p in snapshot.ports.values() if p.kind == "input" and p.item == ore]
+            exits = tuple(ends[ore].values())
+            if ore in self.suspect and regions.feeds(exits, sinks) <= count[ore] < len(sinks):
+                result[ore] = exits, regions, count[ore]
+        return result
+
+    def plates_apart(self, snapshot, rows):
+        """Bank pairs whose plate outlets no permitted belt could bring together."""
+        _, regions = self.exits(snapshot)
+        outlets = {row["owner"]: [tuple(p["access_tile"][:2]) for module in row["modules"]
+                                  if not module["reserved"] for p in module["ports"]
+                                  if p["kind"] == "out"] for row in rows}
+        return [pair for pair in combinations(outlets, 2)
+                if any(regions.known(a, b) for a, b in product(*(outlets[o] for o in pair)))]
 
     def evaluate(self, key, rows, export):
         start = perf_counter()
@@ -523,7 +667,8 @@ class Coordinator:
                     if rate}
         ports = endpoints(rows, selected, export, q)
         snapshot = Snapshot(self.grid, rows, ports, export)
-        choices, reasons = assignments(snapshot)
+        ends, regions = self.exits(snapshot)
+        choices, reasons = assignments(snapshot, self.separated(snapshot))
         demands = {p.id for p in ports if p.kind == "input"}
         if self.best is None:
             amounts = quantities(snapshot, [], q)
@@ -544,6 +689,7 @@ class Coordinator:
                     self.skipped += 1
                     continue
                 self.limits.attempted += 1
+                suspect = set(self.suspect)
                 routes = []
                 occupied = set()
                 errors = {p: reasons.get(p, "distinct wagon shortage")
@@ -565,8 +711,18 @@ class Coordinator:
                         if scope in timeouts:
                             errors[b.id] = "walk budget exhausted (same reservations)"
                             continue
-                        candidate, error = route(snapshot, a, b, occupied, self.limits)
+                        def separated(a=a, b=b):
+                            return regions.separated(ends[a.item][a.id], snapshot.approaches[b.id][-1])
+
+                        # One proven gap makes the ore suspect. Test its other pairs first.
+                        if b.item in self.suspect and separated():
+                            candidate, error = None, PAIR_SEPARATED
+                        else:
+                            candidate, error = route(snapshot, a, b, occupied, self.limits, separated)
                         if error:
+                            if error == PAIR_SEPARATED:
+                                self.suspect.add(b.item)
+                                failed.add((a,b))
                             errors[b.id] = error
                             if error == "walk budget exhausted":
                                 timeouts.add(scope)
@@ -597,6 +753,10 @@ class Coordinator:
                 if not any(amounts["missing_per_min"].values()):
                     self.routing_ms += (perf_counter()-start)*1000
                     return
+                if self.suspect != suspect:
+                    # Rebuild the assignments without the pairs now known to fail.
+                    self.routing_ms += (perf_counter()-start)*1000
+                    return self.evaluate(key, rows, export)
         self.routing_ms += (perf_counter()-start)*1000
 
     def exhausted(self):
@@ -606,18 +766,25 @@ class Coordinator:
         result = dict(format="gfoe-transfer-0.3.1", connector_groups=[], limits=asdict(self.limits),
                       runtime_ms=dict(index=self.index_ms, routing=round(self.routing_ms, 1)),
                       cache_hits=self.hits, skipped=self.skipped, skipped_fits=self.skipped_fits,
+                      relocated_fits=self.relocated,
                       attempts=self.log,
                       termination="budget exhausted" if self.exhausted() else "shortlist exhausted",
                       routes=[], conditional_spm=0, verified_delivery_spm=None, sustained_spm=None)
         if self.best:
             snapshot, rows, export, routes, amounts, old, revised, errors = self.best
+            ends, regions = self.exits(snapshot)
+            errors = {p: SEPARATED if snapshot.approaches[p] and ends[snapshot.ports[p].item] and
+                      all(regions.known(end, snapshot.approaches[p][-1])
+                          for end in ends[snapshot.ports[p].item].values()) else error
+                      for p, error in errors.items()}
             result["connector_groups"] = connector_groups(snapshot, routes, self.station, export)
             result.update(amounts, districts=rows, partial_export=export,
                           missing_legs_cost="retain v0.2 estimates",
                           revision=sha256(repr(snapshot.revision).encode()).hexdigest(),
                           ports=[asdict(p) for p in snapshot.ports.values()],
                           routes=[describe(snapshot, r) for r in routes],
-                          failures=errors, estimated=old, revised=revised)
+                          failures=errors, estimated=old, revised=revised,
+                          plate_outlets_apart=self.plates_apart(snapshot, rows))
             if not any(amounts["missing_per_min"].values()):
                 result["termination"] = "connected"
         return result

@@ -1,6 +1,14 @@
 ﻿# GFOE - Current handoff
 
-## Status - 2026-12-29 · v0.3.1 belt connectivity and construction export
+## Status - 2026-12-29 · Ore routing trial (Claude Code), awaiting Harry's review
+
+[Results and limits](GFOE_ORE_ROUTING_TRIAL.md). Both lightly built cases connect 3/3 ore feeds instead of 1/3, in both modes, with default limits and unchanged protection rules. All 31 tests passed. No other case lost a feed.
+
+- The planned railway encloses the iron station, so every shortlisted iron site was proven unreachable. Long searches now test for that, and iron moves to one bank in each reachable pocket.
+- Plate outlets are proven apart from each other, so plates still need a way across the railway. Coal, power, blocked rail services and in-game checks remain open.
+- Stop for review.
+
+## Previous checkpoint - v0.3.1 belt connectivity and construction export
 
 [Comparison and replay](GFOE_V0.3.1_REPORT.md). All 23 tests passed. Five cases in both modes reproduced twice apart from timing. Use `--underground` for mixed routing or `--transfer` for surface only. Checked connector groups include Construction v1 and blueprint strings. Keep private outputs local.
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from time import perf_counter
 
 from .extract import MAPS, extract, ports
+from .relocate import access_tile, feeds, moves
 from .model import ENTITIES, LINE, ORES, PROFILES, RATIO, Request, World, check, locks, overlaps
 from .solve import solve
 from .transfer import Coordinator, Limits, overlay
@@ -90,14 +91,6 @@ def service_review(plan, preview, evidence, rail):
                              stations=interfaces, directed_round_trip=True,
                              cleared_surface_journey=journey, site_conflict=blocked)
     return services
-
-
-def access_tile(port):
-    """The first external belt tile at a catalog face."""
-    x, y = port["position"]
-    dx, dy = port["normal"]
-    left, top = math.floor(x + dx/2), math.floor(y + dy/2)
-    return left, top, left + 1, top + 1
 
 
 class Feedback:
@@ -239,18 +232,33 @@ def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64, tra
             coordinator = Coordinator(world, data, services, request, transfer)
             baseline = feedback.selected
             coordinator.evaluate(best[0], baseline, export_banks(baseline, fixed, query)[0])
-            for key, pair in candidates:
-                if (key[0] != best[0][0] or coordinator.exhausted() or
-                        len(feedback.attempts) >= budget or
-                        coordinator.rank and coordinator.rank[:2] == (best[0][0], 0)):
-                    break
-                if any("conflict" in feedback.cache.get(bank, {})
-                       for choice in pair for bank in choice.banks):
-                    coordinator.skipped_fits += 1
-                    continue
-                if feedback(key, pair):
-                    rows = feedback.selected
-                    coordinator.evaluate(key, rows, export_banks(rows, fixed, query)[0])
+
+            def review(candidates):
+                stranded = coordinator.stranded()
+                for key, pair in candidates:
+                    if (key[0] != best[0][0] or coordinator.exhausted() or
+                            len(feedback.attempts) >= budget or
+                            coordinator.rank and coordinator.rank[:2] == (best[0][0], 0)):
+                        break
+                    # Skip a site already proven unable to add a feed.
+                    if any("conflict" in feedback.cache.get(bank, {})
+                           for choice in pair for bank in choice.banks) or any(
+                            feeds(choice.banks, exits, regions) <= connected
+                            for ore, choice in zip(ORES, pair) if ore in stranded
+                            for exits, regions, connected in (stranded[ore],)):
+                        coordinator.skipped_fits += 1
+                        continue
+                    if feedback(key, pair):
+                        rows = feedback.selected
+                        coordinator.evaluate(key, rows, export_banks(rows, fixed, query)[0])
+                        stranded = coordinator.stranded()
+
+            review(candidates)
+            stranded = coordinator.stranded()
+            if stranded and not coordinator.exhausted():
+                before = len(feedback.attempts)
+                review(moves(world, request, fixed, best, stranded))
+                coordinator.relocated = len(feedback.attempts) - before
             feedback.selected = baseline
 
         model = solve(world, request, "exact", prior, physical=feedback,

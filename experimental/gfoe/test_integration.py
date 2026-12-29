@@ -7,6 +7,7 @@ from pathlib import Path
 from .extract import MAPS
 from .integrate import ROOT, integrate, load_inputs, service_review
 from .model import Request, World, locks
+from .transfer import Limits
 
 
 class PhysicalTests(unittest.TestCase):
@@ -96,6 +97,26 @@ class PhysicalTests(unittest.TestCase):
         self.assertEqual(result["construction"]["new_smelter_entities"], 0)
         self.assertIsNone(result["partial_export"])
         self.assertEqual(result["model"]["reused_modules"], {"iron-ore":2, "copper-ore":1})
+
+    def test_enclosed_station_moves_smelters(self):
+        for mixed in (False, True):
+            with self.subTest(mixed=mixed):
+                result = integrate("imported", Request(900), transfer=Limits(underground=mixed))
+                t = result["transfer"]
+                self.assertEqual((len(t["routes"]), t["failures"], t["termination"]),
+                                 (3, {}, "connected"))
+                self.assertEqual(t["conditional_spm"], 900)
+                self.assertLess(t["limits"]["expanded"], t["limits"]["states"])
+                # The smelter-only plan is unchanged and the plates remain unsolved.
+                self.assertEqual(result["model"]["banks"], self.reviews["imported"]["model"]["banks"])
+                self.assertEqual(t["plate_outlets_apart"], [
+                    ("iron-ore/0", "iron-ore/1"), ("iron-ore/0", "copper-ore/0"),
+                    ("iron-ore/1", "copper-ore/0")])
+                self.assertIsNone(t["verified_delivery_spm"])
+                self.assertEqual(len(t["blocked_services"]), 2)
+        limited = integrate("imported", Request(900), transfer=Limits(states=1000))["transfer"]
+        self.assertEqual(limited["termination"], "budget exhausted")
+        self.assertNotIn("proven", " ".join(limited["failures"].values()))
 
     def test_cliff_opt_in(self):
         result = integrate("imported", Request(), cliffs=True)

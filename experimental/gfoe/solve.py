@@ -24,28 +24,33 @@ class Choice:
     missing: int
 
 
-def choices(w, req, fixed, ore, top):
-    old = fixed[ore]
-    demand = top * RATIO[ore]
+def price(w, old, ore, banks, demand):
+    # Installed lanes first, then new lanes. Only the last used lane is partial.
+    existing, new = [], []
+    for i, bank in enumerate(banks):
+        n = old[i].built if i < len(old) else 0
+        lengths = list(w.distances(ore, bank))
+        existing.extend(lengths[:n])
+        new.extend(lengths[n:])
+    lengths = existing + new
+    used = ceildiv(demand, LINE)
+    marginal = lengths[used - 1]
+    haul = LINE * sum(lengths[:used-1]) + marginal * (demand - LINE * (used - 1))
+    return Choice(banks, banks[-1].box if len(banks) > len(old) else None,
+                  ENTITIES * len(new) + sum(new), haul, marginal,
+                  int(not any(b.spare for b in banks)))
+
+
+def cost(req, c):
     weight, penalty = PROFILES[req.preference]
-    result = []
-    for banks in layouts(w, req, fixed, ore, demand):
-        # Installed lanes first, then new lanes. Only the last used lane is partial.
-        existing, new = [], []
-        for i, bank in enumerate(banks):
-            n = old[i].built if i < len(old) else 0
-            lengths = list(w.distances(ore, bank))
-            existing.extend(lengths[:n])
-            new.extend(lengths[n:])
-        lengths = existing + new
-        used = ceildiv(demand, LINE)
-        marginal = lengths[used - 1]
-        haul = LINE * sum(lengths[:used-1]) + marginal * (demand - LINE * (used - 1))
-        result.append(Choice(banks, banks[-1].box if len(banks) > len(old) else None,
-                             ENTITIES * len(new) + sum(new), haul, marginal,
-                             int(not any(b.spare for b in banks))))
-    return sorted(result, key=lambda c: (SCALE * (c.build + penalty * c.missing)
-                                         + weight * c.haul, c.build, c.banks))
+    return SCALE * (c.build + penalty * c.missing) + weight * c.haul
+
+
+def choices(w, req, fixed, ore, top):
+    demand = top * RATIO[ore]
+    result = [price(w, fixed[ore], ore, banks, demand)
+              for banks in layouts(w, req, fixed, ore, demand)]
+    return sorted(result, key=lambda c: (cost(req, c), c.build, c.banks))
 
 
 def search(w, req, fixed, installed, top, low, method, stats, ranked=None):

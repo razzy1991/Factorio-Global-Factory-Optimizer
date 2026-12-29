@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Connect more ore feeds on the lightly built map (Trial, from `b07810a9161ea9fb9f3877b05b7bb76918db99f5`) | Claude Code | Working | `claude/ore-routing` | experimental/gfoe belt routing and tests, reports | Find why both iron searches run out of budget |
+| Connect more ore feeds on the lightly built map (Trial, from `b07810a9161ea9fb9f3877b05b7bb76918db99f5`) | Claude Code | Review | `claude/ore-routing` | experimental/gfoe belt routing and tests, reports | Harry compares it with the Codex result |
 
 ## Not started
 

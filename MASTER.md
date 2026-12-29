@@ -1,6 +1,12 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · ore routing trial finished
+## Current - 2026-12-29 · Codex fresh-clone trial ready for review
+
+[Draft PR #5](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/5) started at `5521197`. The clean clone passed 23 tests, failed 0 and skipped 12 private tests. The 11 new synthetic tests cover six model behaviors and parts of five physical checks. Full physical review still requires the pinned releases and private captures.
+
+Local Python 3.11 passed all 35 with an in-memory CRLF to LF conversion of the Smelter HTML before the existing hash check. The ordinary run passed 29 with one physical setup error due to that file's line endings. No Factorio run. Stop for Harry's review.
+
+## Previous checkpoint - 2026-12-29 · ore routing trial finished
 
 The ore routing trial is finished. [PR #3](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/3) (Codex) was merged and PR #2 (Claude Code) was closed. No task is active. Further work needs Harry's approval.
 

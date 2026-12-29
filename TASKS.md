@@ -6,13 +6,12 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Fresh-clone tests | Codex | Trial | codex/fresh-clone-tests | GFOE tests and CI | Start 552119748ee36166cbcd97b8f764ad4bb74bc5db, verify both environments |
+| Fresh-clone tests | Codex | Review | codex/fresh-clone-tests | GFOE tests and CI | Start 552119748ee36166cbcd97b8f764ad4bb74bc5db, Harry to review PR #5 |
 
 ## Not started
 
 Suggestions only. Harry decides which go ahead and who takes them.
 
-- Make the 12 tests that need private or missing inputs runnable from a fresh clone.
 - Import one exported belt crossing in Factorio and check it. Needs Harry's PC.
 
 ## How a trial works

@@ -20,6 +20,47 @@ def request(targets, **changes):
 
 
 class ProductionTests(unittest.TestCase):
+    def test_existing_capacity_s5(self):
+        reference = HERE / "reference/production_v01_scenarios.json"
+        scenarios = json.loads(reference.read_bytes())["scenarios"]
+        case = next(s for s in scenarios if s["id"] == "S5-existing-capacity")
+        stages = case["expected"]["stages"]
+        result = plan(request(
+            case["targets_per_min"],
+            machines={"crafting": "assembling-machine-2", "smelting": "stone-furnace"},
+            installed={item: stage["installed_per_min"] for item, stage in stages.items()},
+            committed={item: stage["committed_per_min"] for item, stage in stages.items()}))
+        required = result["required"]
+        for item, stage in stages.items():
+            with self.subTest(item=item):
+                row = required["products"][item]
+                self.assertEqual(row["required"], stage["new_demand_per_min"])
+                self.assertEqual(row["operating"], stage["shortfall_per_min"])
+                self.assertEqual(row["surplus_used"], stage["served_by_reuse_per_min"])
+        self.assertEqual(required["products"]["electronic-circuit"]["required_machines"], 2)
+        self.assertEqual(required["products"]["copper-cable"]["required_machines"], 6)
+        self.assertEqual(required["raw"]["iron-ore"]["required"], 450)
+        self.assertEqual(required["raw"]["copper-ore"]["required"], 675)
+
+    def test_idle_capacity_still_needs_ingredients(self):
+        data = request({"electronic-circuit": 10}, installed={"electronic-circuit": 20})
+        result = plan(data)
+        self.assertTrue(result["feasible"])
+        required = result["required"]
+        row = required["products"]["electronic-circuit"]
+        self.assertEqual(row["inputs"], {"iron-plate": 10, "copper-cable": 30})
+        self.assertEqual(required["raw"]["iron-ore"]["required"], 10)
+        self.assertEqual(required["raw"]["copper-ore"]["required"], 15)
+        self.assertEqual(row["surplus_used"], 10)
+        self.assertEqual(row["required_machines"], 0)
+        self.assertEqual(row["utilization"], 0)
+
+    def test_idle_capacity_blocked_by_zero_ore(self):
+        result = plan(request({"electronic-circuit": 10}, installed={"electronic-circuit": 20},
+                              raw_limits={"iron-ore": 0, "copper-ore": 15}))
+        self.assertFalse(result["feasible"])
+        self.assertEqual(result["uniform_fraction"], 0)
+
     def test_circuits_use_operating_rate(self):
         result = plan(request({"electronic-circuit": 61}))
         self.assertTrue(result["feasible"])
@@ -68,31 +109,33 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(gear["surplus"], 55)
         self.assertEqual(gear["surplus_used"], 55)
         self.assertEqual(gear["operating"], 25)
-        self.assertEqual(gear["inputs"], {"iron-plate": 50})
+        self.assertEqual(gear["inputs"], {"iron-plate": 160})
 
-    def test_fixed_surplus_and_tied_ore_limits(self):
+    def test_idle_capacity_and_copper_limit(self):
         result = plan(json.loads((HERE / "production_request.json").read_bytes()))
-        # Above 20 packs of each, iron = 7.5q - 20 and copper = 2.5q - 30.
+        # Each pair needs 7.5 iron and 2.5 copper. Copper allows 70 / 2.5 = 28 pairs.
         self.assertFalse(result["feasible"])
-        self.assertEqual(result["uniform_fraction"], Fraction(2, 3))
+        self.assertEqual(result["uniform_fraction"], Fraction(7, 15))
         self.assertEqual(result["limiting_constraints"], [
-            {"item": "copper-ore", "kind": "raw_limit"}, {"item": "iron-ore", "kind": "raw_limit"}])
+            {"item": "copper-ore", "kind": "raw_limit"}])
         for target in result["targets"].values():
-            self.assertEqual(target, {"requested": 60, "achieved": 40, "deficit": 20})
-        self.assertEqual(result["required"]["raw"]["iron-ore"]["deficit"], 150)
-        self.assertEqual(result["required"]["raw"]["copper-ore"]["deficit"], 50)
+            self.assertEqual(target, {"requested": 60, "achieved": 28, "deficit": 32})
+        self.assertEqual(result["required"]["raw"]["iron-ore"]["required"], 450)
+        self.assertEqual(result["required"]["raw"]["copper-ore"]["required"], 150)
+        self.assertEqual(result["required"]["raw"]["iron-ore"]["deficit"], 170)
+        self.assertEqual(result["required"]["raw"]["copper-ore"]["deficit"], 80)
         self.assertEqual(result["required"]["products"]["copper-plate"]["machine_deficit"], 2)
         achieved = result["achievable"]
-        self.assertEqual(achieved["products"]["electronic-circuit"]["operating"], 20)
+        self.assertEqual(achieved["products"]["electronic-circuit"]["operating"], 8)
         self.assertEqual(achieved["raw"]["copper-ore"]["required"], 70)
-        self.assertEqual(achieved["raw"]["iron-ore"]["required"], 280)
+        self.assertEqual(achieved["raw"]["iron-ore"]["required"], 210)
 
     def test_machine_cap_after_multiple_surpluses(self):
         result = plan(request({"electronic-circuit": 120},
                               installed={"electronic-circuit": 10, "copper-cable": 40},
                               committed={"copper-cable": 10}, machine_caps={"copper-cable": 1}))
-        # 10 existing circuits + (30 spare cables + 180 new) / 3 = 80.
-        self.assertEqual(result["uniform_fraction"], Fraction(2, 3))
+        # (30 spare cables + 180 new) / 3 = 70 circuits, including 10 from idle capacity.
+        self.assertEqual(result["uniform_fraction"], Fraction(7, 12))
         self.assertEqual(result["limiting_constraints"], [{"item": "copper-cable", "kind": "machine_cap"}])
         self.assertEqual(result["achievable"]["products"]["copper-cable"]["required_machines"], 1)
 
@@ -101,12 +144,8 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(plan(data)["uniform_fraction"], 0)
         data["installed"] = {"electronic-circuit": 20}
         result = plan(data)
-        self.assertTrue(result["feasible"])
-        self.assertEqual(result["required"]["raw"]["iron-ore"]["required"], 0)
-        row = result["required"]["products"]["electronic-circuit"]
-        self.assertEqual(row["surplus_used"], 10)
-        self.assertEqual(row["required_machines"], 0)
-        self.assertEqual(row["utilization"], 0)
+        self.assertFalse(result["feasible"])
+        self.assertEqual(result["uniform_fraction"], 0)
 
     def test_headroom_is_not_built(self):
         result = plan(request({"automation-science-pack": 18}, headroom="1/4",

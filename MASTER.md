@@ -2,9 +2,9 @@
 
 ## Current - 2026-12-29 · Production Planner v0.1 (Review)
 
-[PR #8](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/8) · [Report, example and replay](GFOE_PRODUCTION_V0.1_REPORT.md). Solo Codex milestone from `67ee79f` after PR #7 merged. The roadmap recipe deferral was lifted for this scope only. The standalone planner uses declared capacity and 12 base recipes. Both ore limits constrain the example to 40 of 60 nominal packs/min for each science type. Existing optimizer behavior is unchanged.
+[PR #8](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/8) · [Report, example and replay](GFOE_PRODUCTION_V0.1_REPORT.md). Solo Codex milestone from `67ee79f` after PR #7 merged. The roadmap recipe deferral was lifted for this scope only. The standalone planner uses declared capacity and 12 base recipes. Idle capacity now draws ingredients for all reused production. Copper ore alone limits the example to 28 of 60 nominal packs/min for each science type (7/15).
 
-All 12 new tests passed. Fresh clone across all seven modules had 37 passes and 12 private-input skips. With matching pinned releases and local fixtures all 49 passed. No Factorio verification. Stop for Harry's review.
+PR #8 correction from `47d8b8e`. All 15 planner tests and all 52 workflow tests passed with private fixtures and a matching pinned release. S1, S2, S3, S5 and S6 matched the checked planner fields. All 500 seeded balance checks passed. No Factorio verification. Stop for Harry's review.
 
 ### Approved direction for Production Planner v0.2
 

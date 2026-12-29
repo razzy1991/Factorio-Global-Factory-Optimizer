@@ -75,14 +75,12 @@ def balances(request, order, scale):
     demand = defaultdict(Fraction, {k: v * scale for k, v in slope.items()})
     for item in order:
         yield item, demand[item], slope[item]
-        if item in RAW or demand[item] < surplus(request, item):
+        if item in RAW:
             continue
-        # At equality there is no new production yet, but the next increment needs inputs.
-        operating = demand[item] - surplus(request, item)
         recipe = RECIPES[item]
         for ingredient, amount in recipe.ingredients.items():
             ratio = Fraction(amount, recipe.amount)
-            demand[ingredient] += operating * ratio
+            demand[ingredient] += demand[item] * ratio
             slope[ingredient] += slope[item] * ratio
 
 
@@ -142,7 +140,7 @@ def requirements(request, order, scale):
             utilization=operating / planned if count else Fraction(0),
             excess_capacity=planned - operating, reserved_machines=expanded - count,
             machine_cap=cap, machine_deficit=max(0, count - cap) if cap is not None else 0,
-            inputs={k: operating * n / recipe.amount for k, n in recipe.ingredients.items()})
+            inputs={k: demand * n / recipe.amount for k, n in recipe.ingredients.items()})
     return dict(products=products, raw=raw)
 
 
@@ -158,7 +156,8 @@ def plan(data):
                               for item in limiting],
         assumptions=[
             "Factorio 2.1.23 base recipes unlocked. No modules, beacons, productivity or quality.",
-            "Steady nominal rates only. Supply to existing surplus, fuel and power assumed.",
+            "Steady nominal rates only. Fuel and power assumed.",
+            "Surplus is idle capacity. Inputs cover reused and new production.",
             "Caps apply to new machines per product. Headroom is reserved, never built.",
             "No physical delivery or sustained operation verified in Factorio."],
         required=requirements(request, order, Fraction(1)))
@@ -186,7 +185,7 @@ def summary(result):
             cap = row["machine_cap"] if row["machine_cap"] is not None else "none"
             lines.append(f"{item}: need {row['required']}, installed {row['installed']}, "
                          f"committed {row['committed']}, surplus used {row['surplus_used']} "
-                         f"of {row['surplus']}, operate {row['operating']} from {inputs}")
+                         f"of {row['surplus']}, new output {row['operating']}, total inputs {inputs}")
             lines.append(f"  {row['required_machines']} x {row['machine']} "
                          f"(capacity {row['planned_capacity']}, utilization {row['utilization']}, "
                          f"excess {row['excess_capacity']}), reserve {row['reserved_machines']}, "

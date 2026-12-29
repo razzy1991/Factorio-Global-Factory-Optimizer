@@ -48,7 +48,7 @@ def choices(w, req, fixed, ore, top):
                                          + weight * c.haul, c.build, c.banks))
 
 
-def search(w, req, fixed, installed, top, low, method, stats):
+def search(w, req, fixed, installed, top, low, method, stats, ranked=None):
     """One constant module-count interval. Affordability is monotone inside it."""
     lists = [choices(w, req, fixed, ore, top) for ore in ORES]
     stats["alternatives"] += sum(map(len, lists))
@@ -81,6 +81,8 @@ def search(w, req, fixed, installed, top, low, method, stats):
         # Upstream haul depends on q alone. Restore it when reporting the winner.
         score = SCALE * (build + penalty * (a.missing + b.missing)) + weight * haul
         key = (-q, score, build, haul, i, j)
+        if ranked is not None:
+            ranked.append((key, (a, b)))
         if best is None or key < best[0]:
             best = key, (a, b)
 
@@ -104,8 +106,9 @@ def search(w, req, fixed, installed, top, low, method, stats):
     return best
 
 
-def solve(w, req, method="repair", prior=None):
+def solve(w, req, method="repair", prior=None, physical=None):
     check(method in METHODS, "Unknown strategy")
+    check(physical is None or method == "exact", "Physical feedback requires enumeration")
     fixed = locks(w, prior)
     installed = prior["machines"] if prior else machines(0)
     check(set(installed) == {"gear", "pack"} and
@@ -115,9 +118,17 @@ def solve(w, req, method="repair", prior=None):
     stats = Counter()
     q = build = local = 0
     selected = fixed
+    fallback = None
     while top:
         low = (top - 1) // (LINE // 2) * (LINE // 2) + 1
-        best = search(w, req, fixed, installed, top, low, method, stats)
+        ranked = [] if physical is not None else None
+        best = search(w, req, fixed, installed, top, low, method, stats, ranked)
+        if ranked:
+            # Keep the mathematical incumbent for partial review if every fit fails.
+            fallback = fallback or best
+            best = next((item for item in sorted(ranked) if physical(*item)), None)
+        if not best and low == 1:
+            best = fallback
         if best:
             key, pair = best
             q, build, local = -key[0], key[2], key[3]

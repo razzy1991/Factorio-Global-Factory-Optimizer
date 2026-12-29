@@ -151,13 +151,18 @@ def supply(m, plan, preview, points):
     return result
 
 
-def extract(root, name):
+def extract(root, name, *, expected=None, inputs=None):
     hashes = {}
 
     def read(filename):
         raw = (root / filename).read_bytes()
         hashes[filename] = hashlib.sha256(raw).hexdigest()
-        return json.loads(raw)
+        if expected is not None:
+            require(hashes[filename] == expected.get(filename), f"Input hash mismatch: {root / filename}")
+        data = json.loads(raw)
+        if inputs is not None:
+            inputs[filename] = data
+        return data
 
     m = read(MAPS[name])
     plan = read(f"runs/{name}152.json")

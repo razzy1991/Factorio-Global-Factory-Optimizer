@@ -1,0 +1,22 @@
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fresh-clone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      # Left out: test_gfoe (6 tests) and test_integration (6 tests).
+      # Both need experimental/gfoe/data/, which is private. test_integration also
+      # needs local Railway captures and the Smelter Optimizer release.
+      - name: Tests that work from a fresh clone
+        run: python -B -m unittest -v experimental.gfoe.test_connectors experimental.gfoe.test_transfer

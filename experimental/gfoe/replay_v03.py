@@ -64,8 +64,12 @@ def run(output, compare=False):
                 check(result["partial_export"]["owners"] == ["copper-ore/0"] and not t["routes"], label)
             else:
                 check(result["construction"]["new_smelter_entities"] == 1044, label)
-                expected = 3 if label == "restricted" else 2 if label.startswith("user") else 1
-                check(mixed or len(t["routes"]) == expected, label)
+                expected = 2 if not mixed and label.startswith("user") else 3
+                check(len(t["routes"]) == expected, label)
+                check(len(result["search"]["attempts"]) <= pairs and
+                      t["limits"]["attempted"] <= 64 and t["limits"]["expanded"] <= states, label)
+                if expected == 3:
+                    check(t["conditional_spm"] == request.spm and t["termination"] == "connected", label)
                 if not mixed and label.startswith("user"):
                     check(t["skipped_fits"] and t["cache_hits"] and
                           t["districts"] != result["districts"], label)
@@ -75,6 +79,9 @@ def run(output, compare=False):
                 check(t["termination"] == "budget exhausted", label)
             if name == "imported":
                 check(len(t["blocked_services"]) == 2, label)
+                check(all(r["upstream_blocked"] for r in t["routes"]), label)
+                check(sum(r["transform"]["spare"] for r in t["districts"]) ==
+                      sum(r["transform"]["spare"] for r in result["districts"]), label)
             image = overlay(result)
             ElementTree.fromstring(image)
             (output / f"{label}-{repeat}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

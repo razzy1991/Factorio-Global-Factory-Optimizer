@@ -1,6 +1,12 @@
 ﻿# GFOE - Current handoff
 
-## Status - 2026-12-29 · v0.3.1 belt connectivity and construction export
+## Review - 2026-12-29 · Codex ore routing trial
+
+[Draft PR #3 and comparison](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/3). Imported 720 and 900 each reached 3/3 in both modes with separate iron banks and the original spare capacity. Use the transfer districts and matching partial export. Copper and iron lengths were 103, 64 and 45 tiles with no underground pairs. Each used three physical attempts, one trial and 8,398 surface or 8,446 mixed states including placement search.
+
+All 24 tests passed. The default comparison reproduced all ten configurations twice apart from timing. Mixed reached 15/15 and surface 13/15. Developed surface searches exhausted the budget at 2/3 each. Impossibility is unproven. Rail records stayed unchanged and imported services 8 and 27 remain cliff-blocked. Not tested in Factorio. Delivery and sustained operation remain unverified. Stop for Harry’s selection.
+
+## Previous checkpoint - 2026-12-29 · v0.3.1 belt connectivity and construction export
 
 [Comparison and replay](GFOE_V0.3.1_REPORT.md). All 23 tests passed. Five cases in both modes reproduced twice apart from timing. Use `--underground` for mixed routing or `--transfer` for surface only. Checked connector groups include Construction v1 and blueprint strings. Keep private outputs local.
 

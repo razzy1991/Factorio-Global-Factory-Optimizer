@@ -7,12 +7,27 @@ from pathlib import Path
 from .extract import MAPS
 from .integrate import ROOT, integrate, load_inputs, service_review
 from .model import Request, World, locks
+from .test_gfoe import REPLAYS
 
 
 class PhysicalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        inputs = REPLAYS + [ROOT / path for path in (
+            "smelter-blueprint-catalog.json", "dist/railway-optimizer-v0.15.2.html",
+            "Factorio Smelter Optimizer/dist/smelter-optimizer-v0.2.0.html")]
+        for name, path in MAPS.items():
+            inputs.extend(ROOT / file for file in (
+                path, f"runs/{name}152.json", f"runs/preview152-{name}.json",
+                f"runs/patches152-{name}.json", f"results/traversal152-{name}.json"))
+        cls.missing = [path for path in inputs if not path.exists()]
+        if cls.missing:
+            return
         cls.reviews = {name: integrate(name, Request()) for name in ("user", "imported")}
+
+    def setUp(self):
+        if self.missing:
+            self.skipTest(f"Missing private physical input: {self.missing[0]}")
 
     def test_both_maps(self):
         for name, review in self.reviews.items():

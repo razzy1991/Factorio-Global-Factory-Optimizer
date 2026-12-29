@@ -9,11 +9,22 @@ from .model import ORES, Request, World, locks, overlaps
 from .solve import METHODS, solve
 
 
+REPLAYS = [Path(__file__).parent / "data" / (name + suffix)
+           for name in ("user", "imported") for suffix in (".json", ".terrain.json")]
+
+
 class ResearchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.missing = [path for path in REPLAYS if not path.exists()]
+        if cls.missing:
+            return
         cls.user = World("user")
         cls.other = World("imported")
+
+    def setUp(self):
+        if self.missing:
+            self.skipTest(f"Missing private replay: {self.missing[0]}")
 
     def test_terrain_reconciliation(self):
         for world in (self.user, self.other):

@@ -1,0 +1,439 @@
+{
+  "achievable": {
+    "products": {
+      "automation-science-pack": {
+        "committed": "0",
+        "excess_capacity": "5",
+        "inputs": {
+          "copper-plate": "40",
+          "iron-gear-wheel": "40"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "40",
+        "per_machine": "9",
+        "planned_capacity": "45",
+        "required": "40",
+        "required_machines": 5,
+        "reserved_machines": 1,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "8/9"
+      },
+      "copper-cable": {
+        "committed": "0",
+        "excess_capacity": "120",
+        "inputs": {
+          "copper-plate": "30"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "60",
+        "per_machine": "180",
+        "planned_capacity": "180",
+        "required": "60",
+        "required_machines": 1,
+        "reserved_machines": 0,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "1/3"
+      },
+      "copper-plate": {
+        "committed": "0",
+        "excess_capacity": "5",
+        "inputs": {
+          "copper-ore": "70"
+        },
+        "installed": "0",
+        "machine": "steel-furnace",
+        "machine_cap": 2,
+        "machine_deficit": 0,
+        "operating": "70",
+        "per_machine": "75/2",
+        "planned_capacity": "75",
+        "required": "70",
+        "required_machines": 2,
+        "reserved_machines": 1,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "14/15"
+      },
+      "electronic-circuit": {
+        "committed": "10",
+        "excess_capacity": "70",
+        "inputs": {
+          "copper-cable": "60",
+          "iron-plate": "20"
+        },
+        "installed": "30",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "20",
+        "per_machine": "90",
+        "planned_capacity": "90",
+        "required": "40",
+        "required_machines": 1,
+        "reserved_machines": 0,
+        "surplus": "20",
+        "surplus_used": "20",
+        "utilization": "2/9"
+      },
+      "inserter": {
+        "committed": "0",
+        "excess_capacity": "50",
+        "inputs": {
+          "electronic-circuit": "40",
+          "iron-gear-wheel": "40",
+          "iron-plate": "40"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "40",
+        "per_machine": "90",
+        "planned_capacity": "90",
+        "required": "40",
+        "required_machines": 1,
+        "reserved_machines": 0,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "4/9"
+      },
+      "iron-gear-wheel": {
+        "committed": "0",
+        "excess_capacity": "80",
+        "inputs": {
+          "iron-plate": "200"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "100",
+        "per_machine": "90",
+        "planned_capacity": "180",
+        "required": "100",
+        "required_machines": 2,
+        "reserved_machines": 0,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "5/9"
+      },
+      "iron-plate": {
+        "committed": "0",
+        "excess_capacity": "20",
+        "inputs": {
+          "iron-ore": "280"
+        },
+        "installed": "0",
+        "machine": "steel-furnace",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "280",
+        "per_machine": "75/2",
+        "planned_capacity": "300",
+        "required": "280",
+        "required_machines": 8,
+        "reserved_machines": 2,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "14/15"
+      },
+      "logistic-science-pack": {
+        "committed": "0",
+        "excess_capacity": "5",
+        "inputs": {
+          "inserter": "40",
+          "transport-belt": "40"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "40",
+        "per_machine": "15/2",
+        "planned_capacity": "45",
+        "required": "40",
+        "required_machines": 6,
+        "reserved_machines": 1,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "8/9"
+      },
+      "transport-belt": {
+        "committed": "0",
+        "excess_capacity": "140",
+        "inputs": {
+          "iron-gear-wheel": "20",
+          "iron-plate": "20"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "40",
+        "per_machine": "180",
+        "planned_capacity": "180",
+        "required": "40",
+        "required_machines": 1,
+        "reserved_machines": 0,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "2/9"
+      }
+    },
+    "raw": {
+      "copper-ore": {
+        "deficit": "0",
+        "limit": "70",
+        "required": "70"
+      },
+      "iron-ore": {
+        "deficit": "0",
+        "limit": "280",
+        "required": "280"
+      }
+    }
+  },
+  "assumptions": [
+    "Factorio 2.1.23 base recipes unlocked. No modules, beacons, productivity or quality.",
+    "Steady nominal rates only. Supply to existing surplus, fuel and power assumed.",
+    "Caps apply to new machines per product. Headroom is reserved, never built.",
+    "No physical delivery or sustained operation verified in Factorio."
+  ],
+  "feasible": false,
+  "headroom": "1/4",
+  "limiting_constraints": [
+    {
+      "item": "copper-ore",
+      "kind": "raw_limit"
+    },
+    {
+      "item": "iron-ore",
+      "kind": "raw_limit"
+    }
+  ],
+  "rates": "nominal items/min",
+  "required": {
+    "products": {
+      "automation-science-pack": {
+        "committed": "0",
+        "excess_capacity": "3",
+        "inputs": {
+          "copper-plate": "60",
+          "iron-gear-wheel": "60"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "60",
+        "per_machine": "9",
+        "planned_capacity": "63",
+        "required": "60",
+        "required_machines": 7,
+        "reserved_machines": 2,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "20/21"
+      },
+      "copper-cable": {
+        "committed": "0",
+        "excess_capacity": "60",
+        "inputs": {
+          "copper-plate": "60"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "120",
+        "per_machine": "180",
+        "planned_capacity": "180",
+        "required": "120",
+        "required_machines": 1,
+        "reserved_machines": 0,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "2/3"
+      },
+      "copper-plate": {
+        "committed": "0",
+        "excess_capacity": "30",
+        "inputs": {
+          "copper-ore": "120"
+        },
+        "installed": "0",
+        "machine": "steel-furnace",
+        "machine_cap": 2,
+        "machine_deficit": 2,
+        "operating": "120",
+        "per_machine": "75/2",
+        "planned_capacity": "150",
+        "required": "120",
+        "required_machines": 4,
+        "reserved_machines": 0,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "4/5"
+      },
+      "electronic-circuit": {
+        "committed": "10",
+        "excess_capacity": "50",
+        "inputs": {
+          "copper-cable": "120",
+          "iron-plate": "40"
+        },
+        "installed": "30",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "40",
+        "per_machine": "90",
+        "planned_capacity": "90",
+        "required": "60",
+        "required_machines": 1,
+        "reserved_machines": 0,
+        "surplus": "20",
+        "surplus_used": "20",
+        "utilization": "4/9"
+      },
+      "inserter": {
+        "committed": "0",
+        "excess_capacity": "30",
+        "inputs": {
+          "electronic-circuit": "60",
+          "iron-gear-wheel": "60",
+          "iron-plate": "60"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "60",
+        "per_machine": "90",
+        "planned_capacity": "90",
+        "required": "60",
+        "required_machines": 1,
+        "reserved_machines": 0,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "2/3"
+      },
+      "iron-gear-wheel": {
+        "committed": "0",
+        "excess_capacity": "30",
+        "inputs": {
+          "iron-plate": "300"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "150",
+        "per_machine": "90",
+        "planned_capacity": "180",
+        "required": "150",
+        "required_machines": 2,
+        "reserved_machines": 1,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "5/6"
+      },
+      "iron-plate": {
+        "committed": "0",
+        "excess_capacity": "20",
+        "inputs": {
+          "iron-ore": "430"
+        },
+        "installed": "0",
+        "machine": "steel-furnace",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "430",
+        "per_machine": "75/2",
+        "planned_capacity": "450",
+        "required": "430",
+        "required_machines": 12,
+        "reserved_machines": 3,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "43/45"
+      },
+      "logistic-science-pack": {
+        "committed": "0",
+        "excess_capacity": "0",
+        "inputs": {
+          "inserter": "60",
+          "transport-belt": "60"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "60",
+        "per_machine": "15/2",
+        "planned_capacity": "60",
+        "required": "60",
+        "required_machines": 8,
+        "reserved_machines": 2,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "1"
+      },
+      "transport-belt": {
+        "committed": "0",
+        "excess_capacity": "120",
+        "inputs": {
+          "iron-gear-wheel": "30",
+          "iron-plate": "30"
+        },
+        "installed": "0",
+        "machine": "assembling-machine-2",
+        "machine_cap": null,
+        "machine_deficit": 0,
+        "operating": "60",
+        "per_machine": "180",
+        "planned_capacity": "180",
+        "required": "60",
+        "required_machines": 1,
+        "reserved_machines": 0,
+        "surplus": "0",
+        "surplus_used": "0",
+        "utilization": "1/3"
+      }
+    },
+    "raw": {
+      "copper-ore": {
+        "deficit": "50",
+        "limit": "70",
+        "required": "120"
+      },
+      "iron-ore": {
+        "deficit": "150",
+        "limit": "280",
+        "required": "430"
+      }
+    }
+  },
+  "targets": {
+    "automation-science-pack": {
+      "achieved": "40",
+      "deficit": "20",
+      "requested": "60"
+    },
+    "logistic-science-pack": {
+      "achieved": "40",
+      "deficit": "20",
+      "requested": "60"
+    }
+  },
+  "uniform_fraction": "2/3",
+  "version": "gfoe-production-plan/0.1"
+}

@@ -1,0 +1,9 @@
+{
+  "targets": {"automation-science-pack": 60, "logistic-science-pack": 60},
+  "machines": {"crafting": "assembling-machine-2", "smelting": "steel-furnace"},
+  "headroom": "1/4",
+  "installed": {"electronic-circuit": 30},
+  "committed": {"electronic-circuit": 10},
+  "raw_limits": {"iron-ore": 280, "copper-ore": 70},
+  "machine_caps": {"copper-plate": 2}
+}

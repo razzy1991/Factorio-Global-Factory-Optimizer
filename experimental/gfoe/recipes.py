@@ -1,0 +1,59 @@
+"""Nauvis solids from Factorio 2.1.23 base/prototypes/{recipe,entity/entities}.lua."""
+from dataclasses import dataclass
+from fractions import Fraction
+
+RAW = {"copper-ore", "iron-ore"}
+SPEEDS = {
+    "crafting": {"assembling-machine-1": Fraction(1, 2), "assembling-machine-2": Fraction(3, 4),
+                 "assembling-machine-3": Fraction(5, 4)},
+    "smelting": {"stone-furnace": 1, "steel-furnace": 2, "electric-furnace": 2},
+}
+
+
+@dataclass(frozen=True)
+class Recipe:
+    ingredients: dict[str, int]
+    amount: int = 1
+    seconds: Fraction = Fraction(1, 2)
+    category: str = "crafting"
+
+
+RECIPES = {
+    "iron-plate": Recipe({"iron-ore": 1}, seconds=Fraction(16, 5), category="smelting"),
+    "copper-plate": Recipe({"copper-ore": 1}, seconds=Fraction(16, 5), category="smelting"),
+    "steel-plate": Recipe({"iron-plate": 5}, seconds=Fraction(16), category="smelting"),
+    "iron-gear-wheel": Recipe({"iron-plate": 2}),
+    "copper-cable": Recipe({"copper-plate": 1}, amount=2),
+    "electronic-circuit": Recipe({"iron-plate": 1, "copper-cable": 3}),
+    "transport-belt": Recipe({"iron-plate": 1, "iron-gear-wheel": 1}, amount=2),
+    "inserter": Recipe({"electronic-circuit": 1, "iron-gear-wheel": 1, "iron-plate": 1}),
+    "assembling-machine-1": Recipe({"electronic-circuit": 3, "iron-gear-wheel": 5, "iron-plate": 9}),
+    "assembling-machine-2": Recipe({"steel-plate": 2, "electronic-circuit": 3,
+                                    "iron-gear-wheel": 5, "assembling-machine-1": 1}),
+    "automation-science-pack": Recipe({"copper-plate": 1, "iron-gear-wheel": 1}, seconds=Fraction(5)),
+    "logistic-science-pack": Recipe({"inserter": 1, "transport-belt": 1}, seconds=Fraction(6)),
+}
+
+
+def production_order(targets, recipes=RECIPES):
+    """Visit each product before *all* its ingredients, including shared ones."""
+    path, finished = [], {}
+
+    def visit(item):
+        if item in finished:
+            return
+        if item in path:
+            raise ValueError("Recipe cycle: " + " -> ".join(path[path.index(item):] + [item]))
+        if item not in RAW:
+            if item not in recipes:
+                raise ValueError(f"Unsupported recipe: {item}. Only listed solids are supported "
+                                 "(no fluid or multi-output recipes).")
+            path.append(item)
+            for ingredient in recipes[item].ingredients:
+                visit(ingredient)
+            path.pop()
+        finished[item] = None
+
+    for item in sorted(targets):
+        visit(item)
+    return list(reversed(finished))

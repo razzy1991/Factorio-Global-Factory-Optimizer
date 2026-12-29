@@ -1,0 +1,226 @@
+"""Plan nominal items per minute from a JSON request. No map or game inputs."""
+import argparse
+import json
+import math
+import sys
+from collections import defaultdict
+from fractions import Fraction
+from pathlib import Path
+
+from .recipes import RAW, RECIPES, SPEEDS, production_order
+
+
+def rate(value, field):
+    try:
+        if type(value) in (int, str, Fraction):
+            number = Fraction(value)
+            if number >= 0:
+                return number
+    except (ValueError, ZeroDivisionError):
+        pass
+    raise ValueError(f"{field} must be a nonnegative rate or fraction")
+
+
+def validate(data):
+    required = {"targets", "machines", "headroom", "installed", "committed", "raw_limits"}
+    if not isinstance(data, dict) or not required <= data.keys() <= required | {"machine_caps"}:
+        raise ValueError(f"Expected fields {sorted(required)} and optional machine_caps")
+    request = dict(data, headroom=rate(data["headroom"], "headroom"))
+    request.setdefault("machine_caps", {})
+    for field in sorted(request.keys() - {"headroom"}):
+        if not isinstance(request[field], dict):
+            raise ValueError(f"{field} must be an object")
+    for field in ("targets", "installed", "committed", "raw_limits"):
+        request[field] = {item: rate(value, f"{field}.{item}") for item, value in data[field].items()}
+    if not request["targets"] or RAW.intersection(request["targets"]):
+        raise ValueError("Provide at least one manufactured target and no raw targets")
+    order = production_order(request["targets"])
+    for field in ("installed", "committed", "machine_caps"):
+        unknown = request[field].keys() - RECIPES.keys()
+        if unknown:
+            raise ValueError(f"Unsupported products in {field}: {sorted(unknown)}")
+    for item, used in request["committed"].items():
+        if used > request["installed"].get(item, 0):
+            raise ValueError(f"Committed exceeds installed for {item}")
+    for item, cap in request["machine_caps"].items():
+        if type(cap) is not int or cap < 0:
+            raise ValueError(f"Expected nonnegative integer machine cap for {item}")
+    limits = request["raw_limits"].keys()
+    if not RAW.intersection(order) <= limits <= RAW:
+        raise ValueError(f"raw_limits must cover {sorted(RAW.intersection(order))} "
+                         f"and may only contain {sorted(RAW)}")
+    machines = request["machines"]
+    for category, name in machines.items():
+        if not isinstance(name, str) or name not in SPEEDS.get(category, {}):
+            raise ValueError(f"Invalid machine for {category}: {name}")
+    for item in order:
+        if item not in RAW and RECIPES[item].category not in machines:
+            raise ValueError(f"Missing machine for {RECIPES[item].category}")
+    return request, order
+
+
+def surplus(request, item):
+    return request["installed"].get(item, Fraction(0)) - request["committed"].get(item, Fraction(0))
+
+
+def machine_rate(request, item):
+    recipe = RECIPES[item]
+    machine = request["machines"][recipe.category]
+    return 60 * SPEEDS[recipe.category][machine] * recipe.amount / recipe.seconds
+
+
+def balances(request, order, scale):
+    """Gross demand and its right-hand slope as the uniform target fraction grows."""
+    slope = defaultdict(Fraction, request["targets"])
+    demand = defaultdict(Fraction, {k: v * scale for k, v in slope.items()})
+    for item in order:
+        yield item, demand[item], slope[item]
+        if item in RAW or demand[item] < surplus(request, item):
+            continue
+        # At equality there is no new production yet, but the next increment needs inputs.
+        operating = demand[item] - surplus(request, item)
+        recipe = RECIPES[item]
+        for ingredient, amount in recipe.ingredients.items():
+            ratio = Fraction(amount, recipe.amount)
+            demand[ingredient] += operating * ratio
+            slope[ingredient] += slope[item] * ratio
+
+
+def maximum(request, order):
+    """Advance exactly to the next exhausted surplus or binding supply/cap.
+
+    Between events each demand is linear. Slopes can only increase, so a
+    binding constraint with positive slope rules out every larger fraction.
+    """
+    scale = Fraction(0)
+    while scale < 1:
+        step = 1 - scale
+        limiting = []
+        for item, demand, slope in balances(request, order, scale):
+            if not slope:
+                continue
+            if item in RAW:
+                remaining = request["raw_limits"][item] - demand
+            elif demand < surplus(request, item):
+                step = min(step, (surplus(request, item) - demand) / slope)
+                continue
+            elif item in request["machine_caps"]:
+                capacity = request["machine_caps"][item] * machine_rate(request, item)
+                remaining = surplus(request, item) + capacity - demand
+            else:
+                continue
+            if remaining == 0:
+                limiting.append(item)
+            step = min(step, remaining / slope)
+        if limiting:
+            return scale, sorted(limiting)
+        scale += step
+    return scale, []
+
+
+def requirements(request, order, scale):
+    products, raw = {}, {}
+    for item, demand, _ in balances(request, order, scale):
+        if item in RAW:
+            limit = request["raw_limits"][item]
+            raw[item] = dict(required=demand, limit=limit, deficit=max(Fraction(0), demand - limit))
+            continue
+        recipe = RECIPES[item]
+        available = surplus(request, item)
+        used = min(available, demand)
+        operating = demand - used
+        per_machine = machine_rate(request, item)
+        count = math.ceil(operating / per_machine)
+        planned = count * per_machine
+        expanded = math.ceil(operating * (1 + request["headroom"]) / per_machine)
+        cap = request["machine_caps"].get(item)
+        products[item] = dict(
+            required=demand, installed=request["installed"].get(item, Fraction(0)),
+            committed=request["committed"].get(item, Fraction(0)), surplus=available, surplus_used=used,
+            operating=operating, machine=request["machines"][recipe.category],
+            per_machine=per_machine, required_machines=count, planned_capacity=planned,
+            utilization=operating / planned if count else Fraction(0),
+            excess_capacity=planned - operating, reserved_machines=expanded - count,
+            machine_cap=cap, machine_deficit=max(0, count - cap) if cap is not None else 0,
+            inputs={k: operating * n / recipe.amount for k, n in recipe.ingredients.items()})
+    return dict(products=products, raw=raw)
+
+
+def plan(data):
+    request, order = validate(data)
+    fraction, limiting = maximum(request, order)
+    targets = {item: dict(requested=value, achieved=value * fraction, deficit=value * (1 - fraction))
+               for item, value in request["targets"].items()}
+    result = dict(
+        version="gfoe-production-plan/0.1", rates="nominal items/min", feasible=fraction == 1,
+        uniform_fraction=fraction, targets=targets, headroom=request["headroom"],
+        limiting_constraints=[dict(item=item, kind="raw_limit" if item in RAW else "machine_cap")
+                              for item in limiting],
+        assumptions=[
+            "Factorio 2.1.23 base recipes unlocked. No modules, beacons, productivity or quality.",
+            "Steady nominal rates only. Supply to existing surplus, fuel and power assumed.",
+            "Caps apply to new machines per product. Headroom is reserved, never built.",
+            "No physical delivery or sustained operation verified in Factorio."],
+        required=requirements(request, order, Fraction(1)))
+    if fraction < 1:
+        result["achievable"] = requirements(request, order, fraction)
+    return result
+
+
+def summary(result):
+    status = "feasible" if result["feasible"] else "INFEASIBLE"
+    lines = [f"{status} at requested rates ({result['rates']}). "
+             f"Achievable fraction {result['uniform_fraction']}.",
+             f"Expansion headroom {result['headroom']} of new operating throughput."]
+    for constraint in result["limiting_constraints"]:
+        lines.append(f"Limited by {constraint['kind']} for {constraint['item']}.")
+    for item, target in sorted(result["targets"].items()):
+        lines.append(f"{item}: requested {target['requested']}, achieved {target['achieved']}, "
+                     f"deficit {target['deficit']}")
+    for section in ("required", "achievable"):
+        if section not in result:
+            continue
+        lines.append(f"\n{section.capitalize()} ({result['rates']})")
+        for item, row in result[section]["products"].items():
+            inputs = ", ".join(f"{value} {name}" for name, value in row["inputs"].items())
+            cap = row["machine_cap"] if row["machine_cap"] is not None else "none"
+            lines.append(f"{item}: need {row['required']}, installed {row['installed']}, "
+                         f"committed {row['committed']}, surplus used {row['surplus_used']} "
+                         f"of {row['surplus']}, operate {row['operating']} from {inputs}")
+            lines.append(f"  {row['required_machines']} x {row['machine']} "
+                         f"(capacity {row['planned_capacity']}, utilization {row['utilization']}, "
+                         f"excess {row['excess_capacity']}), reserve {row['reserved_machines']}, "
+                         f"cap {cap}, machine deficit {row['machine_deficit']}")
+        for item, row in result[section]["raw"].items():
+            lines.append(f"{item}: need {row['required']}, limit {row['limit']}, deficit {row['deficit']}")
+    return "\n".join(lines + [""] + result["assumptions"])
+
+
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate JSON field")
+    return fields
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("request", type=Path)
+    parser.add_argument("--out", type=Path, help="New plan JSON file, default stdout")
+    args = parser.parse_args()
+    try:
+        result = plan(json.loads(args.request.read_bytes(), parse_float=Fraction,
+                                 object_pairs_hook=unique_fields))
+        output = json.dumps(result, default=str, sort_keys=True, indent=2, allow_nan=False) + "\n"
+        if args.out:
+            with args.out.open("x", encoding="utf-8", newline="\n") as handle:
+                handle.write(output)
+        else:
+            sys.stdout.buffer.write(output.encode("utf-8"))
+        print(summary(result), file=sys.stderr)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()

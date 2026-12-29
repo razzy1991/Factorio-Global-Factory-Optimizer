@@ -33,3 +33,11 @@ For now, Claude Code and Codex each build the same coding task separately, and H
 5. **Finish.** Update MASTER.md with the verified result, set the status to Review and stop. Only Harry decides what merges into `main`. Remove finished rows in the next pull request.
 
 Status is one of: Working, Handover, Blocked, Review.
+
+## Graphical Preview 0.1 frontend (Claude Code)
+
+Complements Codex's backend in [PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11). Not a trial.
+
+| Task | Owner | Status | Branch | Files or area | Next step |
+|---|---|---|---|---|---|
+| Graphical Preview 0.1 frontend | Claude Code | Working | claude/gui-prototype-v01 | experimental/gui/ only, plus this section and one in MASTER.md | Build against the contract published at `a66bb69`. Start: `0467ca7` (merged #8 and #10) |

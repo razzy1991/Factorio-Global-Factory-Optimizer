@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .adapter import adapt
 from .audit import audit
 from .examples import EXAMPLES
 from .planner import Policy, plan_districts
@@ -15,7 +16,12 @@ def faces(records):
 
 def summary(result):
     n = result["machines"]
-    yield (f"{result['plan']}: {'targets met' if result['complete'] else 'UNMET ' + str(result['unmet'])}. "
+    if result.get("shortages") and result["unmet"]:
+        yield f"Material deficits: {result['unmet']}"
+    for item, row in result.get("reused", {}).items():
+        yield f"Reuse idle {item} output: {row['output']}/min"
+    deficits = result.get("shortages") or result["unmet"]
+    yield (f"{result['plan']}: {'targets met' if result['complete'] else 'UNMET ' + str(deficits)}. "
            f"Reuse {n['reuse']}, expand {n['expand']}, construct {n['construct']} machines. "
            f"{result['area']} tiles including reserve")
     for d in result["districts"]:
@@ -45,7 +51,7 @@ def summary(result):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="experimental.districts", description=__doc__)
     parser.add_argument("plan", help=f"JSON plan file or example: {', '.join(EXAMPLES)}")
-    parser.add_argument("--growth", type=float, default=Policy.growth, help="Growth to reserve, 0.5 is 50%%")
+    parser.add_argument("--growth", type=float, help="Override growth to reserve, 0.5 is 50%%")
     parser.add_argument("--belt", type=float, default=Policy.belt, help="Items per minute on one belt")
     parser.add_argument("--place", action="append", default=[], metavar="STEP=central|distributed")
     parser.add_argument("--json", action="store_true")
@@ -53,8 +59,13 @@ def main(argv=None):
     try:
         raw = (EXAMPLES[args.plan]() if args.plan in EXAMPLES
                else json.loads(Path(args.plan).read_text(encoding="utf-8")))
+        if not isinstance(raw, dict):
+            raise ValueError("Expected a production plan object")
+        if raw.get("version") == "gfoe-production-plan/0.1":
+            raw = adapt(raw)
         placement = dict(p.partition("=")[::2] for p in args.place)
-        result = plan_districts(raw, Policy(belt=args.belt, growth=args.growth, placement=placement))
+        growth = raw.get("growth", Policy.growth) if args.growth is None else args.growth
+        result = plan_districts(raw, Policy(belt=args.belt, growth=growth, placement=placement))
         audit(raw, result)
     except (ValueError, OSError) as error:
         parser.error(str(error))

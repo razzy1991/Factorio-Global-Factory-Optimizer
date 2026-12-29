@@ -1,6 +1,8 @@
 """Turn a calculated production plan into modular districts. No positions, routes or blueprints."""
 import math
+from collections import Counter
 from dataclasses import asdict, dataclass, field
+from fractions import Fraction
 
 from .contract import check, count, load, number
 
@@ -35,7 +37,16 @@ class Policy:
 
 
 def up(n):
-    return math.ceil(n - EPS)
+    return math.ceil(n if isinstance(n, Fraction) else n - EPS)
+
+
+def positive(n):
+    return n > (0 if isinstance(n, Fraction) else EPS)
+
+
+def display(n):
+    # Keep small positive values even below the usual display precision.
+    return float(round(n, 6) or n)
 
 
 def even(n):
@@ -49,7 +60,11 @@ class Planner:
         unknown = set(policy.placement) - set(self.steps)
         check(not unknown, f"Placement for unknown step {', '.join(sorted(unknown))}")
         self.homes = {}             # district id -> {"kind", "parts": [part]}
-        self.left = {id: 1.0 for id in self.steps}
+        self.left = {id: 1 for id in self.steps}
+        self.idle, self.consumed = {}, Counter()
+        for item, row in self.plan.get("reused", {}).items():
+            self.idle[item] = Fraction(row["output"])
+            self.consumed.update({k: Fraction(v) for k, v in row["inputs"].items()})
         self.decisions, self.warnings = [], []
 
     # Material accounting
@@ -72,10 +87,10 @@ class Planner:
             for sign, side in ((1, "outputs"), (-1, "inputs")):
                 for item, rate in part["step"][side].items():
                     total[item] = total.get(item, 0) + sign * rate * part["share"]
-        return {item: rate for item, rate in total.items() if abs(rate) > EPS}
+        return {item: rate for item, rate in total.items() if positive(abs(rate))}
 
     def lines(self, item, rate):
-        if rate <= EPS:
+        if not positive(rate):
             return 0
         return 1 if item in self.plan["fluids"] else up(rate / self.policy.belt)
 
@@ -205,18 +220,23 @@ class Planner:
             choice, reason = min((scores[c], c) for c in ("central", "distributed"))[1], "lowest weighted cost"
             if id in self.policy.placement:
                 choice, reason = self.policy.placement[id], "player override"
+            # Rounding separately at multiple consumers must not break a pooled production cap.
+            if choice == "distributed" and step.get("machine_cap") is not None:
+                per_item = step["machines"] / step["outputs"][items[0]]
+                if sum(up(rate * per_item) for rate in [*local.values(), rest]) > step["machine_cap"]:
+                    choice, reason = "central", "machine cap"
         if choice == "central":
             self.put(id, kind, step, share)
         else:
             whole = step["outputs"][items[0]]
             for home, rate in local.items():
                 self.put(home, None, step, rate / whole)
-            if rest > EPS:
+            if positive(rest):
                 self.put(id, kind, step, rest / whole)
         ratio = self.ratio(step)
         self.decisions.append({
             "step": id, "choice": choice, "reason": reason,
-            "throughput_ratio": None if ratio is None else round(ratio, 3), "scores": scores,
+            "throughput_ratio": None if ratio is None else float(round(ratio, 3)), "scores": scores,
             "districts": [h for h, d in self.homes.items()
                           if h[:9] != "existing:" and any(p["step"] is step for p in d["parts"])]})
 
@@ -224,6 +244,8 @@ class Planner:
         """Split new output between compatible consumer districts and everyone else."""
         make = step["outputs"][item] * self.left[step["id"]]
         fixed, outside, local = self.plan["supplies"].get(item, 0), self.plan["targets"].get(item, 0), {}
+        fixed += self.idle.get(item, 0)
+        outside += self.consumed[item]
         for home, d in self.homes.items():
             rate = self.net(home).get(item, 0)
             if rate > 0:
@@ -239,11 +261,11 @@ class Planner:
         for home in sorted(local, key=lambda h: (local[h], h)):
             used = min(fixed, local[home])
             fixed, local[home] = fixed - used, local[home] - used
-        local = {h: rate for h, rate in local.items() if rate > EPS}
+        local = {h: rate for h, rate in local.items() if positive(rate)}
         total = sum(local.values())
         if not local:
             return {}, make
-        scale = min(1, make / (total + outside)) if outside > EPS else make / total
+        scale = min(1, make / (total + outside)) if positive(outside) else make / total
         local = {h: rate * scale for h, rate in local.items()}
         return local, max(0, make - sum(local.values()))
 
@@ -269,8 +291,8 @@ class Planner:
                              for h, rate in local.items() for i, r in inputs.items())
             + sum(lines(i, r * rest) for i, r in inputs.items()),
             "space": sum(self.area(step, m * r / whole, near) for r in local.values())
-            + (self.area(step, m * rest / whole) if rest > EPS else 0),
-            "expandability": len(local) + (rest > EPS) + sum(grows(i, r * rest) for i, r in inputs.items())
+            + (self.area(step, m * rest / whole) if positive(rest) else 0),
+            "expandability": len(local) + positive(rest) + sum(grows(i, r * rest) for i, r in inputs.items())
             + sum(grows(i, have[h][i] + r * rate) for h, rate in local.items() for i, r in inputs.items()),
         }
         return {name: round(sum(w * option[k] / (max(central[k], distributed[k]) or 1)
@@ -286,7 +308,7 @@ class Planner:
                 if i not in net and len({q["step"]["id"] for q in parts if i in q["step"]["inputs"]}) == 1}
 
     def describe_step(self, part, machines):
-        return {"share": part["share"], "required": round(part["step"]["machines"] * part["share"], 6),
+        return {"share": float(part["share"]), "required": display(part["step"]["machines"] * part["share"]),
                 "machines": machines}
 
     def new_modules(self, home):
@@ -315,7 +337,10 @@ class Planner:
         for k, row in enumerate(rows, 1):
             grow = 1 + self.policy.growth
             slots = even(row["machines"])
-            goal = max(up(row["machines"] * grow), sum(up(need * grow) for _, _, need in row["parts"]))
+            goal = sum(up(need * grow) for _, _, need in row["parts"])
+            if "reused" not in self.plan:
+                # v0.1 reserves growth on operating rates, before rounding machines.
+                goal = max(goal, up(row["machines"] * grow))
             sizes = [p["step"]["machine_size"] for p, _, _ in row["parts"]]
             fluid = any(i in self.plan["fluids"] for p, _, _ in row["parts"] for i in p["step"]["inputs"])
             w, h = (max(n) for n in zip(*sizes))
@@ -348,7 +373,7 @@ class Planner:
         belts = self.lines(item, rate)
         fluid = item in self.plan["fluids"]
         stack = self.plan["stacks"].get(item)
-        return {"item": item, "rate": round(rate, 6), "medium": "fluid" if fluid else "belt", "belts": belts,
+        return {"item": item, "rate": display(rate), "medium": "fluid" if fluid else "belt", "belts": belts,
                 "reserved_belts": self.lines(item, rate * (1 + self.policy.growth)) - belts,
                 "wagons_per_min": round(rate / (WAGON * stack), 6) if stack and not fluid else None,
                 "port": None}       # placement and routing decide where this connects
@@ -376,25 +401,26 @@ class Planner:
         """Match surplus with demand item by item. Returns links and unmet rates."""
         links, unmet = [], {}
         nets = {h: self.net(h) for h in self.homes}
-        items = sorted({i for n in nets.values() for i in n} | set(self.plan["targets"]))
+        items = sorted({i for n in nets.values() for i in n} | set(self.plan["targets"])
+                       | set(self.idle) | set(self.consumed))
         old = {h: d["kind"] != "existing" for h, d in self.homes.items()}
         for item in items:
-            sources = [["supply", self.plan["supplies"].get(item, 0)]]
+            sources = [["supply", self.plan["supplies"].get(item, 0)], ["existing", self.idle.get(item, 0)]]
             sources += [[h, nets[h][item]] for h in sorted(nets, key=lambda h: old[h]) if nets[h].get(item, 0) > 0]
-            sinks = [["target", self.plan["targets"].get(item, 0)]]
+            sinks = [["target", self.plan["targets"].get(item, 0)], ["existing", self.consumed[item]]]
             sinks += [[h, -nets[h][item]] for h in sorted(nets, key=lambda h: (old[h], -nets[h].get(item, 0)))
                       if nets[h].get(item, 0) < 0]
             for sink in sinks:
                 for source in sources:
                     rate = min(sink[1], source[1])
-                    if rate > EPS:
+                    if positive(rate):
                         sink[1] -= rate
                         source[1] -= rate
-                        links.append({"item": item, "from": source[0], "to": sink[0], "rate": round(rate, 6),
+                        links.append({"item": item, "from": source[0], "to": sink[0], "rate": display(rate),
                                       "belts": self.lines(item, rate)})
-                if sink[1] > EPS:
-                    unmet[item] = round(unmet.get(item, 0) + sink[1], 6)
-        return links, unmet
+                if positive(sink[1]):
+                    unmet[item] = unmet.get(item, 0) + sink[1]
+        return links, {k: display(v) for k, v in unmet.items()}
 
     def run(self):
         self.reuse()
@@ -405,13 +431,15 @@ class Planner:
         districts = [self.describe(h) for h in self.homes]
         if unmet:
             self.warnings.append("The input plan does not balance. Targets were not reduced to hide it.")
+        if self.plan.get("shortages"):
+            self.warnings.append("Production limits prevent meeting the requested targets.")
         if any(d["protected"] for d in districts):
             self.warnings.append("Belt capacity at existing sites is unknown. Check it before relying on reuse.")
         modules = [m for d in districts for m in d["modules"]]
         new = [d for d in districts if not d["protected"]]
         return {
             "format": FORMAT, "plan": self.plan["name"], "policy": asdict(self.policy),
-            "complete": not unmet, "unmet": unmet,
+            "complete": not unmet and not self.plan.get("shortages"), "unmet": unmet,
             "machines": {"reuse": sum(m.get("reuse", 0) for m in modules),
                          "expand": sum(m.get("expand", 0) for m in modules),
                          "construct": sum(m["machines"] for d in new for m in d["modules"]), "redevelop": 0},
@@ -438,4 +466,27 @@ def arrange(modules):
 
 
 def plan_districts(raw, policy=None):
-    return Planner(raw, policy or Policy()).run()
+    check(isinstance(raw, dict), "Invalid plan")
+    planner = Planner(raw, policy or Policy(growth=raw.get("growth", Policy.growth)))
+    result = planner.run()
+    if "reused" in planner.plan:
+        result.update(reused=planner.plan["reused"], shortages=planner.plan["shortages"])
+        result["policy"]["growth"] = float(result["policy"]["growth"])
+        stable_ids(result)
+    return result
+
+
+def stable_ids(result):
+    """Keep the original synthetic IDs. Publish consistent IDs across the integrated result."""
+    ids, counts = {}, Counter()
+    for district in sorted(result["districts"], key=lambda d: (d["kind"], d["id"])):
+        kind, old = district["kind"], district["id"]
+        counts[kind] += 1
+        district["id"] = ids[old] = f"{kind}-{counts[kind]}"
+        for module in district["modules"]:
+            module["id"] = ids[old] + module["id"][len(old):]
+    for link in result["links"]:
+        for key in ("from", "to"):
+            link[key] = ids.get(link[key], link[key])
+    for decision in result["decisions"]:
+        decision["districts"] = [ids[k] for k in decision["districts"]]

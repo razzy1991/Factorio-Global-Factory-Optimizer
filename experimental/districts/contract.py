@@ -1,10 +1,11 @@
-"""PROVISIONAL production plan input. Replace this file with an adapter once v0.1 is merged.
+"""District planner input, shared by synthetic examples and the v0.1 adapter.
 
 Rates are items per minute for the whole step. `machines` is the exact machine requirement and may
 be fractional. A plan describes production still needed, not output already committed elsewhere.
 """
 import copy
 import math
+from fractions import Fraction
 
 FORMAT = "gfoe-production-plan-provisional-1"
 CATEGORIES = ("extraction", "processing", "manufacturing", "science", "mall")
@@ -16,7 +17,7 @@ def check(ok, message):
 
 
 def number(value, low=0, strict=False):
-    return (type(value) in (int, float) and math.isfinite(value)
+    return (type(value) in (int, float, Fraction) and math.isfinite(value)
             and (value > low if strict else value >= low))
 
 

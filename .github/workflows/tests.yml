@@ -28,3 +28,7 @@ jobs:
           experimental.gfoe.test_integration
           experimental.gfoe.test_integration_synthetic
           experimental.gfoe.test_production
+          experimental.districts.test_districts
+          experimental.districts.test_adapter
+          experimental.gfoe.test_preview
+          experimental.gfoe.test_api

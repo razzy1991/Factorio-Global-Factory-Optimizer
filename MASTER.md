@@ -1,6 +1,12 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · Production Planner v0.1 (Review)
+## Current - 2026-12-29 · Graphical Preview 0.1 backend (Review)
+
+[Draft PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11) · [Backend report and replay](GFOE_GRAPHICAL_PREVIEW_V0.1_BACKEND_REPORT.md) · [Shared API](experimental/gfoe/API.md). Codex from `0467ca7`, verified at `ceb2b1d`. Run `python -B -m experimental.gfoe.api` on localhost port 8765. Claude Code owns the frontend separately.
+
+Both private captures fitted four estimated districts for the feasible science request with zero protected overlaps. The original request retained 28/60 per pack and its deficits on HTTP 422. The small partial case placed one district and preserved two unplaced rows. All 102 tests passed with private inputs and a temporary LF copy matching the pinned Smelter release. Without private inputs 88 passed and 14 explicitly skipped. Frontend and in-game operation remain unverified. Stop for Harry's review.
+
+## Previous checkpoint - 2026-12-29 · Production Planner v0.1 (merged)
 
 [PR #8](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/8) · [Report, example and replay](GFOE_PRODUCTION_V0.1_REPORT.md). Solo Codex milestone from `67ee79f` after PR #7 merged. The roadmap recipe deferral was lifted for this scope only. The standalone planner uses declared capacity and 12 base recipes. Idle capacity now draws ingredients for all reused production. Copper ore alone limits the example to 28 of 60 nominal packs/min for each science type (7/15).
 

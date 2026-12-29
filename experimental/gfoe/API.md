@@ -1,0 +1,194 @@
+# Graphical Preview 0.1 local API
+
+Shared contract for the backend and frontend. Run from the repository root with
+`python -B -m experimental.gfoe.api` (Python 3.11, optional `--port 8765`).
+Base URL `http://127.0.0.1:8765`. Send UTF-8 JSON with Content-Type application/json.
+Local HTTP frontends on localhost or 127.0.0.1 can use CORS including OPTIONS.
+The server reads request bodies only. No paths, saves, deployment or persistent state.
+
+Preview limits for this synchronous local service are 64 MiB per request, map
+dimensions up to 32,768 tiles each and 64 million tiles total, 64 rectangles per
+option and 10,000 new machines including production reserves. Use finite rates
+with up to 80 characters and decimal exponents between -30 and 30. Values outside
+these limits return HTTP 400. Unknown planning options are rejected.
+
+## GET /api/health
+
+HTTP 200 `{"version":"0.1","status":"ok"}`.
+
+## POST /api/map
+
+Send the **original export object**, without a wrapper. The bridge Format 2 shape
+and older chunk exports with coarse water cells use these fields.
+
+- `bounds: {left_top: Point, right_bottom: Point}`, `Point = {x:int,y:int}`.
+- `generated_chunks: Point[]` in **chunk** units (32 × 32). Only these chunks
+  within the bounds can provide known land. Omitted chunks stay unknown. Both
+  the bridge's empty arrays and empty Lua objects mean no entries.
+- `water_runs: {x:int,y:int,n:positive int}[]` horizontal runs in tiles, or
+  `water_cells: Point[]` with `cell_size: positive int` for coarse exports.
+  A coarse cell blocks its whole square when runs are unavailable. Include an
+  explicit empty water layer for dry land. Missing water data leaves land unknown.
+- Optional `resources` with name, numeric x/y and optional amount, `tree_cells`
+  with cell_size, `cliffs`, `rocks`, `enemy_spawners` and the structure layers
+  below. Boxed entities have `box: [left,top,right,bottom]` in world coordinates
+  and optionally `secondary_box`, name and numeric x/y. Unboxed points occupy
+  their containing tile. Empty Lua arrays encoded as `{}` are accepted.
+- **Reserved infrastructure** comes from export `zones`, `protected_zones`,
+  `reserved_infrastructure` (arrays of boxes or objects with a box) and
+  `entity_ghosts`. Supply any additional approved areas as `options.reserved`
+  on /api/plan. No other local plans are implicitly loaded.
+- Other export metadata is ignored. Coordinates below are world tiles, x increases
+  right and y down. Rectangles start at top left and exclude the right and bottom
+  edges. Points round down, boxes round outwards.
+
+HTTP 200 returns this object. Type notation uses `T[]` for an array and
+`Record<K,V>` for a JSON object keyed by K. All fields required unless marked `?`.
+
+```ts
+type Rect = {x:int, y:int, width:int, height:int} // positive dimensions
+type MapResult = {
+  bounds: {min_x:int, min_y:int, max_x:int, max_y:int}, // exclusive maxima
+  terrain: (Rect & {kind:"generated"|"water"|"cliff"|"tree"|"rock"})[],
+  resources: {x:int, y:int, name:string, amount:number|null}[],
+  structures: (Rect & {kind:"structures"|"rails"|"rail_signals"|"rail_supports"|
+    "rolling_stock"|"train_stops"|"entity_ghosts"|"enemy_spawners"|"reserved",
+    name:string})[]
+}
+```
+
+Draw unknown background first, then generated coverage, then obstacles.
+A secondary box produces another rectangle. Structure rectangles describe
+occupied tiles. Planning also allows safety margins around infrastructure.
+Trees and rocks are removable. Water, unknown tiles, resources, entities, reserves,
+earlier placements including growth space and, by default, cliffs are excluded.
+
+## POST /api/plan
+
+```ts
+type Request = {
+  map: object, // same raw object as /api/map, not MapResult
+  production_request: ProductionRequest,
+  options?: {
+    allow_cliff_removal?: boolean, // default false
+    reserved?: Rect[], reuse_sites?: Rect[], expansion_sites?: Rect[] // default []
+  }
+}
+type Rate = number|string // nonnegative integer, decimal or "numerator/denominator"
+type ProductionRequest = {
+  targets: Record<string,Rate>, machines: {crafting?:string, smelting?:string},
+  headroom: Rate, installed: Record<string,Rate>, committed: Record<string,Rate>,
+  raw_limits: Record<string,Rate>, machine_caps?: Record<string,int>
+}
+type Placement = {
+  id:string, status:"placed"|"unplaced"|"blocked", footprint_source:"estimate",
+  x:int|null, y:int|null, width:int|null, height:int|null
+}
+type Plan = {
+  version:"0.1", status:"complete"|"partial"|"infeasible",
+  production:Production, districts:DistrictResult, placements:Placement[], warnings:string[]
+}
+```
+
+Use [the existing request](production_request.json) and [recipe catalog](recipes.py).
+Rates are nominal items/min. Installed minus committed is idle output capacity,
+never inferred from map entities. The site lists identify clear areas the player
+can reuse or expand into. Full containment wins in order of reuse, expansion,
+new construction. No preference overrides protection. No redevelopment.
+Site costs use construction 20%, logistics 35%, space 15%, expandability 30%.
+The respective estimates are clearing fraction, distance to linked supply or
+placed districts, distance to the group center and occupied fraction of an
+eight-tile surrounding strip. Only the footprint itself reserves land.
+
+- HTTP 200 `complete` means feasible production and every required new footprint
+  placed. `partial` means feasible production with one or more missing sites,
+  possibly all of them. A failed bounded search does not prove impossibility.
+- HTTP 422 `infeasible` retains **all** Plan fields plus the error object below.
+  Display the requested plan, constraints and achievable production even on 422.
+  Footprints, if any, illustrate the requested rates. No feasibility upgrade.
+- Join placements to `districts.districts` by `id`, a kind and 1-based ordinal
+  within that kind in sorted district order (e.g. `processing-1`). One row per
+  proposed district. All four geometry values are integers for placed sites and
+  **all four are null** for unplaced (no site selected) or blocked (no eligible
+  land or footprint exceeds bounds). Estimates include growth space. No route,
+  construction-ready layout or sustained delivery is verified.
+
+### Nested results
+
+Production is the unchanged [v0.1 JSON result](production_plan.json). Exact rates,
+fractions and ratios serialize as strings, including whole rates such as `"60"`.
+District accounting preserves exact inputs before sizing. District display rates
+and shares are numbers, with the original planner's rounded interface values.
+
+```ts
+type Exact = string
+type Production = {
+  version:"gfoe-production-plan/0.1", rates:"nominal items/min", feasible:boolean,
+  uniform_fraction:Exact, headroom:Exact, assumptions:string[],
+  targets:Record<string,{requested:Exact,achieved:Exact,deficit:Exact}>,
+  limiting_constraints:{item:string,kind:"raw_limit"|"machine_cap"}[],
+  required:Requirements, achievable?:Requirements // present when infeasible
+}
+type Requirements = {
+  raw:Record<string,{required:Exact,limit:Exact,deficit:Exact}>,
+  products:Record<string,{
+    required:Exact,installed:Exact,committed:Exact,surplus:Exact,surplus_used:Exact,
+    operating:Exact,machine:string,per_machine:Exact,required_machines:int,
+    planned_capacity:Exact,utilization:Exact,excess_capacity:Exact,reserved_machines:int,
+    machine_cap:int|null,machine_deficit:int,inputs:Record<string,Exact>
+  }>
+}
+type DistrictResult = {
+  format:"gfoe-districts-provisional-1", plan:string, complete:boolean,
+  unmet:Record<string,number>, // input material shortages
+  shortages:Record<string,Exact>, // exact positive target deficits
+  reused:Record<string,{output:Exact,inputs:Record<string,Exact>}>, // idle rates, no guessed count
+  policy:{belt:number,growth:number,max_slots:int,seed_machines:int,
+    weights:Record<string,number>,placement:Record<string,string>},
+  machines:{reuse:int,expand:int,construct:int,redevelop:int}, area:int,
+  districts:{id:string,kind:string,protected:boolean,size:[int,int],core_size:[int,int],
+    headroom:{production:number,spatial:number,logistics:number|null},
+    modules:Module[],inputs:Flow[],outputs:Flow[]}[],
+  links:{item:string,from:string,to:string,rate:number,belts:int}[],
+  decisions:{step:string,choice:string,reason:string,throughput_ratio:number|null,
+    scores:{central:number,distributed:number}|null,districts:string[]}[],
+  warnings:string[]
+}
+type Module = {
+  id:string,machine:string,machines:int,slots:int,built_modules:int,reserved_modules:int,
+  module_size:[int,int],direct:string[],
+  steps:Record<string,{share:number,required:number,machines:int}>
+}
+type Flow = {
+  item:string,rate:number,medium:"belt"|"fluid",belts:int,reserved_belts:int,
+  wagons_per_min:number|null,port:null
+}
+```
+
+Links may reference `supply`, `target` and `existing` besides district IDs.
+Production v0.1 supplies no physical machine counts or site identity for idle
+capacity. See `reused` for credited rates and ingredients. Machine counts in
+district modules include local rounding and can exceed pooled production counts.
+
+## Errors
+
+Every error includes `{"error":{"code":string,"message":string}}`. HTTP 400
+`invalid_input` for malformed or unsupported requests, 422 `infeasible` for a
+valid production request missing its target (Plan fields on the same object),
+500 `internal_error` for unexpected failures. Unknown paths use 404 `not_found`.
+
+## Small request example
+
+```json
+{
+  "map": {
+    "format_version": 2,
+    "bounds": {"left_top":{"x":0,"y":0},"right_bottom":{"x":32,"y":32}},
+    "generated_chunks": [{"x":0,"y":0}], "water_runs": []
+  },
+  "production_request": {
+    "targets":{"iron-plate":30}, "machines":{"smelting":"steel-furnace"},
+    "headroom":0, "installed":{}, "committed":{}, "raw_limits":{"iron-ore":30}
+  }
+}
+```

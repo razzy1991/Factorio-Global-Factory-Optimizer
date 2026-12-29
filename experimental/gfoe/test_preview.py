@@ -31,7 +31,7 @@ SCIENCE = {"automation-science-pack": 60, "logistic-science-pack": 60}
 PATCHES = {"iron-ore": [-400, 200], "copper-ore": [-100, 480]}
 
 
-def ore_plan(patches=PATCHES, targets=PLATES, sizes=None, iron_limit=900):
+def ore_plan(patches=PATCHES, targets=PLATES, sizes=None, iron_limit=900, **options):
     raw = bridge(1024)
     raw["bounds"] = dict(left_top=dict(x=-512, y=-512), right_bottom=dict(x=512, y=512))
     for chunk in raw["generated_chunks"]:
@@ -40,14 +40,14 @@ def ore_plan(patches=PATCHES, targets=PLATES, sizes=None, iron_limit=900):
     for name, centers in patches.items():
         for x in centers:
             half = (sizes or {}).get(x, 30) // 2
-            raw["resources"].extend(dict(name=name, x=x+i+0.5, y=j+0.5, amount=10)
+            raw["resources"].extend(dict(name=name, x=x + i + 0.5, y=j + 0.5, amount=10)
                                     for i in range(-half, half) for j in range(-half, half))
     production = dict(request(), targets=targets, raw_limits={"iron-ore": iron_limit, "copper-ore": 900})
-    return integrated_plan(dict(map=raw, production_request=production))
+    return integrated_plan(dict(map=raw, production_request=production, options=options))
 
 
 def centers(plan):
-    return {p["id"]: (p["x"] + p["width"]/2, p["y"] + p["height"]/2) for p in plan["placements"]}
+    return {p["id"]: (p["x"] + p["width"] / 2, p["y"] + p["height"] / 2) for p in plan["placements"]}
 
 
 def haul(links, sites):
@@ -95,16 +95,38 @@ class OreTests(unittest.TestCase):
                 patch = site["assigned_patch"]
                 self.assertIn(patch["x"], PATCHES[patch["name"]])
                 self.assertEqual(patch["y"], 0)
+                self.assertEqual(patch["anchor"], [patch["x"] - 15, -15])
+                self.assertEqual(patch["tiles"], 900)
                 point = centers(plan)[site["id"]]
                 self.assertEqual(math.dist(point, (patch["x"], 0)),
                                  min(math.dist(point, (x, 0)) for x in PATCHES[patch["name"]]))
 
     def test_small_near_patch_and_insufficient_declared_supply(self):
-        plan = ore_plan(sizes={200: 2}, iron_limit=400)
+        targets = {"iron-plate": 900}
+        self.assertEqual(ore_plan(targets=targets)["placements"][0]["assigned_patch"]["x"], 200)
+        plan = ore_plan(targets=targets, sizes={200: 2}, iron_limit=400)
         self.assertEqual(plan["status"], "infeasible")
-        iron = next(p for p in plan["placements"] if p["assigned_patch"]["name"] == "iron-ore")
+        iron = plan["placements"][0]
         self.assertEqual(iron["assigned_patch"]["x"], -400)
         self.assertIn("unverified", iron["reason"])
+
+    def test_later_consumer_changes_patch(self):
+        # Only the gear district fits the preferred site. Without its location
+        # the larger smelter initially prefers the patch at +200.
+        plan = ore_plan(targets={"iron-gear-wheel": 400}, reuse_sites=[rect(-312, -10, 24, 21)])
+        smelter, gears = plan["placements"]
+        self.assertEqual(gears["x"], -312)
+        self.assertEqual(smelter["assigned_patch"]["x"], -400)
+        self.assertLess(centers(plan)[smelter["id"]][0], -300)
+
+    def test_all_short_or_missing(self):
+        targets = {"iron-plate": 900}
+        site = ore_plan(targets=targets, sizes={200: 2, -400: 4})["placements"][0]
+        self.assertEqual(site["assigned_patch"]["stock"], 160)
+        self.assertIn("below one minute", site["reason"])
+        missing = ore_plan({}, targets)["placements"][0]
+        self.assertNotIn("assigned_patch", missing)
+        self.assertIn("unverified", missing["reason"])
 
 
 class PreviewTests(unittest.TestCase):

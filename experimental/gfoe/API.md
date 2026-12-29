@@ -82,7 +82,9 @@ type ProductionRequest = {
 }
 type Placement = {
   id:string, status:"placed"|"unplaced"|"blocked", footprint_source:"estimate",
-  x:int|null, y:int|null, width:int|null, height:int|null
+  x:int|null, y:int|null, width:int|null, height:int|null,
+  reason?:string,
+  assigned_patch?:{name:string, anchor:[int,int], x:number, y:number, tiles:int, stock:number|null}
 }
 type Plan = {
   version:"0.1", status:"complete"|"partial"|"infeasible",
@@ -99,6 +101,25 @@ Site costs use construction 20%, logistics 35%, space 15%, expandability 30%.
 The respective estimates are clearing fraction, distance to linked supply or
 placed districts, distance to the group center and occupied fraction of an
 eight-tile surrounding strip. Only the footprint itself reserves land.
+
+`reason` is a single line. A placed smelter with mapped supply can also
+return a provisional `assigned_patch`. Same-ore tiles sharing edges form a
+patch. The anchor is its first tile in (x,y) order, and x,y are the mean
+tile-center coordinates. Nonpositive amounts are excluded from supply.
+Stock sums the amounts, or is null if any are unknown.
+
+The preview first minimizes known stock shortfall for one minute of requested
+input. Unknown stock remains eligible. This screen cannot verify extraction
+rates or reserve stock. Declared raw limits still govern production.
+Among those patches the planner compares the sum of link rates times
+Euclidean distances from a proposed rate-weighted center to the ore and
+located districts. Ties favor proximity to the group center, then patch
+coordinates and anchor. For smelter site scoring, divide that sum at the
+candidate by total linked rate and map diagonal. Recheck the source at the
+selected site. A second pass can use preliminary downstream locations when
+a consumer fits later, provided no previously placed district is lost.
+This heuristic leaves production links unchanged. Future plans can split
+supply between patches or route through centralized unloading hubs.
 
 - HTTP 200 `complete` means feasible production and every required new footprint
   placed. `partial` means feasible production with one or more missing sites,

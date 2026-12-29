@@ -5,8 +5,8 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 ## Active
 
 | Task | Owner | Status | Branch | Files or area | Next step |
-| Ore patch targeting | Codex | Review | codex/ore-patch-targeting | GFOE placement, API fields, tests and handoff | Harry reviews [draft PR #14](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/14) from `5b3ff6a` and the stock assumption in API.md. |
-| Graphical Preview 0.1 backend | Codex | Review | codex/integrated-planner-v01 | experimental/gfoe, district integration, backend tests, CI, backend report | Harry reviews [draft PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11) and [verified backend results](GFOE_GRAPHICAL_PREVIEW_V0.1_BACKEND_REPORT.md). Start `0467ca7` (merged #8 and #10). |
+|---|---|---|---|---|---|
+| Game Intelligence Foundation | Codex | Working | codex/game-intelligence | Standalone game data, schema, tests, GAME_INTELLIGENCE.md and handoff | Audit and verify local prototype extraction. Start `8ed3e346218ac8194bd1377bd49fb315171fb0ea`. |
 
 ### Graphical Preview 0.1 backend coordination
 

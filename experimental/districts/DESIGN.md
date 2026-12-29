@@ -1,6 +1,6 @@
 # Production District Planner v0.2: design and prototype
 
-Turns a calculated production plan into modular districts with sizes, interfaces and reserved growth. It does not choose positions, routes or blueprints. Standalone prototype, not yet connected to Production Planner v0.1.
+Turns a calculated production plan into modular districts with sizes, interfaces and reserved growth. It does not choose positions, routes or blueprints. Graphical Preview 0.1 connects the prototype to Production Planner v0.1 through [adapter.py](adapter.py). Spatial placement follows the district audit in the [local API](../gfoe/API.md).
 
 Baseline: `67ee79fadcbcfc5023e01e6d2d8710155d792cf7` on `main`. Branch: `claude/production-district-design`.
 
@@ -8,6 +8,7 @@ Baseline: `67ee79fadcbcfc5023e01e6d2d8710155d792cf7` on `main`. Branch: `claude/
 python -B -m experimental.districts circuits          # or science, mall, path/to/plan.json
 python -B -m experimental.districts science --growth 1 --belt 1800 --place electronic-circuit=central
 python -B -m experimental.districts mall --json
+python -B -m experimental.districts experimental/gfoe/production_plan.json --json
 python -B -m unittest experimental.districts.test_districts
 ```
 
@@ -15,7 +16,7 @@ python -B -m unittest experimental.districts.test_districts
 
 | Stage | Decides | Must not decide |
 |---|---|---|
-| Production plan (v0.1, not read here) | Recipes, rates, machine type and count, feasibility | Where anything goes |
+| Production plan (v0.1) | Recipes, rates, machine type and count, feasibility | Where anything goes |
 | **District planning (this)** | Grouping, central or distributed production, module sizes, reserves, interface rates, reuse | Coordinates, orientation, routes |
 | Spatial placement (later) | District position and rotation, terrain, station access, located ports | Recipes or rates |
 | Physical construction (existing engines) | Smelter fit, belts, rails, blueprints | District grouping |
@@ -144,7 +145,7 @@ Met by this prototype:
 
 Still needed for v0.2:
 
-- [ ] A merged v0.1 plan runs through an adapter, with its totals matching v0.1.
+- [x] A merged v0.1 plan runs through an adapter, with its totals matching v0.1.
 - [ ] One circuit module and one mall row are built in Factorio and compared with their estimated sizes.
 
 ## Decisions for Harry

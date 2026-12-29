@@ -1,0 +1,180 @@
+"""Local, read-only Graphical Preview 0.1 service. See API.md."""
+import argparse
+import json
+import re
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from experimental.districts.adapter import adapt
+from experimental.districts.audit import audit
+from experimental.districts.planner import plan_districts
+
+from . import production
+from .extract import require
+from .preview_map import normalize
+from .spatial import place
+
+VERSION = "0.1"
+MAX_BODY = 64 * 1024 * 1024
+LOCAL = r"(?:localhost|127\.0\.0\.1)(?::[0-9]+)?"
+
+
+def preferences(options):
+    areas = {"reserved", "reuse_sites", "expansion_sites"}
+    require(isinstance(options, dict) and options.keys() <= areas | {"allow_cliff_removal"},
+            "Invalid or unsupported planning options")
+    require(type(options.get("allow_cliff_removal", False)) is bool, "Expected boolean allow_cliff_removal")
+    for key in areas & options.keys():
+        rows = options[key]
+        require(isinstance(rows, list) and len(rows) <= 64, f"Expected up to 64 {key} rectangles")
+        for rect in rows:
+            require(isinstance(rect, dict) and rect.keys() == {"x", "y", "width", "height"}
+                    and all(type(v) is int for v in rect.values())
+                    and min(rect["width"], rect["height"]) > 0, f"Invalid rectangle in {key}")
+    return options
+
+
+def exact_rate(value):
+    # Bound decimal exponents before Fraction constructs arbitrarily large integers.
+    text = str(value)
+    require(len(text) <= 80, "Rate exceeds preview precision limit")
+    if "e" in text.lower():
+        exponent = text.lower().split("e")[-1]
+        require(-30 <= int(exponent) <= 30, "Rate exponent outside preview range")
+    if type(value) in (Decimal, float):
+        require(Decimal(text).is_finite(), "Expected a finite rate")
+        return Fraction(text)
+    return value
+
+
+def production_request(data):
+    require(isinstance(data, dict), "Expected production_request object")
+    data = data.copy()
+    if "headroom" in data:
+        data["headroom"] = exact_rate(data["headroom"])
+    for key in ("targets", "installed", "committed", "raw_limits"):
+        if isinstance(data.get(key), dict):
+            data[key] = {item: exact_rate(value) for item, value in data[key].items()}
+    return data
+
+
+def integrated_plan(data):
+    require(isinstance(data, dict) and {"map", "production_request"} <= data.keys()
+            <= {"map", "production_request", "options"}, "Expected map, production_request and optional options")
+    options = preferences(data.get("options", {}))
+    result = production.plan(production_request(data["production_request"]))
+    machines = sum(row["required_machines"] + row["reserved_machines"]
+                   for row in result["required"]["products"].values())
+    require(machines <= 10000, "Plan exceeds the 10000 machine preview limit including reserves")
+    world = normalize(data["map"])
+    try:
+        raw = adapt(result)
+        districts = plan_districts(raw)
+        audit(raw, districts)
+        placements = place(world, districts, options)
+    except ValueError as exc:
+        # An invalid result after request validation is a server failure.
+        raise RuntimeError("Planner failed its internal checks") from exc
+    warnings = ["Estimated footprints for player review only. Construction, routing and delivery are unverified."]
+    warnings.extend(districts["warnings"])
+    if districts["reused"]:
+        warnings.append("Idle capacity uses declared rates. Its location and machine counts are unknown.")
+    if options.get("allow_cliff_removal"):
+        warnings.append("Cliff removal is allowed for this preview.")
+    for site in placements:
+        if site["status"] != "placed":
+            warnings.append(f"{site['id']} is {site['status']}. No eligible footprint was selected.")
+    status = "complete"
+    if not result["feasible"]:
+        status = "infeasible"
+        warnings.append("Footprints show requested rates. See production.achievable for reduced output.")
+    elif not districts["complete"] or any(s["status"] != "placed" for s in placements):
+        status = "partial"
+    return dict(version=VERSION, status=status, production=json.loads(json.dumps(result, default=str)),
+                districts=districts, placements=placements, warnings=warnings)
+
+
+def error(code, message):
+    return {"error": {"code": code, "message": message}}
+
+
+def reject_constant(value):
+    raise ValueError(f"Invalid JSON number: {value}")
+
+
+def dispatch(method, path, body):
+    if (method, path) == ("GET", "/api/health"):
+        return 200, dict(version=VERSION, status="ok")
+    if method != "POST" or path not in ("/api/map", "/api/plan"):
+        return 404, error("not_found", "Unknown endpoint")
+    data = json.loads(body.decode("utf-8-sig"), parse_float=Decimal, parse_constant=reject_constant,
+                      object_pairs_hook=production.unique_fields)
+    if path == "/api/map":
+        return 200, normalize(data)
+    result = integrated_plan(data)
+    if result["status"] == "infeasible":
+        result.update(error("infeasible", "Production cannot meet all requested targets."))
+        return 422, result
+    return 200, result
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, status, payload):
+        data = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode() if payload else b""
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        origin = self.headers.get("Origin", "") if hasattr(self, "headers") else ""
+        if re.fullmatch("http://" + LOCAL, origin):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Vary", "Origin")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def send_error(self, code, message=None, explain=None):
+        self.reply(400, error("invalid_input", message or "Invalid HTTP request"))
+
+    def handle_api(self):
+        try:
+            require(re.fullmatch(LOCAL, self.headers.get("Host", "")), "Expected localhost host")
+            if "Origin" in self.headers:
+                require(re.fullmatch("http://" + LOCAL, self.headers["Origin"]), "Expected local HTTP origin")
+            if self.command == "OPTIONS":
+                self.reply(204, None)
+                return
+            body = b""
+            if self.command == "POST":
+                require(self.headers.get_content_type() == "application/json", "Expected application/json")
+                length = int(self.headers.get("Content-Length", "0"))
+                require(0 < length <= MAX_BODY, "Expected a JSON body up to 64 MiB")
+                body = self.rfile.read(length)
+                require(len(body) == length, "Incomplete request body")
+            status, payload = dispatch(self.command, self.path, body)
+        except (ValueError, InvalidOperation, OverflowError, RecursionError) as exc:
+            status, payload = 400, error("invalid_input", str(exc))
+        except Exception:
+            status, payload = 500, error("internal_error", "The preview could not be generated.")
+        self.reply(status, payload)
+
+    do_GET = do_POST = do_OPTIONS = handle_api
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+        print(f"GFOE preview at http://127.0.0.1:{server.server_port}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()

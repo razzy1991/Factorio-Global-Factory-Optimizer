@@ -23,18 +23,20 @@ def require(condition, reason):
 class Mask:
     """One bit per free tile. Unknown, unscanned and out-of-window start closed."""
 
-    def __init__(self):
-        self.rows = [0] * (2 * RADIUS)
+    def __init__(self, bounds=(-RADIUS, -RADIUS, RADIUS, RADIUS)):
+        self.bounds = bounds
+        self.rows = [0] * (bounds[3] - bounds[1])
 
     def paint(self, box, free=False):
         x, y, r, b = box
-        left = max(-RADIUS, math.floor(x))
-        right = min(RADIUS, math.ceil(r))
+        x0, y0, x1, y1 = self.bounds
+        left = max(x0, math.floor(x))
+        right = min(x1, math.ceil(r))
         if left >= right:
             return
-        mask = ((1 << (right - left)) - 1) << (left + RADIUS)
-        for j in range(max(-RADIUS, math.floor(y)), min(RADIUS, math.ceil(b))):
-            i = j + RADIUS
+        mask = ((1 << (right - left)) - 1) << (left - x0)
+        for j in range(max(y0, math.floor(y)), min(y1, math.ceil(b))):
+            i = j - y0
             self.rows[i] = self.rows[i] | mask if free else self.rows[i] & ~mask
 
     def count(self):

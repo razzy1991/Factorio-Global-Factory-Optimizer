@@ -1,0 +1,101 @@
+"""Focused checks of the independent scoring rules and synthetic references."""
+import math
+import unittest
+
+from .api import integrated_plan
+from .engineering.cases import COPPER, IRON, PLATES, PORTS, chambers, established, fixture, grove
+from .engineering.run import results
+from .engineering.score import beside, center, clear, score
+from .preview_map import masks, normalize
+
+
+class EngineeringTests(unittest.TestCase):
+    def test_distance_and_assignment(self):
+        data = grove(128)
+        plan = integrated_plan(data)
+        site, = plan["placements"]
+        site.update(x=-20, y=25)
+        row = score(data, plan)
+        self.assertAlmostEqual(row["total"], 900 * math.hypot(.5, 34.5))
+        self.assertAlmostEqual(row["baseline"], 900 * math.hypot(.5, 24.5))
+        self.assertAlmostEqual(row["excess"], row["total"] - row["baseline"])
+        self.assertEqual((row["correct"], row["new_ore_links"], row["room"]), (1, 1, 1))
+        claim = site.pop("assigned_patch")
+        inferred = score(data, plan)
+        self.assertEqual(inferred["total"], row["total"])
+        self.assertEqual((inferred["correct"], inferred["inferred"]), (0, 1))
+        located = score(data, plan, sinks={"iron-plate": [0, 0]})
+        self.assertEqual(located["final_links_excluded"], 0)
+        self.assertAlmostEqual(located["total"], 2 * row["total"])
+        self.assertAlmostEqual(located["baseline"], 2 * row["baseline"])
+        site["assigned_patch"] = dict(claim, name=COPPER)
+        self.assertIsNone(score(data, plan)["total"])
+
+    def test_best_patch_and_stock(self):
+        data = fixture({"iron-plate": 900}, [(IRON, -85, 0), (IRON, 85, 0)], 256)
+        plan = integrated_plan(data)
+        site, = plan["placements"]
+        patch = site["assigned_patch"]
+        site.update(x=65 if patch["x"] < 0 else -105, y=25)
+        self.assertEqual(score(data, plan)["correct"], 0)
+        for r in data["map"]["resources"]:
+            if r["x"] * patch["x"] < 0:
+                r["amount"] = .1
+        self.assertEqual(score(data, plan)["correct"], 1)
+
+    def test_nearest_against_every_start(self):
+        data = fixture({"iron-plate": 30}, [], 64, reserved=[dict(x=-10, y=-10, width=26, height=20)])
+        mask, _ = masks(normalize(data["map"]), data["options"])
+        patches = [dict(name=IRON, x=x, y=y, anchor=[x, y]) for x, y in [(-2, 3), (6, -9)]]
+        site = beside(mask, dict(width=7, height=10), patches)
+        expected = min(math.dist((x + 3.5, y + 5), (p["x"], p["y"]))
+                       for x in range(-32, 26) for y in range(-32, 23)
+                       if clear(mask, (x, y, x + 7, y + 10)) for p in patches)
+        self.assertEqual(min(math.dist(center(site), (p["x"], p["y"])) for p in patches), expected)
+
+    def test_protection_and_growth_room(self):
+        data = fixture(PLATES)
+        plan = integrated_plan(data)
+        a, b = plan["placements"]
+        a.update(x=0, y=0)
+        b.update(x=0, y=0)
+        self.assertEqual(score(data, plan)["collisions"], [b["id"]])
+        b.update(x=60, y=0)
+        data["map"].update(rails=[dict(box=[44, 0, 46, 2])], cliffs=[dict(x=60, y=0)])
+        self.assertCountEqual(score(data, plan)["protected"], [a["id"], b["id"]])
+        data["options"]["allow_cliff_removal"] = True
+        self.assertEqual(score(data, plan)["protected"], [a["id"]])
+        data["options"]["reserved"] = [dict(x=60, y=18, width=1, height=1)]
+        self.assertCountEqual(score(data, plan)["protected"], [a["id"], b["id"]])
+        pocket = chambers()
+        partial = score(pocket, integrated_plan(pocket))
+        self.assertEqual((partial["room"], partial["missing"]), (0, 1))
+        self.assertIsNone(partial["excess"])
+
+    def test_existing_requires_locations(self):
+        data = established(90)
+        plan = integrated_plan(data)
+        unlocated = score(data, plan)
+        self.assertEqual(unlocated["missing"], 2)
+        self.assertIsNone(unlocated["total"])
+        row = score(data, plan, integrated_plan(established(60)), PORTS)
+        self.assertEqual(row["missing"], 0)
+        self.assertEqual(row["used"], {"iron-plate": 225})
+        self.assertEqual(row["idle"], row["used"])
+        self.assertEqual(row["growth"]["matched"], 3)
+        self.assertGreater(row["reuse_distance"], 0)
+
+    def test_suite_coverage(self):
+        rows = dict(results())
+        self.assertEqual({n for n, r in rows.items() if r["status"] == "unsupported"},
+                         {"unloading", "bus", "rail", "oil", "power", "foundry", "freshness"})
+        for name, row in rows.items():
+            with self.subTest(name=name):
+                geometry = row.get("geometry", row)
+                if geometry["status"] == "unsupported":
+                    continue
+                self.assertFalse(geometry["protected"] or geometry["collisions"])
+                if name.endswith("_reference"):
+                    self.assertEqual(geometry["status"], "complete")
+                    self.assertIsNotNone(geometry["total"])
+                    self.assertEqual(geometry["correct"], geometry["new_ore_links"])

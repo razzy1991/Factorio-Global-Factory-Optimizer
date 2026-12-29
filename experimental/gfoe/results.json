@@ -1,0 +1,5701 @@
+{
+  "python": "3.11.1",
+  "system": "Windows",
+  "cpu": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+  "repeats": 5,
+  "maps": {
+    "user": {
+      "dataset": "nauvis-2538765433-t17738166-2-cf3a6d1ce286561cfce3f9710ebeeb62b9acc8d91d05136b64152a2cc44997c9",
+      "fixture_sha256": "69c54576b36b3e92b3f667679aeeffe89bd241f02bbf84e776319075293dc16b",
+      "prepare_ms": 136.3453,
+      "free_tiles": 165552,
+      "profiled_choices": 26256,
+      "prior": {
+        "format": "gfoe-proposal-1",
+        "dataset": "nauvis-2538765433-t17738166-2-cf3a6d1ce286561cfce3f9710ebeeb62b9acc8d91d05136b64152a2cc44997c9",
+        "fixture_sha256": "69c54576b36b3e92b3f667679aeeffe89bd241f02bbf84e776319075293dc16b",
+        "strategy": "exact",
+        "request": {
+          "spm": 360,
+          "minutes": 120,
+          "feed": 1800,
+          "coal": 400,
+          "budget": 10000,
+          "sites": 32,
+          "preference": "growth",
+          "area": null
+        },
+        "cliff_explosives": false,
+        "spm": 360,
+        "shortfall": 0,
+        "caps_spm": {
+          "target": 360,
+          "coal": 1851,
+          "iron-ore supply": 1800,
+          "iron-ore ports": 1800,
+          "copper-ore supply": 1800,
+          "copper-ore ports": 3600
+        },
+        "binding": [
+          "target"
+        ],
+        "per_min": {
+          "packs": 360,
+          "gears": 360,
+          "iron_plates": 720,
+          "copper_plates": 360,
+          "coal": 77.76,
+          "ore_by_patch": {
+            "iron-ore": {
+              "106": 720,
+              "103": 0
+            },
+            "copper-ore": {
+              "9": 360
+            }
+          }
+        },
+        "machines": {
+          "gear": 4,
+          "pack": 40
+        },
+        "new_assemblers": {
+          "gear": 4,
+          "pack": 40
+        },
+        "banks": {
+          "iron-ore": [
+            {
+              "x": 16,
+              "y": 80,
+              "turn": 1,
+              "built": 1,
+              "spare": 1
+            }
+          ],
+          "copper-ore": [
+            {
+              "x": 0,
+              "y": 56,
+              "turn": 1,
+              "built": 1,
+              "spare": 1
+            }
+          ]
+        },
+        "new_modules": {
+          "iron-ore": 1,
+          "copper-ore": 1
+        },
+        "reused_modules": {
+          "iron-ore": 0,
+          "copper-ore": 0
+        },
+        "reserved_modules": {
+          "iron-ore": 1,
+          "copper-ore": 1
+        },
+        "build_units": 1101,
+        "estimated_item_tiles_min": 405000,
+        "normalized_build": 3.163793103448276,
+        "normalized_haul": 1.293103448275862,
+        "secondary_cost": 4.456896551724138,
+        "violations": [],
+        "search": {
+          "alternatives": 64,
+          "pairs_available": 1024,
+          "pairs_checked": 1024,
+          "overlap_rejections": 814
+        },
+        "clearance_review": {
+          "tree_cells": [],
+          "rocks": [],
+          "cliffs": []
+        },
+        "transport_capacity": "assumed",
+        "warnings": [
+          "Construction only. Automatic operation and deadlock safety are unverified.",
+          "2 disconnected railway components."
+        ]
+      },
+      "cases": [
+        {
+          "case": "baseline",
+          "request": {
+            "spm": 720,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 720,
+              "build_units": 1641,
+              "estimated_item_tiles_min": 788400,
+              "normalized_build": 4.7155172413793105,
+              "normalized_haul": 2.5172413793103448,
+              "secondary_cost": 7.405172413793103,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 32,
+                "overlap_rejections": 31
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.1695,
+              "samples_ms": [
+                1.1797,
+                1.1953,
+                1.1625,
+                1.1695,
+                1.1602
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 720,
+              "build_units": 1641,
+              "estimated_item_tiles_min": 788400,
+              "normalized_build": 4.7155172413793105,
+              "normalized_haul": 2.5172413793103448,
+              "secondary_cost": 7.405172413793103,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 240,
+                "overlap_rejections": 197
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.277,
+              "samples_ms": [
+                1.3145,
+                1.2707,
+                1.2633,
+                1.2852,
+                1.277
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 720,
+              "build_units": 1641,
+              "estimated_item_tiles_min": 788400,
+              "normalized_build": 4.7155172413793105,
+              "normalized_haul": 2.5172413793103448,
+              "secondary_cost": 7.405172413793103,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 669
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.7796,
+              "samples_ms": [
+                1.7084,
+                1.7432,
+                1.9145,
+                1.797,
+                1.7796
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "increase",
+          "request": {
+            "spm": 1080,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 0,
+              "build_units": 0,
+              "estimated_item_tiles_min": 0,
+              "normalized_build": 0.0,
+              "normalized_haul": 0.0,
+              "secondary_cost": 0.0,
+              "new_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 192,
+                "pairs_available": 3072,
+                "pairs_checked": 96,
+                "overlap_rejections": 96
+              },
+              "banks": {
+                "iron-ore": [],
+                "copper-ore": []
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 2.2006,
+              "samples_ms": [
+                2.2428,
+                2.1721,
+                2.2052,
+                2.2006,
+                2.1585
+              ],
+              "lost_spm": 1080,
+              "cost_gap_pct": null
+            },
+            "repair": {
+              "spm": 1080,
+              "build_units": 2850,
+              "estimated_item_tiles_min": 1303200,
+              "normalized_build": 8.189655172413794,
+              "normalized_haul": 4.160919540229885,
+              "secondary_cost": 12.522988505747126,
+              "new_modules": {
+                "iron-ore": 3,
+                "copper-ore": 2
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 240,
+                "overlap_rejections": 207
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 3,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.2684,
+              "samples_ms": [
+                1.2718,
+                1.2684,
+                1.2737,
+                1.2662,
+                1.2625
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 1080,
+              "build_units": 2850,
+              "estimated_item_tiles_min": 1303200,
+              "normalized_build": 8.189655172413794,
+              "normalized_haul": 4.160919540229885,
+              "secondary_cost": 12.522988505747126,
+              "new_modules": {
+                "iron-ore": 3,
+                "copper-ore": 2
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 833
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 3,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.7457,
+              "samples_ms": [
+                1.6421,
+                1.9063,
+                2.2277,
+                1.7457,
+                1.7071
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "competition",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 0,
+              "build_units": 0,
+              "estimated_item_tiles_min": 0,
+              "normalized_build": 0.0,
+              "normalized_haul": 0.0,
+              "secondary_cost": 0.0,
+              "new_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 2048,
+                "pairs_checked": 64,
+                "overlap_rejections": 64
+              },
+              "banks": {
+                "iron-ore": [],
+                "copper-ore": []
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 1.9264,
+              "samples_ms": [
+                1.996,
+                1.8835,
+                1.6628,
+                2.3933,
+                1.9264
+              ],
+              "lost_spm": 900,
+              "cost_gap_pct": null
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1719,
+              "estimated_item_tiles_min": 1035900,
+              "normalized_build": 4.939655172413793,
+              "normalized_haul": 3.307471264367816,
+              "secondary_cost": 8.24712643678161,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 240,
+                "overlap_rejections": 198
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.399,
+              "samples_ms": [
+                1.3998,
+                1.399,
+                1.3957,
+                1.3921,
+                1.4465
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 1.84528034066715
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1663,
+              "estimated_item_tiles_min": 985500,
+              "normalized_build": 4.778735632183908,
+              "normalized_haul": 3.146551724137931,
+              "secondary_cost": 8.097701149425287,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 669
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.8077,
+              "samples_ms": [
+                1.8395,
+                1.8074,
+                1.8049,
+                1.8077,
+                1.8085
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "depletion",
+          "request": {
+            "spm": 900,
+            "minutes": 60000,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 651,
+              "build_units": 1634,
+              "estimated_item_tiles_min": 830605,
+              "normalized_build": 4.695402298850575,
+              "normalized_haul": 2.6519955300127713,
+              "secondary_cost": 7.519811621966794,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 32,
+                "overlap_rejections": 31
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "iron-ore supply"
+              ],
+              "median_ms": 1.0937,
+              "samples_ms": [
+                1.1122,
+                1.0937,
+                1.0805,
+                1.0802,
+                1.0981
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 651,
+              "build_units": 1634,
+              "estimated_item_tiles_min": 830605,
+              "normalized_build": 4.695402298850575,
+              "normalized_haul": 2.6519955300127713,
+              "secondary_cost": 7.519811621966794,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 240,
+                "overlap_rejections": 197
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "iron-ore supply"
+              ],
+              "median_ms": 1.2128,
+              "samples_ms": [
+                1.2653,
+                1.255,
+                1.212,
+                1.2106,
+                1.2128
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 651,
+              "build_units": 1634,
+              "estimated_item_tiles_min": 830605,
+              "normalized_build": 4.695402298850575,
+              "normalized_haul": 2.6519955300127713,
+              "secondary_cost": 7.519811621966794,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 669
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "iron-ore supply"
+              ],
+              "median_ms": 1.7124,
+              "samples_ms": [
+                1.7545,
+                1.7124,
+                1.6382,
+                1.7006,
+                2.0196
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "budget",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 1620,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 0,
+              "build_units": 0,
+              "estimated_item_tiles_min": 0,
+              "normalized_build": 0.0,
+              "normalized_haul": 0.0,
+              "secondary_cost": 0.0,
+              "new_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 2048,
+                "pairs_checked": 64,
+                "overlap_rejections": 64
+              },
+              "banks": {
+                "iron-ore": [],
+                "copper-ore": []
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 1.6216,
+              "samples_ms": [
+                1.6216,
+                1.6117,
+                1.6048,
+                1.6518,
+                1.6333
+              ],
+              "lost_spm": 540,
+              "cost_gap_pct": null
+            },
+            "repair": {
+              "spm": 450,
+              "build_units": 1080,
+              "estimated_item_tiles_min": 477450,
+              "normalized_build": 3.103448275862069,
+              "normalized_haul": 1.5244252873563218,
+              "secondary_cost": 4.800287356321839,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 2048,
+                "pairs_checked": 480,
+                "overlap_rejections": 420,
+                "budget_rejections": 42
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -56,
+                    "y": 72,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 2.1952,
+              "samples_ms": [
+                2.2964,
+                2.2283,
+                2.1952,
+                2.177,
+                2.1902
+              ],
+              "lost_spm": 90,
+              "cost_gap_pct": null
+            },
+            "exact": {
+              "spm": 540,
+              "build_units": 1619,
+              "estimated_item_tiles_min": 591300,
+              "normalized_build": 4.652298850574713,
+              "normalized_haul": 1.8879310344827587,
+              "secondary_cost": 6.712643678160919,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 669,
+                "budget_rejections": 347
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 1.7837,
+              "samples_ms": [
+                1.839,
+                1.762,
+                1.8417,
+                1.763,
+                1.7837
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "growth",
+          "request": {
+            "spm": 720,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "growth",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 720,
+              "build_units": 1641,
+              "estimated_item_tiles_min": 788400,
+              "normalized_build": 4.7155172413793105,
+              "normalized_haul": 2.5172413793103448,
+              "secondary_cost": 8.094827586206897,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 32,
+                "overlap_rejections": 31
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.1382,
+              "samples_ms": [
+                1.1508,
+                1.1388,
+                1.1312,
+                1.1382,
+                1.1307
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 7.823623976115748
+            },
+            "repair": {
+              "spm": 720,
+              "build_units": 1697,
+              "estimated_item_tiles_min": 824040,
+              "normalized_build": 4.876436781609195,
+              "normalized_haul": 2.6310344827586207,
+              "secondary_cost": 7.507471264367816,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 240,
+                "overlap_rejections": 177
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.2922,
+              "samples_ms": [
+                1.3156,
+                1.2986,
+                1.2922,
+                1.2879,
+                1.2893
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 720,
+              "build_units": 1697,
+              "estimated_item_tiles_min": 824040,
+              "normalized_build": 4.876436781609195,
+              "normalized_haul": 2.6310344827586207,
+              "secondary_cost": 7.507471264367816,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 669
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.701,
+              "samples_ms": [
+                1.701,
+                1.7003,
+                1.7178,
+                1.6957,
+                1.7234
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "frugal",
+          "request": {
+            "spm": 720,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "frugal",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 450,
+              "build_units": 1080,
+              "estimated_item_tiles_min": 477450,
+              "normalized_build": 3.103448275862069,
+              "normalized_haul": 1.5244252873563218,
+              "secondary_cost": 3.103448275862069,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 2048,
+                "pairs_checked": 64,
+                "overlap_rejections": 43
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -56,
+                    "y": 72,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 1.8791,
+              "samples_ms": [
+                2.4042,
+                1.8879,
+                1.8791,
+                1.8716,
+                1.8586
+              ],
+              "lost_spm": 270,
+              "cost_gap_pct": null
+            },
+            "repair": {
+              "spm": 720,
+              "build_units": 1649,
+              "estimated_item_tiles_min": 792360,
+              "normalized_build": 4.738505747126437,
+              "normalized_haul": 2.5298850574712644,
+              "secondary_cost": 4.738505747126437,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 240,
+                "overlap_rejections": 189
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 72,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.3122,
+              "samples_ms": [
+                1.3122,
+                1.2942,
+                1.4333,
+                1.3208,
+                1.2827
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.48750761730652453
+            },
+            "exact": {
+              "spm": 720,
+              "build_units": 1641,
+              "estimated_item_tiles_min": 788400,
+              "normalized_build": 4.7155172413793105,
+              "normalized_haul": 2.5172413793103448,
+              "secondary_cost": 4.7155172413793105,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 669
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.7034,
+              "samples_ms": [
+                1.7016,
+                1.6857,
+                1.7259,
+                1.7418,
+                1.7034
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "expand",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": true,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 560,
+              "estimated_item_tiles_min": 983700,
+              "normalized_build": 1.6091954022988506,
+              "normalized_haul": 3.1408045977011496,
+              "secondary_cost": 4.75,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 34,
+                "pairs_available": 33,
+                "pairs_checked": 1
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  },
+                  {
+                    "x": -56,
+                    "y": 72,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.1685,
+              "samples_ms": [
+                1.1864,
+                1.1762,
+                1.1622,
+                1.1685,
+                1.1568
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 560,
+              "estimated_item_tiles_min": 983700,
+              "normalized_build": 1.6091954022988506,
+              "normalized_haul": 3.1408045977011496,
+              "secondary_cost": 4.75,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 34,
+                "pairs_available": 33,
+                "pairs_checked": 33
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  },
+                  {
+                    "x": -56,
+                    "y": 72,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.1894,
+              "samples_ms": [
+                1.1873,
+                1.1864,
+                1.1894,
+                1.1924,
+                1.1988
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 560,
+              "estimated_item_tiles_min": 983700,
+              "normalized_build": 1.6091954022988506,
+              "normalized_haul": 3.1408045977011496,
+              "secondary_cost": 4.75,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 34,
+                "pairs_available": 33,
+                "pairs_checked": 33
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  },
+                  {
+                    "x": -56,
+                    "y": 72,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.2065,
+              "samples_ms": [
+                1.1801,
+                1.193,
+                1.2354,
+                1.2131,
+                1.2065
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "spare_only",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": [
+              0,
+              0,
+              1,
+              1
+            ]
+          },
+          "prior": true,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 618,
+              "estimated_item_tiles_min": 1035900,
+              "normalized_build": 1.7758620689655173,
+              "normalized_haul": 3.307471264367816,
+              "secondary_cost": 5.255747126436781,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 2,
+                "pairs_available": 1,
+                "pairs_checked": 1
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.4973,
+              "samples_ms": [
+                1.5098,
+                1.4839,
+                1.5391,
+                1.4973,
+                1.4625
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 618,
+              "estimated_item_tiles_min": 1035900,
+              "normalized_build": 1.7758620689655173,
+              "normalized_haul": 3.307471264367816,
+              "secondary_cost": 5.255747126436781,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 2,
+                "pairs_available": 1,
+                "pairs_checked": 1
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.4527,
+              "samples_ms": [
+                1.4556,
+                1.4495,
+                1.4467,
+                1.4745,
+                1.4527
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 618,
+              "estimated_item_tiles_min": 1035900,
+              "normalized_build": 1.7758620689655173,
+              "normalized_haul": 3.307471264367816,
+              "secondary_cost": 5.255747126436781,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 2,
+                "pairs_available": 1,
+                "pairs_checked": 1
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.4655,
+              "samples_ms": [
+                1.4578,
+                1.4721,
+                1.4618,
+                1.4655,
+                1.5085
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_4",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 4,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 0,
+              "build_units": 0,
+              "estimated_item_tiles_min": 0,
+              "normalized_build": 0.0,
+              "normalized_haul": 0.0,
+              "secondary_cost": 0.0,
+              "new_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 16,
+                "pairs_available": 32,
+                "pairs_checked": 8,
+                "overlap_rejections": 8
+              },
+              "banks": {
+                "iron-ore": [],
+                "copper-ore": []
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 1.0085,
+              "samples_ms": [
+                1.0211,
+                1.014,
+                1.0028,
+                1.0085,
+                1.0032
+              ],
+              "lost_spm": 900,
+              "cost_gap_pct": null
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1719,
+              "estimated_item_tiles_min": 1035900,
+              "normalized_build": 4.939655172413793,
+              "normalized_haul": 3.307471264367816,
+              "secondary_cost": 8.24712643678161,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 8,
+                "pairs_available": 16,
+                "pairs_checked": 16,
+                "overlap_rejections": 13
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 0.9623,
+              "samples_ms": [
+                0.9606,
+                0.9696,
+                0.9681,
+                0.9623,
+                0.9581
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1719,
+              "estimated_item_tiles_min": 1035900,
+              "normalized_build": 4.939655172413793,
+              "normalized_haul": 3.307471264367816,
+              "secondary_cost": 8.24712643678161,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 8,
+                "pairs_available": 16,
+                "pairs_checked": 16,
+                "overlap_rejections": 13
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 0.9527,
+              "samples_ms": [
+                0.9707,
+                0.9574,
+                0.9464,
+                0.9514,
+                0.9527
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_8",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 8,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 0,
+              "build_units": 0,
+              "estimated_item_tiles_min": 0,
+              "normalized_build": 0.0,
+              "normalized_haul": 0.0,
+              "secondary_cost": 0.0,
+              "new_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 32,
+                "pairs_available": 128,
+                "pairs_checked": 16,
+                "overlap_rejections": 16
+              },
+              "banks": {
+                "iron-ore": [],
+                "copper-ore": []
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 1.1122,
+              "samples_ms": [
+                1.3096,
+                1.1145,
+                1.1073,
+                1.0989,
+                1.1122
+              ],
+              "lost_spm": 900,
+              "cost_gap_pct": null
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1719,
+              "estimated_item_tiles_min": 1035900,
+              "normalized_build": 4.939655172413793,
+              "normalized_haul": 3.307471264367816,
+              "secondary_cost": 8.24712643678161,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 16,
+                "pairs_available": 64,
+                "pairs_checked": 48,
+                "overlap_rejections": 46
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.0356,
+              "samples_ms": [
+                1.0368,
+                1.0329,
+                1.0356,
+                1.0501,
+                1.0211
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1719,
+              "estimated_item_tiles_min": 1035900,
+              "normalized_build": 4.939655172413793,
+              "normalized_haul": 3.307471264367816,
+              "secondary_cost": 8.24712643678161,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 16,
+                "pairs_available": 64,
+                "pairs_checked": 64,
+                "overlap_rejections": 58
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.0245,
+              "samples_ms": [
+                1.0245,
+                1.0245,
+                1.0465,
+                1.0305,
+                1.0211
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_16",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 16,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 0,
+              "build_units": 0,
+              "estimated_item_tiles_min": 0,
+              "normalized_build": 0.0,
+              "normalized_haul": 0.0,
+              "secondary_cost": 0.0,
+              "new_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 512,
+                "pairs_checked": 32,
+                "overlap_rejections": 32
+              },
+              "banks": {
+                "iron-ore": [],
+                "copper-ore": []
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 1.2674,
+              "samples_ms": [
+                1.2597,
+                1.2735,
+                1.2791,
+                1.259,
+                1.2674
+              ],
+              "lost_spm": 900,
+              "cost_gap_pct": null
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1719,
+              "estimated_item_tiles_min": 1035900,
+              "normalized_build": 4.939655172413793,
+              "normalized_haul": 3.307471264367816,
+              "secondary_cost": 8.24712643678161,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 32,
+                "pairs_available": 256,
+                "pairs_checked": 112,
+                "overlap_rejections": 100
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 16,
+                    "y": 80,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 0,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.1715,
+              "samples_ms": [
+                1.1715,
+                1.34,
+                1.1949,
+                1.1663,
+                1.1545
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 1.84528034066715
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1663,
+              "estimated_item_tiles_min": 985500,
+              "normalized_build": 4.778735632183908,
+              "normalized_haul": 3.146551724137931,
+              "secondary_cost": 8.097701149425287,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 32,
+                "pairs_available": 256,
+                "pairs_checked": 256,
+                "overlap_rejections": 190
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": 8,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -48,
+                    "y": 72,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.2115,
+              "samples_ms": [
+                1.2383,
+                1.2324,
+                1.2115,
+                1.2079,
+                1.2085
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_64",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 64,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 1631,
+              "estimated_item_tiles_min": 956700,
+              "normalized_build": 4.686781609195402,
+              "normalized_haul": 3.0545977011494254,
+              "secondary_cost": 7.913793103448276,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 4096,
+                "pairs_checked": 64,
+                "overlap_rejections": 51
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -24,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 32,
+                    "y": 56,
+                    "turn": 2,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.6302,
+              "samples_ms": [
+                1.644,
+                1.6472,
+                1.6302,
+                1.6217,
+                1.615
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1631,
+              "estimated_item_tiles_min": 956700,
+              "normalized_build": 4.686781609195402,
+              "normalized_haul": 3.0545977011494254,
+              "secondary_cost": 7.913793103448276,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 4096,
+                "pairs_checked": 496,
+                "overlap_rejections": 340
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -24,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 32,
+                    "y": 56,
+                    "turn": 2,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.9286,
+              "samples_ms": [
+                1.916,
+                1.9286,
+                1.9283,
+                2.2106,
+                1.941
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1631,
+              "estimated_item_tiles_min": 956700,
+              "normalized_build": 4.686781609195402,
+              "normalized_haul": 3.0545977011494254,
+              "secondary_cost": 7.913793103448276,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 4096,
+                "pairs_checked": 4096,
+                "overlap_rejections": 2576
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -24,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 32,
+                    "y": 56,
+                    "turn": 2,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 3.8763,
+              "samples_ms": [
+                3.8797,
+                3.8761,
+                3.917,
+                3.8718,
+                3.8763
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_128",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 128,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 1631,
+              "estimated_item_tiles_min": 956700,
+              "normalized_build": 4.686781609195402,
+              "normalized_haul": 3.0545977011494254,
+              "secondary_cost": 7.913793103448276,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 256,
+                "pairs_available": 16384,
+                "pairs_checked": 128,
+                "overlap_rejections": 58
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -24,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 32,
+                    "y": 56,
+                    "turn": 2,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 2.3467,
+              "samples_ms": [
+                2.3372,
+                2.864,
+                2.6597,
+                2.3467,
+                2.3216
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1631,
+              "estimated_item_tiles_min": 956700,
+              "normalized_build": 4.686781609195402,
+              "normalized_haul": 3.0545977011494254,
+              "secondary_cost": 7.913793103448276,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 256,
+                "pairs_available": 16384,
+                "pairs_checked": 1008,
+                "overlap_rejections": 461
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -24,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 32,
+                    "y": 56,
+                    "turn": 2,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 2.9704,
+              "samples_ms": [
+                2.98,
+                3.0073,
+                2.9704,
+                2.9442,
+                2.9544
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1631,
+              "estimated_item_tiles_min": 956700,
+              "normalized_build": 4.686781609195402,
+              "normalized_haul": 3.0545977011494254,
+              "secondary_cost": 7.913793103448276,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 256,
+                "pairs_available": 16384,
+                "pairs_checked": 16384,
+                "overlap_rejections": 9486
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -24,
+                    "y": 56,
+                    "turn": 1,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": 32,
+                    "y": 56,
+                    "turn": 2,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 11.5897,
+              "samples_ms": [
+                11.6646,
+                11.5308,
+                11.5897,
+                11.5353,
+                11.6728
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        }
+      ]
+    },
+    "imported": {
+      "dataset": "nauvis-2079941852-t72001-1-a8bd7771219041aed1282a6600ed31406032ba7fa572f4df1961e19bf6f68ed3",
+      "fixture_sha256": "580dedb237cc75eb99ea22131289464c5de1b38e1d724d8bcaa12b33a4911d61",
+      "prepare_ms": 384.1253,
+      "free_tiles": 215013,
+      "profiled_choices": 80804,
+      "prior": {
+        "format": "gfoe-proposal-1",
+        "dataset": "nauvis-2079941852-t72001-1-a8bd7771219041aed1282a6600ed31406032ba7fa572f4df1961e19bf6f68ed3",
+        "fixture_sha256": "580dedb237cc75eb99ea22131289464c5de1b38e1d724d8bcaa12b33a4911d61",
+        "strategy": "exact",
+        "request": {
+          "spm": 360,
+          "minutes": 120,
+          "feed": 1800,
+          "coal": 400,
+          "budget": 10000,
+          "sites": 32,
+          "preference": "growth",
+          "area": null
+        },
+        "cliff_explosives": false,
+        "spm": 360,
+        "shortfall": 0,
+        "caps_spm": {
+          "target": 360,
+          "coal": 1851,
+          "iron-ore supply": 900,
+          "iron-ore ports": 1800,
+          "copper-ore supply": 3600,
+          "copper-ore ports": 3600
+        },
+        "binding": [
+          "target"
+        ],
+        "per_min": {
+          "packs": 360,
+          "gears": 360,
+          "iron_plates": 720,
+          "copper_plates": 360,
+          "coal": 77.76,
+          "ore_by_patch": {
+            "iron-ore": {
+              "8": 720
+            },
+            "copper-ore": {
+              "27": 360,
+              "21-22": 0
+            }
+          }
+        },
+        "machines": {
+          "gear": 4,
+          "pack": 40
+        },
+        "new_assemblers": {
+          "gear": 4,
+          "pack": 40
+        },
+        "banks": {
+          "iron-ore": [
+            {
+              "x": -120,
+              "y": -128,
+              "turn": 3,
+              "built": 1,
+              "spare": 1
+            }
+          ],
+          "copper-ore": [
+            {
+              "x": -56,
+              "y": -128,
+              "turn": 3,
+              "built": 1,
+              "spare": 1
+            }
+          ]
+        },
+        "new_modules": {
+          "iron-ore": 1,
+          "copper-ore": 1
+        },
+        "reused_modules": {
+          "iron-ore": 0,
+          "copper-ore": 0
+        },
+        "reserved_modules": {
+          "iron-ore": 1,
+          "copper-ore": 1
+        },
+        "build_units": 1210,
+        "estimated_item_tiles_min": 619200,
+        "normalized_build": 3.4770114942528734,
+        "normalized_haul": 1.9770114942528736,
+        "secondary_cost": 5.454022988505747,
+        "violations": [],
+        "search": {
+          "alternatives": 64,
+          "pairs_available": 1024,
+          "pairs_checked": 1024
+        },
+        "clearance_review": {
+          "tree_cells": [
+            [
+              -16,
+              -128,
+              -8,
+              -120
+            ],
+            [
+              -8,
+              -128,
+              0,
+              -120
+            ],
+            [
+              -24,
+              -120,
+              -16,
+              -112
+            ]
+          ],
+          "rocks": [],
+          "cliffs": []
+        },
+        "transport_capacity": "assumed",
+        "warnings": [
+          "Construction only. Automatic operation and deadlock safety are unverified.",
+          "3 disconnected railway components."
+        ]
+      },
+      "cases": [
+        {
+          "case": "baseline",
+          "request": {
+            "spm": 720,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 720,
+              "build_units": 1831,
+              "estimated_item_tiles_min": 1238400,
+              "normalized_build": 5.261494252873563,
+              "normalized_haul": 3.954022988505747,
+              "secondary_cost": 9.21551724137931,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 32
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.2337,
+              "samples_ms": [
+                1.2928,
+                1.2428,
+                1.2315,
+                1.2337,
+                1.2298
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 720,
+              "build_units": 1831,
+              "estimated_item_tiles_min": 1238400,
+              "normalized_build": 5.261494252873563,
+              "normalized_haul": 3.954022988505747,
+              "secondary_cost": 9.21551724137931,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 63,
+                "overlap_rejections": 3
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.2685,
+              "samples_ms": [
+                1.2715,
+                1.2767,
+                1.2685,
+                1.2646,
+                1.2558
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 720,
+              "build_units": 1831,
+              "estimated_item_tiles_min": 1238400,
+              "normalized_build": 5.261494252873563,
+              "normalized_haul": 3.954022988505747,
+              "secondary_cost": 9.21551724137931,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 48
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.9564,
+              "samples_ms": [
+                1.9733,
+                1.9564,
+                1.9413,
+                1.9676,
+                1.9464
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "increase",
+          "request": {
+            "spm": 1080,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 32
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "iron-ore supply"
+              ],
+              "median_ms": 1.4086,
+              "samples_ms": [
+                1.3678,
+                1.3727,
+                1.5345,
+                1.5362,
+                1.4086
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 63,
+                "overlap_rejections": 3
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "iron-ore supply"
+              ],
+              "median_ms": 1.4384,
+              "samples_ms": [
+                1.5141,
+                1.4626,
+                1.4025,
+                1.3891,
+                1.4384
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 48
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "iron-ore supply"
+              ],
+              "median_ms": 2.0967,
+              "samples_ms": [
+                2.0967,
+                2.1181,
+                2.1359,
+                2.0917,
+                2.0899
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "competition",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 32
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.3816,
+              "samples_ms": [
+                1.3801,
+                1.3705,
+                1.3883,
+                1.3816,
+                2.2949
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 63,
+                "overlap_rejections": 3
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.3977,
+              "samples_ms": [
+                1.3977,
+                1.3884,
+                1.3948,
+                1.5121,
+                1.4491
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 48
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 2.0894,
+              "samples_ms": [
+                2.0894,
+                2.1142,
+                2.1,
+                2.0854,
+                2.0756
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "depletion",
+          "request": {
+            "spm": 900,
+            "minutes": 60000,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 339,
+              "build_units": 1208,
+              "estimated_item_tiles_min": 596148,
+              "normalized_build": 3.471264367816092,
+              "normalized_haul": 1.9034099616858238,
+              "secondary_cost": 5.374674329501916,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 32
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "iron-ore supply"
+              ],
+              "median_ms": 1.2496,
+              "samples_ms": [
+                1.2441,
+                1.2411,
+                1.2496,
+                1.2509,
+                1.2598
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 339,
+              "build_units": 1208,
+              "estimated_item_tiles_min": 596148,
+              "normalized_build": 3.471264367816092,
+              "normalized_haul": 1.9034099616858238,
+              "secondary_cost": 5.374674329501916,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 63
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "iron-ore supply"
+              ],
+              "median_ms": 1.2669,
+              "samples_ms": [
+                1.2733,
+                1.2697,
+                1.2626,
+                1.2669,
+                1.2599
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 339,
+              "build_units": 1208,
+              "estimated_item_tiles_min": 596148,
+              "normalized_build": 3.471264367816092,
+              "normalized_haul": 1.9034099616858238,
+              "secondary_cost": 5.374674329501916,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "iron-ore supply"
+              ],
+              "median_ms": 1.9749,
+              "samples_ms": [
+                1.9714,
+                1.9749,
+                1.9636,
+                2.0102,
+                1.9917
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "budget",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 1620,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 450,
+              "build_units": 1221,
+              "estimated_item_tiles_min": 774000,
+              "normalized_build": 3.5086206896551726,
+              "normalized_haul": 2.471264367816092,
+              "secondary_cost": 5.9798850574712645,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 2048,
+                "pairs_checked": 64,
+                "budget_rejections": 32
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 2.0545,
+              "samples_ms": [
+                2.0455,
+                2.0473,
+                2.0679,
+                2.0545,
+                2.0562
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 450,
+              "build_units": 1221,
+              "estimated_item_tiles_min": 774000,
+              "normalized_build": 3.5086206896551726,
+              "normalized_haul": 2.471264367816092,
+              "secondary_cost": 5.9798850574712645,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 2048,
+                "pairs_checked": 303,
+                "budget_rejections": 225,
+                "overlap_rejections": 15
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 2.2228,
+              "samples_ms": [
+                2.2272,
+                2.2199,
+                2.2191,
+                2.2493,
+                2.2228
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 450,
+              "build_units": 1221,
+              "estimated_item_tiles_min": 774000,
+              "normalized_build": 3.5086206896551726,
+              "normalized_haul": 2.471264367816092,
+              "secondary_cost": 5.9798850574712645,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 2048,
+                "pairs_checked": 2048,
+                "budget_rejections": 976,
+                "overlap_rejections": 48
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "placement, budget or search limit"
+              ],
+              "median_ms": 3.3285,
+              "samples_ms": [
+                3.3285,
+                3.3334,
+                3.3193,
+                3.3043,
+                3.3646
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "growth",
+          "request": {
+            "spm": 720,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "growth",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 720,
+              "build_units": 1831,
+              "estimated_item_tiles_min": 1238400,
+              "normalized_build": 5.261494252873563,
+              "normalized_haul": 3.954022988505747,
+              "secondary_cost": 9.21551724137931,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 32
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.2418,
+              "samples_ms": [
+                1.2464,
+                1.2371,
+                1.2418,
+                1.2356,
+                1.2635
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 720,
+              "build_units": 1831,
+              "estimated_item_tiles_min": 1238400,
+              "normalized_build": 5.261494252873563,
+              "normalized_haul": 3.954022988505747,
+              "secondary_cost": 9.21551724137931,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 63,
+                "overlap_rejections": 3
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.2848,
+              "samples_ms": [
+                1.2685,
+                1.2859,
+                1.2719,
+                1.3202,
+                1.2848
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 720,
+              "build_units": 1831,
+              "estimated_item_tiles_min": 1238400,
+              "normalized_build": 5.261494252873563,
+              "normalized_haul": 3.954022988505747,
+              "secondary_cost": 9.21551724137931,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 48
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.9818,
+              "samples_ms": [
+                1.9793,
+                1.9771,
+                1.9818,
+                1.9933,
+                1.9849
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "frugal",
+          "request": {
+            "spm": 720,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "frugal",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 720,
+              "build_units": 1831,
+              "estimated_item_tiles_min": 1238400,
+              "normalized_build": 5.261494252873563,
+              "normalized_haul": 3.954022988505747,
+              "secondary_cost": 5.261494252873563,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 32
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.4647,
+              "samples_ms": [
+                1.7763,
+                1.6498,
+                1.4647,
+                1.2921,
+                1.2544
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 720,
+              "build_units": 1831,
+              "estimated_item_tiles_min": 1238400,
+              "normalized_build": 5.261494252873563,
+              "normalized_haul": 3.954022988505747,
+              "secondary_cost": 5.261494252873563,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 63,
+                "overlap_rejections": 2
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.2672,
+              "samples_ms": [
+                1.3467,
+                1.2812,
+                1.2672,
+                1.2631,
+                1.2589
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 720,
+              "build_units": 1831,
+              "estimated_item_tiles_min": 1238400,
+              "normalized_build": 5.261494252873563,
+              "normalized_haul": 3.954022988505747,
+              "secondary_cost": 5.261494252873563,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 64,
+                "pairs_available": 1024,
+                "pairs_checked": 1024,
+                "overlap_rejections": 48
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ]
+              },
+              "binding": [
+                "target"
+              ],
+              "median_ms": 1.9782,
+              "samples_ms": [
+                2.0447,
+                3.0808,
+                1.9782,
+                1.9558,
+                1.9576
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "expand",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": true,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 643,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 1.8477011494252873,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 6.790229885057471,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 34,
+                "pairs_available": 33,
+                "pairs_checked": 1
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  },
+                  {
+                    "x": -120,
+                    "y": -104,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.1641,
+              "samples_ms": [
+                1.1483,
+                1.1305,
+                1.2179,
+                1.2882,
+                1.1641
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 643,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 1.8477011494252873,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 6.790229885057471,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 34,
+                "pairs_available": 33,
+                "pairs_checked": 33
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  },
+                  {
+                    "x": -120,
+                    "y": -104,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.1783,
+              "samples_ms": [
+                1.1679,
+                1.1837,
+                1.1809,
+                1.1752,
+                1.1783
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 643,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 1.8477011494252873,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 6.790229885057471,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 34,
+                "pairs_available": 33,
+                "pairs_checked": 33
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  },
+                  {
+                    "x": -120,
+                    "y": -104,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.1769,
+              "samples_ms": [
+                1.2212,
+                1.1957,
+                1.1769,
+                1.1725,
+                1.1723
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "spare_only",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 32,
+            "preference": "balanced",
+            "area": [
+              0,
+              0,
+              1,
+              1
+            ]
+          },
+          "prior": true,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 643,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 1.8477011494252873,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 6.962643678160919,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 2,
+                "pairs_available": 1,
+                "pairs_checked": 1
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 2.5079,
+              "samples_ms": [
+                2.4884,
+                2.4513,
+                2.5079,
+                2.6113,
+                2.5253
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 643,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 1.8477011494252873,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 6.962643678160919,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 2,
+                "pairs_available": 1,
+                "pairs_checked": 1
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 2.528,
+              "samples_ms": [
+                2.4884,
+                2.528,
+                2.5135,
+                2.5611,
+                2.9091
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 643,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 1.8477011494252873,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 6.962643678160919,
+              "new_modules": {
+                "iron-ore": 1,
+                "copper-ore": 0
+              },
+              "reused_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "reserved_modules": {
+                "iron-ore": 0,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 2,
+                "pairs_available": 1,
+                "pairs_checked": 1
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 0
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 2.4932,
+              "samples_ms": [
+                2.5091,
+                2.4932,
+                2.4605,
+                2.4517,
+                2.5219
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_4",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 4,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 8,
+                "pairs_available": 16,
+                "pairs_checked": 4
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.0102,
+              "samples_ms": [
+                1.0111,
+                1.0286,
+                1.0102,
+                1.0041,
+                1.0086
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 8,
+                "pairs_available": 16,
+                "pairs_checked": 7
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.0086,
+              "samples_ms": [
+                1.0086,
+                1.005,
+                1.0103,
+                1.0059,
+                1.0102
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 8,
+                "pairs_available": 16,
+                "pairs_checked": 16
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.0318,
+              "samples_ms": [
+                1.0143,
+                1.0126,
+                1.0916,
+                1.0355,
+                1.0318
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_8",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 8,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 16,
+                "pairs_available": 64,
+                "pairs_checked": 8
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.1111,
+              "samples_ms": [
+                1.0695,
+                9.106,
+                1.0793,
+                1.1111,
+                1.1227
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 16,
+                "pairs_available": 64,
+                "pairs_checked": 15
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.0662,
+              "samples_ms": [
+                1.0733,
+                1.0736,
+                1.0662,
+                1.0656,
+                1.066
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 16,
+                "pairs_available": 64,
+                "pairs_checked": 64
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.1043,
+              "samples_ms": [
+                1.0991,
+                1.1043,
+                1.0947,
+                1.1065,
+                1.107
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_16",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 16,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 32,
+                "pairs_available": 256,
+                "pairs_checked": 16
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.1704,
+              "samples_ms": [
+                1.1987,
+                1.1663,
+                1.174,
+                1.1704,
+                1.156
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 32,
+                "pairs_available": 256,
+                "pairs_checked": 31
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.1832,
+              "samples_ms": [
+                1.1832,
+                1.1836,
+                1.1849,
+                1.1741,
+                1.1769
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 32,
+                "pairs_available": 256,
+                "pairs_checked": 256
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.3642,
+              "samples_ms": [
+                1.4822,
+                1.3642,
+                1.338,
+                1.5018,
+                1.3642
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_64",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 64,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 4096,
+                "pairs_checked": 64
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.7946,
+              "samples_ms": [
+                1.8003,
+                1.7694,
+                1.7706,
+                1.8257,
+                1.7946
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 4096,
+                "pairs_checked": 127,
+                "overlap_rejections": 17
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 1.8446,
+              "samples_ms": [
+                1.8446,
+                1.8277,
+                1.8269,
+                2.8182,
+                1.861
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 128,
+                "pairs_available": 4096,
+                "pairs_checked": 4096,
+                "overlap_rejections": 715
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 4.6731,
+              "samples_ms": [
+                4.6693,
+                4.6731,
+                5.1285,
+                4.5494,
+                4.8569
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        },
+        {
+          "case": "sites_128",
+          "request": {
+            "spm": 900,
+            "minutes": 120,
+            "feed": 1800,
+            "coal": 400,
+            "budget": 10000,
+            "sites": 128,
+            "preference": "balanced",
+            "area": null
+          },
+          "prior": false,
+          "results": {
+            "greedy": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 256,
+                "pairs_available": 16384,
+                "pairs_checked": 128
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 2.7599,
+              "samples_ms": [
+                3.1959,
+                3.1038,
+                2.6791,
+                2.6115,
+                2.7599
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "repair": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 256,
+                "pairs_available": 16384,
+                "pairs_checked": 255,
+                "overlap_rejections": 52
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 2.7223,
+              "samples_ms": [
+                2.7177,
+                2.7223,
+                2.6918,
+                3.0546,
+                2.7963
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            },
+            "exact": {
+              "spm": 900,
+              "build_units": 1853,
+              "estimated_item_tiles_min": 1548000,
+              "normalized_build": 5.324712643678161,
+              "normalized_haul": 4.942528735632184,
+              "secondary_cost": 10.267241379310345,
+              "new_modules": {
+                "iron-ore": 2,
+                "copper-ore": 1
+              },
+              "reused_modules": {
+                "iron-ore": 0,
+                "copper-ore": 0
+              },
+              "reserved_modules": {
+                "iron-ore": 1,
+                "copper-ore": 1
+              },
+              "violations": [],
+              "search": {
+                "alternatives": 256,
+                "pairs_available": 16384,
+                "pairs_checked": 16384,
+                "overlap_rejections": 3743
+              },
+              "banks": {
+                "iron-ore": [
+                  {
+                    "x": -120,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 2,
+                    "spare": 1
+                  }
+                ],
+                "copper-ore": [
+                  {
+                    "x": -56,
+                    "y": -128,
+                    "turn": 3,
+                    "built": 1,
+                    "spare": 1
+                  }
+                ]
+              },
+              "binding": [
+                "target",
+                "iron-ore supply"
+              ],
+              "median_ms": 13.7646,
+              "samples_ms": [
+                13.8954,
+                13.636,
+                13.7892,
+                13.6162,
+                13.7646
+              ],
+              "lost_spm": 0,
+              "cost_gap_pct": 0.0
+            }
+          }
+        }
+      ]
+    }
+  }
+}

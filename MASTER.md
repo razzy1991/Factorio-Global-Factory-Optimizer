@@ -1,8 +1,14 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · Ore patch targeting (Review)
+## Current - 2026-12-29 · Factory engineering research (Review)
 
-[Draft PR #14](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/14) from `5b3ff6a`, tested at `8868b7d`. Both 900/min plate cases failed on main and now put both smelters closer to their own ore. Replay with `python -B -m unittest experimental.gfoe.test_preview.OreTests`.
+[Draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15) from `8ed3e34` (merged #14), verified at `b6316a5`. [Spatial audit](GFOE_SPATIAL_AUDIT.md) · [Player research](FACTORIO_ENGINEERING_RESEARCH.md) · [Benchmarks, figures and proposed thresholds](GFOE_ENGINEERING_BENCHMARKS.md). Replay with `python -B -m experimental.gfoe.engineering.run` or add `--historical` for `5b3ff6a`.
+
+Of 20 synthetic cases, 12 complete previews had 22/22 correct new ore assignments and zero protected overlaps. One partial has a feasible alternative and seven objectives are unsupported. All 113 Python and 94 GUI tests passed locally with both private exports and a temporary LF copy of the pinned Smelter release. No behavior changes or in-game verification. Stop for Harry's review.
+
+## Previous checkpoint - 2026-12-29 · Ore patch targeting (merged)
+
+[PR #14](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/14) from `5b3ff6a`, tested at `8868b7d`. Both 900/min plate cases failed on main and now put both smelters closer to their own ore. Replay with `python -B -m unittest experimental.gfoe.test_preview.OreTests`.
 
 At 60/min each automation and logistic science, the first map improved from 187,466.05 to 105,001.88 item-tiles/min (43.99%). Both layouts use the same sum of link rate times Euclidean center distance, using the nearest matching patch for ore and excluding unmapped final targets. The [API notes](experimental/gfoe/API.md) describe provisional assignments and the one-minute stock screen. Mining throughput, delivery and in-game operation remain unverified.
 

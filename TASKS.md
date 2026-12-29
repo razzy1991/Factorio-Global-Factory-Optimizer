@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Factory engineering research, spatial audit and benchmarks | Codex | Working | codex/factory-engineering-research | Reports, synthetic benchmarks, tests and handoff | Audit from `8ed3e34` (merged #14), research and measure. No planner, API or frontend changes. |
+| Factory engineering research, spatial audit and benchmarks | Codex | Review | codex/factory-engineering-research | Reports, synthetic benchmarks, tests and handoff | Harry reviews [draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15) from `8ed3e34` and the [proposed thresholds](GFOE_ENGINEERING_BENCHMARKS.md#proposed-thresholds-for-harry). |
 
 ### Graphical Preview 0.1 backend coordination
 

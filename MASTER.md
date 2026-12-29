@@ -1,6 +1,10 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · ore routing trial finished
+## Current - 2026-12-29 · Claude Code fresh-clone test trial (in review)
+
+[PR #6](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/6), from `5521197`. Synthetic counterparts of the 12 private-input tests run in a fresh clone: 24 passed, 12 original tests skipped with a reason. With the private inputs all 36 passed. Nine counterparts give full coverage and three (`both_maps`, `feedback_and_partial`, `cliff_opt_in`) partial, because a scripted adapter stands in for `physical.cjs` and the pinned releases. Not tested in Factorio. Stop for Harry's review.
+
+## Previous checkpoint - 2026-12-29 · ore routing trial finished
 
 The ore routing trial is finished. [PR #3](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/3) (Codex) was merged and PR #2 (Claude Code) was closed. No task is active. Further work needs Harry's approval.
 

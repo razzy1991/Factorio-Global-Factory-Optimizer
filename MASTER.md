@@ -1,6 +1,13 @@
 ﻿# GFOE - Current handoff
 
-## Status - 2026-12-29
+## Status - 2026-12-29 · v0.3 Pass 1 research
+[Research](GFOE_V0.3_RESEARCH.md), [unified architecture](GFOE_UNIFIED_ARCHITECTURE.md) and [proposed implementation](GFOE_V0.3_IMPLEMENTATION_PLAN.md) are ready for Harry's review. Keep one local GFOE coordinator, the pinned adapters and bounded enumeration. Add scoped physical feedback for unloading belts only after approval.
+
+- The [diagnostic](experimental/gfoe/probe_v03_results.json) found station-owned exclusions on both first tiles at all 16 default unloading outputs. Individual outer-grid walks reached 1/3 inlets on each default map and 3/3 on restricted user, with a 597-step copper minimum. No connector or delivery rate is verified.
+- Two attempts with capacity feedback matched bounded joint choice on five synthetic cases. Plain retry missed the capped case. All 12 existing tests passed. Reproduce with `python -B -m experimental.gfoe.probe_v03` or append `--synthetic-only` without private fixtures.
+- Stop for review of surface-only routing, review-only connectors and trial limits. Default cliff protection remains in force. No optimizer, capture or save changes.
+
+## Previous checkpoint - v0.2
 GFOE v0.2 physical integration is ready for review. The [report](GFOE_V0.2_REPORT.md) links all four local previews and the eight-case results. No stable optimizer or Factorio save was modified.
 
 - Both Nauvis captures fitted two iron and one copper smelter modules at 720 and 900 modeled SPM. Each partial export has 1,044 entities. The catalog ceiling is 900 SPM.
@@ -31,4 +38,4 @@ Benchmark: python -B -m experimental.gfoe benchmark --out repeat.json
 - FACTORY_MASTER_PLAN.md (broader vision, not active work order)
 
 ## Review boundary
-Confirm the cliff policy and the scope of material transfer validation before another milestone. Keep FRO and the smelter optimizer read-only pending approval.
+Keep FRO and the smelter optimizer read-only. No v0.3 implementation, cliff removal or deployment is authorized by the research pass.

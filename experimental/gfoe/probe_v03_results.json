@@ -1,0 +1,245 @@
+{
+  "controlled": {
+    "open": {
+      "sequential": [
+        900,
+        4,
+        "near/direct",
+        1
+      ],
+      "retry": [
+        900,
+        4,
+        "near/direct",
+        1
+      ],
+      "feedback": [
+        900,
+        4,
+        "near/direct",
+        1
+      ],
+      "joint": [
+        900,
+        4,
+        "near/direct",
+        4
+      ]
+    },
+    "narrow": {
+      "sequential": [
+        0,
+        null,
+        null,
+        1
+      ],
+      "retry": [
+        900,
+        7,
+        "far/direct",
+        2
+      ],
+      "feedback": [
+        900,
+        7,
+        "far/direct",
+        2
+      ],
+      "joint": [
+        900,
+        7,
+        "far/direct",
+        4
+      ]
+    },
+    "reserved_far": {
+      "sequential": [
+        0,
+        null,
+        null,
+        1
+      ],
+      "retry": [
+        900,
+        8,
+        "near/hybrid",
+        2
+      ],
+      "feedback": [
+        900,
+        8,
+        "near/hybrid",
+        2
+      ],
+      "joint": [
+        900,
+        8,
+        "near/hybrid",
+        2
+      ]
+    },
+    "limited_direct": {
+      "sequential": [
+        600,
+        4,
+        "near/direct",
+        1
+      ],
+      "retry": [
+        600,
+        4,
+        "near/direct",
+        2
+      ],
+      "feedback": [
+        900,
+        8,
+        "near/hybrid",
+        2
+      ],
+      "joint": [
+        900,
+        8,
+        "near/hybrid",
+        4
+      ]
+    },
+    "reusable_trunk": {
+      "sequential": [
+        900,
+        3,
+        "near/hybrid",
+        1
+      ],
+      "retry": [
+        900,
+        3,
+        "near/hybrid",
+        1
+      ],
+      "feedback": [
+        900,
+        3,
+        "near/hybrid",
+        1
+      ],
+      "joint": [
+        900,
+        3,
+        "near/hybrid",
+        4
+      ]
+    }
+  },
+  "replays": {
+    "user": {
+      "iron-ore": {
+        "service_conflict": false,
+        "access_clear_in_audit": 4,
+        "first_two_tiles_blocked": 8,
+        "released_without_owner": 8,
+        "steps_by_inlet_then_wagon": [
+          [
+            99,
+            92,
+            85,
+            78
+          ],
+          [
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "copper-ore": {
+        "service_conflict": false,
+        "access_clear_in_audit": 4,
+        "first_two_tiles_blocked": 8,
+        "released_without_owner": 8,
+        "steps_by_inlet_then_wagon": [
+          [
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      }
+    },
+    "imported": {
+      "iron-ore": {
+        "service_conflict": true,
+        "access_clear_in_audit": 4,
+        "first_two_tiles_blocked": 8,
+        "released_without_owner": 8,
+        "steps_by_inlet_then_wagon": [
+          [
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "copper-ore": {
+        "service_conflict": true,
+        "access_clear_in_audit": 4,
+        "first_two_tiles_blocked": 8,
+        "released_without_owner": 8,
+        "steps_by_inlet_then_wagon": [
+          [
+            121,
+            114,
+            107,
+            100
+          ]
+        ]
+      }
+    },
+    "user-restricted": {
+      "iron-ore": {
+        "service_conflict": false,
+        "access_clear_in_audit": 4,
+        "first_two_tiles_blocked": 8,
+        "released_without_owner": 8,
+        "steps_by_inlet_then_wagon": [
+          [
+            83,
+            76,
+            69,
+            62
+          ],
+          [
+            86,
+            79,
+            72,
+            65
+          ]
+        ]
+      },
+      "copper-ore": {
+        "service_conflict": false,
+        "access_clear_in_audit": 4,
+        "first_two_tiles_blocked": 8,
+        "released_without_owner": 8,
+        "steps_by_inlet_then_wagon": [
+          [
+            618,
+            611,
+            604,
+            597
+          ]
+        ]
+      }
+    }
+  },
+  "elapsed_ms": 6989.6
+}

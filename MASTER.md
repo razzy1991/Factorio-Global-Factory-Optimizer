@@ -97,3 +97,7 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 - After merging `main` at `410da9e`, all 94 frontend tests and all 102 Python tests passed. The frontend tests are not in CI.
 - Dragging the developed map (211,367 entries) kept the full 144 Hz at seven zoom levels.
 - Plans are nominal rates with estimated footprints. Nothing was checked in Factorio. Stop for Harry's review.
+
+## GUI tests in CI (Claude Code) - 2026-12-29 (Review)
+
+[PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). A separate `gui` job in `.github/workflows/tests.yml` runs `node --test` in `experimental/gui/` on Node 22 for every pull request. All 94 tests passed in a fresh LF clone, and adding a product to `recipes.py` there made them fail as intended. Stop for Harry's review.

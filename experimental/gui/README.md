@@ -108,4 +108,4 @@ This does not include the graphics card's own work. The benchmark's frame times 
 - The backend's `reserved`, `reuse_sites` and `expansion_sites` options have no controls yet. Only cliff removal does.
 - The recipe catalog is a copy of `experimental/gfoe/recipes.py`. A test fails if products or ingredients differ.
 - Unplaced districts are listed with reasons, but cannot be drawn because they have no position.
-- The node tests are not part of CI, which this task was not allowed to change.
+- CI runs the node tests on pull requests. It does not run the browser benchmark or click through the page.

@@ -6,6 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
+| Run the GUI tests in CI | Claude Code | Review | claude/gui-tests-ci | .github/workflows/tests.yml, plus notes on it in experimental/gui/README.md and MASTER.md | Harry reviews [PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). Start: `54346e6` (merged #11 and #12) |
 | Graphical Preview 0.1 backend | Codex | Review | codex/integrated-planner-v01 | experimental/gfoe, district integration, backend tests, CI, backend report | Harry reviews [draft PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11) and [verified backend results](GFOE_GRAPHICAL_PREVIEW_V0.1_BACKEND_REPORT.md). Start `0467ca7` (merged #8 and #10). |
 
 ### Graphical Preview 0.1 backend coordination
@@ -43,11 +44,3 @@ For now, Claude Code and Codex each build the same coding task separately, and H
 5. **Finish.** Update MASTER.md with the verified result, set the status to Review and stop. Only Harry decides what merges into `main`. Remove finished rows in the next pull request.
 
 Status is one of: Working, Handover, Blocked, Review.
-
-## Graphical Preview 0.1 frontend (Claude Code)
-
-Complements Codex's backend in [PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11). Not a trial.
-
-| Task | Owner | Status | Branch | Files or area | Next step |
-|---|---|---|---|---|---|
-| Graphical Preview 0.1 frontend | Claude Code | Review | claude/gui-prototype-v01 | experimental/gui/ only, plus this section and one in MASTER.md | Harry reviews [PR #12](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/12). Checked against the backend at `d4f93cb`. Start: `0467ca7` (merged #8 and #10) |

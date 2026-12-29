@@ -32,3 +32,16 @@ jobs:
           experimental.districts.test_adapter
           experimental.gfoe.test_preview
           experimental.gfoe.test_api
+
+  gui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: GUI tests
+        working-directory: experimental/gui
+        run: node --test

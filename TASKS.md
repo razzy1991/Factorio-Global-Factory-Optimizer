@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Graphical Preview 0.1 backend | Codex | Working | codex/integrated-planner-v01 | experimental/gfoe, district integration, backend tests, CI, backend report | Publish API.md for Claude's independent frontend. Start `0467ca7` (merged #8 and #10). |
+| Graphical Preview 0.1 backend | Codex | Review | codex/integrated-planner-v01 | experimental/gfoe, district integration, backend tests, CI, backend report | Harry reviews [draft PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11) and [verified backend results](GFOE_GRAPHICAL_PREVIEW_V0.1_BACKEND_REPORT.md). Start `0467ca7` (merged #8 and #10). |
 
 ### Graphical Preview 0.1 backend coordination
 

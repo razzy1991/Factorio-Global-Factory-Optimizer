@@ -1,0 +1,1256 @@
+{
+ "format": "gfoe-production-reference-0.1",
+ "baseline_commit": "67ee79fadcbcfc5023e01e6d2d8710155d792cf7",
+ "review": "GFOE_PRODUCTION_PLANNER_REVIEW.md",
+ "recipe_source": {
+  "repository": "https://github.com/wube/factorio-data",
+  "tag": "2.1.23",
+  "commit": "39dbd0f8ff29b0b54f7cb383f5fe75a49da903eb",
+  "files": ["base/prototypes/recipe.lua", "base/prototypes/item.lua", "base/prototypes/entity/entities.lua"]
+ },
+ "conventions": {
+  "time": "All rates are per simulated minute",
+  "numbers": "Integers, or exact fractions written as 'p/q' strings. Read every number with fractions.Fraction(str(x)). Compare exactly",
+  "crafts_per_machine_min": "60 x effective speed / recipe seconds",
+  "machines": "ceil(machines_exact), rounded once per recipe after all demand in the shared pool is added",
+  "produced": "Gross output. produced = consumed + delivered for every item made in the plan",
+  "external_supply": "Items used but not made in the plan. Furnace fuel is separate, in furnace_fuel_coal",
+  "wrong": "In common_mistakes, the value that the named error produces. A plan that returns it has that error",
+  "names": "Field names are for this file only. An implementation may use its own and map them"
+ },
+ "machine_profiles": {
+  "assembling-machine-2": {"speed": "3/4", "module_slots": 2, "categories": ["crafting", "advanced-crafting", "crafting-with-fluid"]},
+  "assembling-machine-3": {"speed": "5/4", "module_slots": 4, "categories": ["crafting", "advanced-crafting", "crafting-with-fluid"]},
+  "chemical-plant": {"speed": 1, "module_slots": 3, "categories": ["chemistry"]},
+  "stone-furnace": {"speed": 1, "module_slots": 0, "categories": ["smelting"], "fuel_kw": 90},
+  "productivity-module-3": {"productivity": "1/10", "speed": "-3/20"},
+  "coal_fuel_mj": 4
+ },
+ "recipes": {
+  "iron-plate": {
+   "seconds": "3.2",
+   "category": "smelting",
+   "ingredients": {"iron-ore": 1},
+   "products": {"iron-plate": 1},
+   "productivity_allowed": true
+  },
+  "copper-plate": {
+   "seconds": "3.2",
+   "category": "smelting",
+   "ingredients": {"copper-ore": 1},
+   "products": {"copper-plate": 1},
+   "productivity_allowed": true
+  },
+  "steel-plate": {
+   "seconds": "16",
+   "category": "smelting",
+   "ingredients": {"iron-plate": 5},
+   "products": {"steel-plate": 1},
+   "productivity_allowed": true
+  },
+  "copper-cable": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"copper-plate": 1},
+   "products": {"copper-cable": 2},
+   "productivity_allowed": true
+  },
+  "iron-gear-wheel": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"iron-plate": 2},
+   "products": {"iron-gear-wheel": 1},
+   "productivity_allowed": true
+  },
+  "iron-stick": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"iron-plate": 1},
+   "products": {"iron-stick": 2},
+   "productivity_allowed": true
+  },
+  "pipe": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"iron-plate": 1},
+   "products": {"pipe": 1},
+   "productivity_allowed": false
+  },
+  "electronic-circuit": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"iron-plate": 1, "copper-cable": 3},
+   "products": {"electronic-circuit": 1},
+   "productivity_allowed": true
+  },
+  "advanced-circuit": {
+   "seconds": "6",
+   "category": "crafting",
+   "ingredients": {"electronic-circuit": 2, "plastic-bar": 2, "copper-cable": 4},
+   "products": {"advanced-circuit": 1},
+   "productivity_allowed": true
+  },
+  "engine-unit": {
+   "seconds": "10",
+   "category": "advanced-crafting",
+   "ingredients": {"steel-plate": 1, "iron-gear-wheel": 1, "pipe": 2},
+   "products": {"engine-unit": 1},
+   "productivity_allowed": true
+  },
+  "plastic-bar": {
+   "seconds": "1",
+   "category": "chemistry",
+   "ingredients": {"petroleum-gas": 20, "coal": 1},
+   "products": {"plastic-bar": 2},
+   "productivity_allowed": true
+  },
+  "sulfur": {
+   "seconds": "1",
+   "category": "chemistry",
+   "ingredients": {"water": 30, "petroleum-gas": 30},
+   "products": {"sulfur": 2},
+   "productivity_allowed": true
+  },
+  "inserter": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"electronic-circuit": 1, "iron-gear-wheel": 1, "iron-plate": 1},
+   "products": {"inserter": 1},
+   "productivity_allowed": false
+  },
+  "transport-belt": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"iron-plate": 1, "iron-gear-wheel": 1},
+   "products": {"transport-belt": 2},
+   "productivity_allowed": false
+  },
+  "underground-belt": {
+   "seconds": "1",
+   "category": "crafting",
+   "ingredients": {"iron-plate": 10, "transport-belt": 5},
+   "products": {"underground-belt": 2},
+   "productivity_allowed": false
+  },
+  "splitter": {
+   "seconds": "1",
+   "category": "crafting",
+   "ingredients": {"electronic-circuit": 5, "iron-plate": 5, "transport-belt": 4},
+   "products": {"splitter": 1},
+   "productivity_allowed": false
+  },
+  "assembling-machine-1": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"electronic-circuit": 3, "iron-gear-wheel": 5, "iron-plate": 9},
+   "products": {"assembling-machine-1": 1},
+   "productivity_allowed": false
+  },
+  "assembling-machine-2": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"steel-plate": 2, "electronic-circuit": 3, "iron-gear-wheel": 5, "assembling-machine-1": 1},
+   "products": {"assembling-machine-2": 1},
+   "productivity_allowed": false
+  },
+  "medium-electric-pole": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"iron-stick": 4, "steel-plate": 2, "copper-cable": 2},
+   "products": {"medium-electric-pole": 1},
+   "productivity_allowed": false
+  },
+  "rail": {
+   "seconds": "0.5",
+   "category": "crafting",
+   "ingredients": {"stone": 1, "iron-stick": 1, "steel-plate": 1},
+   "products": {"rail": 2},
+   "productivity_allowed": false
+  },
+  "automation-science-pack": {
+   "seconds": "5",
+   "category": "crafting",
+   "ingredients": {"copper-plate": 1, "iron-gear-wheel": 1},
+   "products": {"automation-science-pack": 1},
+   "productivity_allowed": true
+  },
+  "logistic-science-pack": {
+   "seconds": "6",
+   "category": "crafting",
+   "ingredients": {"inserter": 1, "transport-belt": 1},
+   "products": {"logistic-science-pack": 1},
+   "productivity_allowed": true
+  },
+  "chemical-science-pack": {
+   "seconds": "24",
+   "category": "crafting",
+   "ingredients": {"engine-unit": 2, "advanced-circuit": 3, "sulfur": 1},
+   "products": {"chemical-science-pack": 2},
+   "productivity_allowed": true
+  }
+ },
+ "scenarios": [
+  {
+   "id": "S1-circuits",
+   "title": "Electronic circuits",
+   "targets_per_min": {"electronic-circuit": 900},
+   "assumptions": [
+    "Assembling machine 2, chemical plant and stone furnace, no modules, beacons or quality",
+    "Targets are additional net deliveries. No existing production is credited"
+   ],
+   "expected": {
+    "recipes": {
+     "electronic-circuit": {
+      "crafts_per_min": 900,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": 10,
+      "machines": 10
+     },
+     "iron-plate": {
+      "crafts_per_min": 900,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": 48,
+      "machines": 48
+     },
+     "copper-cable": {
+      "crafts_per_min": 1350,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": 15,
+      "machines": 15
+     },
+     "copper-plate": {
+      "crafts_per_min": 1350,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": 72,
+      "machines": 72
+     }
+    },
+    "items": {
+     "copper-cable": {"produced": 2700, "consumed": 2700, "delivered": 0},
+     "copper-ore": {"produced": 0, "consumed": 1350, "delivered": 0},
+     "copper-plate": {"produced": 1350, "consumed": 1350, "delivered": 0},
+     "electronic-circuit": {"produced": 900, "consumed": 0, "delivered": 900},
+     "iron-ore": {"produced": 0, "consumed": 900, "delivered": 0},
+     "iron-plate": {"produced": 900, "consumed": 900, "delivered": 0}
+    },
+    "external_supply": {"copper-ore": 1350, "iron-ore": 900},
+    "furnace_fuel_coal": 162,
+    "ingredient_coal": 0,
+    "total_coal": 162,
+    "smelter_modules_catalog0": {
+     "iron-plate": {"plates_per_min": 900, "modules": 1},
+     "copper-plate": {"plates_per_min": 1350, "modules": 2}
+    },
+    "assemblers_and_chemical_plants": 25
+   },
+   "common_mistakes": [
+    {
+     "mistake": "Treat 1 copper plate as 1 cable",
+     "wrong": {"copper-plate": 2700},
+     "right": {"copper-plate": 1350}
+    },
+    {
+     "mistake": "Size cable machines from 3 cables per circuit without the 2-cable output",
+     "wrong": {"copper-cable machines": 30},
+     "right": {"copper-cable machines": 15}
+    }
+   ]
+  },
+  {
+   "id": "S1b-circuits-productivity",
+   "title": "Electronic circuits with productivity modules",
+   "targets_per_min": {"electronic-circuit": 900},
+   "assumptions": [
+    "Assembling machine 3 with four productivity module 3 on circuits and cable: speed 1.25 x (1 - 4 x 0.15) = 0.5, productivity +0.40",
+    "No research productivity. Stone furnaces unmoduled"
+   ],
+   "expected": {
+    "recipes": {
+     "electronic-circuit": {
+      "crafts_per_min": "4500/7",
+      "machine": "assembling-machine-3",
+      "crafts_per_machine_min": 60,
+      "machines_exact": "75/7",
+      "machines": 11,
+      "productivity_bonus": "2/5",
+      "effective_speed": "1/2"
+     },
+     "iron-plate": {
+      "crafts_per_min": "4500/7",
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": "240/7",
+      "machines": 35
+     },
+     "copper-cable": {
+      "crafts_per_min": "33750/49",
+      "machine": "assembling-machine-3",
+      "crafts_per_machine_min": 60,
+      "machines_exact": "1125/98",
+      "machines": 12,
+      "productivity_bonus": "2/5",
+      "effective_speed": "1/2"
+     },
+     "copper-plate": {
+      "crafts_per_min": "33750/49",
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": "1800/49",
+      "machines": 37
+     }
+    },
+    "items": {
+     "copper-cable": {"produced": "13500/7", "consumed": "13500/7", "delivered": 0},
+     "copper-ore": {"produced": 0, "consumed": "33750/49", "delivered": 0},
+     "copper-plate": {"produced": "33750/49", "consumed": "33750/49", "delivered": 0},
+     "electronic-circuit": {"produced": 900, "consumed": 0, "delivered": 900},
+     "iron-ore": {"produced": 0, "consumed": "4500/7", "delivered": 0},
+     "iron-plate": {"produced": "4500/7", "consumed": "4500/7", "delivered": 0}
+    },
+    "external_supply": {"copper-ore": "33750/49", "iron-ore": "4500/7"},
+    "furnace_fuel_coal": "4698/49",
+    "ingredient_coal": 0,
+    "total_coal": "4698/49",
+    "smelter_modules_catalog0": {
+     "iron-plate": {"plates_per_min": "4500/7", "modules": 1},
+     "copper-plate": {"plates_per_min": "33750/49", "modules": 1}
+    },
+    "assemblers_and_chemical_plants": 23
+   },
+   "common_mistakes": [
+    {
+     "mistake": "Multiply speed by productivity and also divide crafts by it",
+     "wrong": {"electronic-circuit machines": 8},
+     "right": {"electronic-circuit machines": 11}
+    },
+    {
+     "mistake": "Ignore productivity upstream",
+     "wrong": {"copper-plate": 1350},
+     "right": {"copper-plate": "33750/49"}
+    },
+    {
+     "mistake": "Ignore the module speed penalty (speed 1.25)",
+     "wrong": {"electronic-circuit machines": 5},
+     "right": {"electronic-circuit machines": 11}
+    }
+   ]
+  },
+  {
+   "id": "S2-logistic-science",
+   "title": "Logistic science chain",
+   "targets_per_min": {"logistic-science-pack": 90},
+   "assumptions": [
+    "Assembling machine 2, chemical plant and stone furnace, no modules, beacons or quality",
+    "Targets are additional net deliveries. No existing production is credited"
+   ],
+   "expected": {
+    "recipes": {
+     "logistic-science-pack": {
+      "crafts_per_min": 90,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": "15/2",
+      "machines_exact": 12,
+      "machines": 12
+     },
+     "transport-belt": {
+      "crafts_per_min": 45,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "1/2",
+      "machines": 1
+     },
+     "inserter": {
+      "crafts_per_min": 90,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": 1,
+      "machines": 1
+     },
+     "iron-gear-wheel": {
+      "crafts_per_min": 135,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "3/2",
+      "machines": 2
+     },
+     "electronic-circuit": {
+      "crafts_per_min": 90,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": 1,
+      "machines": 1
+     },
+     "iron-plate": {
+      "crafts_per_min": 495,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": "132/5",
+      "machines": 27
+     },
+     "copper-cable": {
+      "crafts_per_min": 135,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "3/2",
+      "machines": 2
+     },
+     "copper-plate": {
+      "crafts_per_min": 135,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": "36/5",
+      "machines": 8
+     }
+    },
+    "items": {
+     "copper-cable": {"produced": 270, "consumed": 270, "delivered": 0},
+     "copper-ore": {"produced": 0, "consumed": 135, "delivered": 0},
+     "copper-plate": {"produced": 135, "consumed": 135, "delivered": 0},
+     "electronic-circuit": {"produced": 90, "consumed": 90, "delivered": 0},
+     "inserter": {"produced": 90, "consumed": 90, "delivered": 0},
+     "iron-gear-wheel": {"produced": 135, "consumed": 135, "delivered": 0},
+     "iron-ore": {"produced": 0, "consumed": 495, "delivered": 0},
+     "iron-plate": {"produced": 495, "consumed": 495, "delivered": 0},
+     "logistic-science-pack": {"produced": 90, "consumed": 0, "delivered": 90},
+     "transport-belt": {"produced": 90, "consumed": 90, "delivered": 0}
+    },
+    "external_supply": {"copper-ore": 135, "iron-ore": 495},
+    "furnace_fuel_coal": "1134/25",
+    "ingredient_coal": 0,
+    "total_coal": "1134/25",
+    "smelter_modules_catalog0": {
+     "iron-plate": {"plates_per_min": 495, "modules": 1},
+     "copper-plate": {"plates_per_min": 135, "modules": 1}
+    },
+    "assemblers_and_chemical_plants": 19
+   },
+   "common_mistakes": [
+    {
+     "mistake": "Forget that one belt craft yields two belts",
+     "wrong": {"iron-plate": 630},
+     "right": {"iron-plate": 495}
+    },
+    {
+     "mistake": "Visit the gear recipe once and keep only the inserter's demand",
+     "wrong": {"iron-gear-wheel": 90},
+     "right": {"iron-gear-wheel": 135}
+    }
+   ]
+  },
+  {
+   "id": "S2b-chemical-science",
+   "title": "Chemical science chain with a fluid boundary",
+   "targets_per_min": {"chemical-science-pack": 45},
+   "assumptions": [
+    "Assembling machine 2, chemical plant and stone furnace, no modules, beacons or quality",
+    "Targets are additional net deliveries. No existing production is credited",
+    "Petroleum gas, water and coal are external boundary supplies",
+    "Steel is smelted in two stages. Steel furnaces are counted, but catalog 0 has no steel interface"
+   ],
+   "expected": {
+    "recipes": {
+     "chemical-science-pack": {
+      "crafts_per_min": "45/2",
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": "15/8",
+      "machines_exact": 12,
+      "machines": 12
+     },
+     "sulfur": {
+      "crafts_per_min": "45/4",
+      "machine": "chemical-plant",
+      "crafts_per_machine_min": 60,
+      "machines_exact": "3/16",
+      "machines": 1
+     },
+     "engine-unit": {
+      "crafts_per_min": 45,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": "9/2",
+      "machines_exact": 10,
+      "machines": 10
+     },
+     "pipe": {
+      "crafts_per_min": 90,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": 1,
+      "machines": 1
+     },
+     "iron-gear-wheel": {
+      "crafts_per_min": 45,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "1/2",
+      "machines": 1
+     },
+     "steel-plate": {
+      "crafts_per_min": 45,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "15/4",
+      "machines_exact": 12,
+      "machines": 12
+     },
+     "advanced-circuit": {
+      "crafts_per_min": "135/2",
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": "15/2",
+      "machines_exact": 9,
+      "machines": 9
+     },
+     "plastic-bar": {
+      "crafts_per_min": "135/2",
+      "machine": "chemical-plant",
+      "crafts_per_machine_min": 60,
+      "machines_exact": "9/8",
+      "machines": 2
+     },
+     "electronic-circuit": {
+      "crafts_per_min": 135,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "3/2",
+      "machines": 2
+     },
+     "copper-cable": {
+      "crafts_per_min": "675/2",
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "15/4",
+      "machines": 4
+     },
+     "copper-plate": {
+      "crafts_per_min": "675/2",
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": 18,
+      "machines": 18
+     },
+     "iron-plate": {
+      "crafts_per_min": 540,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": "144/5",
+      "machines": 29
+     }
+    },
+    "items": {
+     "advanced-circuit": {"produced": "135/2", "consumed": "135/2", "delivered": 0},
+     "chemical-science-pack": {"produced": 45, "consumed": 0, "delivered": 45},
+     "coal": {"produced": 0, "consumed": "135/2", "delivered": 0},
+     "copper-cable": {"produced": 675, "consumed": 675, "delivered": 0},
+     "copper-ore": {"produced": 0, "consumed": "675/2", "delivered": 0},
+     "copper-plate": {"produced": "675/2", "consumed": "675/2", "delivered": 0},
+     "electronic-circuit": {"produced": 135, "consumed": 135, "delivered": 0},
+     "engine-unit": {"produced": 45, "consumed": 45, "delivered": 0},
+     "iron-gear-wheel": {"produced": 45, "consumed": 45, "delivered": 0},
+     "iron-ore": {"produced": 0, "consumed": 540, "delivered": 0},
+     "iron-plate": {"produced": 540, "consumed": 540, "delivered": 0},
+     "petroleum-gas": {"produced": 0, "consumed": "3375/2", "delivered": 0},
+     "pipe": {"produced": 90, "consumed": 90, "delivered": 0},
+     "plastic-bar": {"produced": 135, "consumed": 135, "delivered": 0},
+     "steel-plate": {"produced": 45, "consumed": 45, "delivered": 0},
+     "sulfur": {"produced": "45/2", "consumed": "45/2", "delivered": 0},
+     "water": {"produced": 0, "consumed": "675/2", "delivered": 0}
+    },
+    "external_supply": {"coal": "135/2", "copper-ore": "675/2", "iron-ore": 540, "petroleum-gas": "3375/2", "water": "675/2"},
+    "furnace_fuel_coal": "3969/50",
+    "ingredient_coal": "135/2",
+    "total_coal": "3672/25",
+    "smelter_modules_catalog0": {
+     "iron-plate": {"plates_per_min": 540, "modules": 1},
+     "copper-plate": {"plates_per_min": "675/2", "modules": 1}
+    },
+    "assemblers_and_chemical_plants": 42
+   },
+   "common_mistakes": [
+    {
+     "mistake": "Treat one craft as one pack",
+     "wrong": {"chemical-science-pack machines": 24},
+     "right": {"chemical-science-pack machines": 12}
+    },
+    {
+     "mistake": "Check furnace fuel against the coal limit but omit the plastic ingredient",
+     "wrong": {"coal": "3969/50"},
+     "right": {"coal": "3672/25"}
+    },
+    {
+     "mistake": "Report steel but omit the plates it consumes",
+     "wrong": {"iron-plate": 315},
+     "right": {"iron-plate": 540}
+    }
+   ]
+  },
+  {
+   "id": "S3-shared-intermediates",
+   "title": "Simultaneous targets that share gears, circuits and belts",
+   "targets_per_min": {
+    "automation-science-pack": 90,
+    "logistic-science-pack": 90,
+    "electronic-circuit": 60,
+    "transport-belt": 60
+   },
+   "assumptions": [
+    "Assembling machine 2, chemical plant and stone furnace, no modules, beacons or quality",
+    "Targets are additional net deliveries. No existing production is credited",
+    "Circuits and belts are both delivered and used internally"
+   ],
+   "expected": {
+    "recipes": {
+     "logistic-science-pack": {
+      "crafts_per_min": 90,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": "15/2",
+      "machines_exact": 12,
+      "machines": 12
+     },
+     "transport-belt": {
+      "crafts_per_min": 75,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "5/6",
+      "machines": 1
+     },
+     "inserter": {
+      "crafts_per_min": 90,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": 1,
+      "machines": 1
+     },
+     "electronic-circuit": {
+      "crafts_per_min": 150,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "5/3",
+      "machines": 2
+     },
+     "copper-cable": {
+      "crafts_per_min": 225,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "5/2",
+      "machines": 3
+     },
+     "automation-science-pack": {
+      "crafts_per_min": 90,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 9,
+      "machines_exact": 10,
+      "machines": 10
+     },
+     "iron-gear-wheel": {
+      "crafts_per_min": 255,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "17/6",
+      "machines": 3
+     },
+     "iron-plate": {
+      "crafts_per_min": 825,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": 44,
+      "machines": 44
+     },
+     "copper-plate": {
+      "crafts_per_min": 315,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": "84/5",
+      "machines": 17
+     }
+    },
+    "items": {
+     "automation-science-pack": {"produced": 90, "consumed": 0, "delivered": 90},
+     "copper-cable": {"produced": 450, "consumed": 450, "delivered": 0},
+     "copper-ore": {"produced": 0, "consumed": 315, "delivered": 0},
+     "copper-plate": {"produced": 315, "consumed": 315, "delivered": 0},
+     "electronic-circuit": {"produced": 150, "consumed": 90, "delivered": 60},
+     "inserter": {"produced": 90, "consumed": 90, "delivered": 0},
+     "iron-gear-wheel": {"produced": 255, "consumed": 255, "delivered": 0},
+     "iron-ore": {"produced": 0, "consumed": 825, "delivered": 0},
+     "iron-plate": {"produced": 825, "consumed": 825, "delivered": 0},
+     "logistic-science-pack": {"produced": 90, "consumed": 0, "delivered": 90},
+     "transport-belt": {"produced": 150, "consumed": 90, "delivered": 60}
+    },
+    "external_supply": {"copper-ore": 315, "iron-ore": 825},
+    "furnace_fuel_coal": "2052/25",
+    "ingredient_coal": 0,
+    "total_coal": "2052/25",
+    "smelter_modules_catalog0": {
+     "iron-plate": {"plates_per_min": 825, "modules": 1},
+     "copper-plate": {"plates_per_min": 315, "modules": 1}
+    },
+    "assemblers_and_chemical_plants": 32
+   },
+   "common_mistakes": [
+    {
+     "mistake": "Drop the delivered circuits because circuits are also an intermediate",
+     "wrong": {"electronic-circuit": 90},
+     "right": {"electronic-circuit": 150}
+    },
+    {
+     "mistake": "Count internal circuit use as extra delivery",
+     "wrong": {"electronic-circuit delivered": 150},
+     "right": {"electronic-circuit delivered": 60}
+    },
+    {
+     "mistake": "Round machines for each target, then add",
+     "wrong": {"iron-gear-wheel machines": 4},
+     "right": {"iron-gear-wheel machines": 3}
+    }
+   ],
+   "planned_separately": {
+    "note": "Machine counts if every target gets its own unshared chain. Material rates are identical, rounding differs",
+    "machines": {
+     "automation-science-pack": 10,
+     "copper-cable": 3,
+     "copper-plate": 18,
+     "electronic-circuit": 2,
+     "inserter": 1,
+     "iron-gear-wheel": 4,
+     "iron-plate": 46,
+     "logistic-science-pack": 12,
+     "transport-belt": 2
+    },
+    "assemblers": 34
+   }
+  },
+  {
+   "id": "S4-construction-mall",
+   "title": "Construction mall",
+   "targets_per_min": {
+    "transport-belt": 120,
+    "underground-belt": 20,
+    "splitter": 10,
+    "inserter": 40,
+    "assembling-machine-2": 5,
+    "rail": 60,
+    "medium-electric-pole": 10
+   },
+   "assumptions": [
+    "Assembling machine 2, chemical plant and stone furnace, no modules, beacons or quality",
+    "Targets are additional net deliveries. No existing production is credited",
+    "Quantities are average replenishment rates, not burst rates",
+    "Steel furnaces are counted, but catalog 0 has no steel interface"
+   ],
+   "expected": {
+    "recipes": {
+     "underground-belt": {
+      "crafts_per_min": 10,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 45,
+      "machines_exact": "2/9",
+      "machines": 1
+     },
+     "splitter": {
+      "crafts_per_min": 10,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 45,
+      "machines_exact": "2/9",
+      "machines": 1
+     },
+     "transport-belt": {
+      "crafts_per_min": 105,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "7/6",
+      "machines": 2
+     },
+     "rail": {
+      "crafts_per_min": 30,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "1/3",
+      "machines": 1
+     },
+     "medium-electric-pole": {
+      "crafts_per_min": 10,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "1/9",
+      "machines": 1
+     },
+     "iron-stick": {
+      "crafts_per_min": 35,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "7/18",
+      "machines": 1
+     },
+     "inserter": {
+      "crafts_per_min": 40,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "4/9",
+      "machines": 1
+     },
+     "assembling-machine-2": {
+      "crafts_per_min": 5,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "1/18",
+      "machines": 1
+     },
+     "steel-plate": {
+      "crafts_per_min": 60,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "15/4",
+      "machines_exact": 16,
+      "machines": 16
+     },
+     "assembling-machine-1": {
+      "crafts_per_min": 5,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "1/18",
+      "machines": 1
+     },
+     "iron-gear-wheel": {
+      "crafts_per_min": 195,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "13/6",
+      "machines": 3
+     },
+     "electronic-circuit": {
+      "crafts_per_min": 120,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "4/3",
+      "machines": 2
+     },
+     "copper-cable": {
+      "crafts_per_min": 190,
+      "machine": "assembling-machine-2",
+      "crafts_per_machine_min": 90,
+      "machines_exact": "19/9",
+      "machines": 3
+     },
+     "copper-plate": {
+      "crafts_per_min": 190,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": "152/15",
+      "machines": 11
+     },
+     "iron-plate": {
+      "crafts_per_min": 1185,
+      "machine": "stone-furnace",
+      "crafts_per_machine_min": "75/4",
+      "machines_exact": "316/5",
+      "machines": 64
+     }
+    },
+    "items": {
+     "assembling-machine-1": {"produced": 5, "consumed": 5, "delivered": 0},
+     "assembling-machine-2": {"produced": 5, "consumed": 0, "delivered": 5},
+     "copper-cable": {"produced": 380, "consumed": 380, "delivered": 0},
+     "copper-ore": {"produced": 0, "consumed": 190, "delivered": 0},
+     "copper-plate": {"produced": 190, "consumed": 190, "delivered": 0},
+     "electronic-circuit": {"produced": 120, "consumed": 120, "delivered": 0},
+     "inserter": {"produced": 40, "consumed": 0, "delivered": 40},
+     "iron-gear-wheel": {"produced": 195, "consumed": 195, "delivered": 0},
+     "iron-ore": {"produced": 0, "consumed": 1185, "delivered": 0},
+     "iron-plate": {"produced": 1185, "consumed": 1185, "delivered": 0},
+     "iron-stick": {"produced": 70, "consumed": 70, "delivered": 0},
+     "medium-electric-pole": {"produced": 10, "consumed": 0, "delivered": 10},
+     "rail": {"produced": 60, "consumed": 0, "delivered": 60},
+     "splitter": {"produced": 10, "consumed": 0, "delivered": 10},
+     "steel-plate": {"produced": 60, "consumed": 60, "delivered": 0},
+     "stone": {"produced": 0, "consumed": 30, "delivered": 0},
+     "transport-belt": {"produced": 210, "consumed": 90, "delivered": 120},
+     "underground-belt": {"produced": 20, "consumed": 0, "delivered": 20}
+    },
+    "external_supply": {"copper-ore": 190, "iron-ore": 1185, "stone": 30},
+    "furnace_fuel_coal": "603/5",
+    "ingredient_coal": 0,
+    "total_coal": "603/5",
+    "smelter_modules_catalog0": {
+     "iron-plate": {"plates_per_min": 1185, "modules": 2},
+     "copper-plate": {"plates_per_min": 190, "modules": 1}
+    },
+    "assemblers_and_chemical_plants": 18
+   },
+   "common_mistakes": [
+    {
+     "mistake": "Omit belts consumed by splitters and underground belts",
+     "wrong": {"transport-belt": 120},
+     "right": {"transport-belt": 210}
+    },
+    {
+     "mistake": "Omit assembling machine 1 as an ingredient of assembling machine 2",
+     "wrong": {"electronic-circuit": 105, "iron-gear-wheel": 170},
+     "right": {"electronic-circuit": 120, "iron-gear-wheel": 195}
+    },
+    {
+     "mistake": "Forget that one iron stick craft yields two sticks",
+     "wrong": {"iron-plate": 1220},
+     "right": {"iron-plate": 1185}
+    }
+   ]
+  },
+  {
+   "id": "S5-existing-capacity",
+   "title": "Existing circuit production with partly committed capacity",
+   "targets_per_min": {"electronic-circuit": 450},
+   "assumptions": [
+    "450 circuits/min is additional to the 600/min already committed",
+    "Installed: 10 circuit and 12 cable assembling machine 2, one catalog 0 module each for iron and copper plates",
+    "Commitments are declared by the player: 600 circuits, 1,800 cable, 600 iron plate and 900 copper plate per min",
+    "A separate approved but unbuilt group of 5 circuit machines is planned capacity (450/min) owned by another plan"
+   ],
+   "expected": {
+    "stages": {
+     "electronic-circuit": {
+      "capacity_each_per_min": 90,
+      "installed": 10,
+      "installed_per_min": 900,
+      "committed_per_min": 600,
+      "surplus_per_min": 300,
+      "new_demand_per_min": 450,
+      "served_by_reuse_per_min": 300,
+      "shortfall_per_min": 150,
+      "new_units": 2,
+      "after_per_min": 1080,
+      "after_load_per_min": 1050,
+      "production_headroom": "1/35"
+     },
+     "copper-cable": {
+      "capacity_each_per_min": 180,
+      "installed": 12,
+      "installed_per_min": 2160,
+      "committed_per_min": 1800,
+      "surplus_per_min": 360,
+      "new_demand_per_min": 1350,
+      "served_by_reuse_per_min": 360,
+      "shortfall_per_min": 990,
+      "new_units": 6,
+      "after_per_min": 3240,
+      "after_load_per_min": 3150,
+      "production_headroom": "1/35"
+     },
+     "iron-plate": {
+      "capacity_each_per_min": 900,
+      "installed": 1,
+      "installed_per_min": 900,
+      "committed_per_min": 600,
+      "surplus_per_min": 300,
+      "new_demand_per_min": 450,
+      "served_by_reuse_per_min": 300,
+      "shortfall_per_min": 150,
+      "new_units": 1,
+      "after_per_min": 1800,
+      "after_load_per_min": 1050,
+      "production_headroom": "5/7"
+     },
+     "copper-plate": {
+      "capacity_each_per_min": 900,
+      "installed": 1,
+      "installed_per_min": 900,
+      "committed_per_min": 900,
+      "surplus_per_min": 0,
+      "new_demand_per_min": 675,
+      "served_by_reuse_per_min": 0,
+      "shortfall_per_min": 675,
+      "new_units": 1,
+      "after_per_min": 1800,
+      "after_load_per_min": 1575,
+      "production_headroom": "1/7"
+     }
+    },
+    "planned_not_counted": {"electronic-circuit": 450},
+    "additional_external_supply": {"iron-ore": 450, "copper-ore": 675},
+    "circuits_supported_by_existing_cable_surplus": 120,
+    "bottleneck_headroom": "1/35",
+    "circuits_per_min_at_bottleneck": 1080
+   },
+   "common_mistakes": [
+    {
+     "mistake": "Treat installed as available",
+     "wrong": {"new circuit machines": 0},
+     "right": {"new circuit machines": 2}
+    },
+    {
+     "mistake": "Ignore the surplus and build for the full target",
+     "wrong": {"new circuit machines": 5, "new cable machines": 8},
+     "right": {"new circuit machines": 2, "new cable machines": 6}
+    },
+    {
+     "mistake": "Reuse 300 circuits/min without charging the 900 cable/min they need",
+     "wrong": {"new cable machines": 1},
+     "right": {"new cable machines": 6}
+    },
+    {
+     "mistake": "Count planned capacity as surplus",
+     "wrong": {"new circuit machines": 0},
+     "right": {"new circuit machines": 2}
+    }
+   ]
+  },
+  {
+   "id": "S6-limited-iron",
+   "title": "Shared targets with too little iron ore",
+   "targets_per_min": {
+    "automation-science-pack": 90,
+    "logistic-science-pack": 90,
+    "electronic-circuit": 60,
+    "transport-belt": 60
+   },
+   "assumptions": [
+    "Assembling machine 2, chemical plant and stone furnace, no modules, beacons or quality",
+    "Targets are additional net deliveries. No existing production is credited",
+    "Iron ore is capped at 600/min. All other supplies are unlimited",
+    "Uniform scaling is the reference policy only. Harry has not chosen a shortfall policy"
+   ],
+   "expected": {
+    "feasible": false,
+    "binding": ["iron-ore"],
+    "iron_ore_required": 825,
+    "iron_ore_available": 600,
+    "uniform_scale": "8/11",
+    "delivered_per_min": {
+     "automation-science-pack": "720/11",
+     "logistic-science-pack": "720/11",
+     "electronic-circuit": "480/11",
+     "transport-belt": "480/11"
+    },
+    "shortfall_per_min": {
+     "automation-science-pack": "270/11",
+     "logistic-science-pack": "270/11",
+     "electronic-circuit": "180/11",
+     "transport-belt": "180/11"
+    }
+   },
+   "common_mistakes": [
+    {
+     "mistake": "Return the 600/min plan as if the targets were met",
+     "wrong": {"feasible": true},
+     "right": {"feasible": false}
+    },
+    {
+     "mistake": "Compare each target with the full cap separately (180, 495, 60 and 90 iron ore/min each fit under 600)",
+     "wrong": {"feasible": true},
+     "right": {"feasible": false}
+    }
+   ]
+  }
+ ],
+ "invariants": [
+  {
+   "id": "I1",
+   "rule": "For every item made in the plan: produced = consumed + delivered + declared surplus or sink. Exact, no tolerance"
+  },
+  {
+   "id": "I2",
+   "rule": "Every positive craft rate has at least one machine, and machines x crafts_per_machine_min >= crafts_per_min"
+  },
+  {
+   "id": "I3",
+   "rule": "(machines - 1) x crafts_per_machine_min < crafts_per_min for new machines in one shared pool. No unexplained extra machine"
+  },
+  {
+   "id": "I4",
+   "rule": "Without existing capacity, multiplying all targets by k multiplies all material rates by k. Machine counts need not scale"
+  },
+  {
+   "id": "I5",
+   "rule": "Material rates for several targets equal the sum of the rates for each target alone (recipes fixed, no existing capacity)"
+  },
+  {"id": "I6", "rule": "For one recipe: machines when shared <= sum of machines when planned separately"},
+  {"id": "I7", "rule": "Changing the order of targets or recipes changes no result"},
+  {
+   "id": "I8",
+   "rule": "surplus = max(0, installed - committed). Unknown commitment gives unknown surplus, which supplies 0. Planned capacity supplies 0"
+  },
+  {"id": "I9", "rule": "Reuse of a stage still charges that stage's ingredients upstream"},
+  {
+   "id": "I10",
+   "rule": "One surplus unit serves one demand. Total reuse of a stage <= its surplus across all targets and districts"
+  },
+  {
+   "id": "I11",
+   "rule": "Existing commitments are still met after the plan. No existing or approved asset is removed or reassigned without approval"
+  },
+  {
+   "id": "I12",
+   "rule": "Splitting a recipe across districts keeps its total craft rate. Only rounding, hauling and space change"
+  },
+  {
+   "id": "I13",
+   "rule": "feasible is true only if every target is fully met inside every known limit. Otherwise shortfall and binding limit are reported for each target"
+  }
+ ],
+ "expected_outcomes": [
+  {
+   "id": "O1",
+   "input": "Any positive demand below 1 item/min, e.g. 1/2 gear per min",
+   "expect": "1 machine",
+   "wrong": "0 machines. model.ceildiv(Fraction(1,2), 90) returns 0"
+  },
+  {
+   "id": "O2",
+   "input": "Iron plate demand of 9001/10 per min passed to the smelter layout",
+   "expect": "2 modules",
+   "wrong": "1 module (900/min). model.layouts with a Fraction demand returns 1"
+  },
+  {
+   "id": "O3",
+   "input": "kovarex-enrichment-process",
+   "expect": "unsupported in v0.1: recipe consumes its own product",
+   "later": {
+    "net_per_craft": {"uranium-235": 1, "uranium-238": -3},
+    "net_uranium_235_at_productivity_1/5": "6/5",
+    "wrong_net_uranium_235": "46/5"
+   }
+  },
+  {
+   "id": "O4",
+   "input": "coal-liquefaction",
+   "expect": "unsupported in v0.1: recipe consumes its own product",
+   "later": {"net_heavy_oil_per_craft": 65, "net_heavy_oil_at_productivity_3/10": "169/2", "wrong_net_heavy_oil": 92}
+  },
+  {
+   "id": "O5",
+   "input": "advanced-oil-processing with demand for petroleum gas only",
+   "expect": "unsupported in v0.1: unassigned co-products heavy-oil and light-oil",
+   "later": {"petroleum_gas_per_100_crude_with_full_cracking": "195/2"}
+  },
+  {
+   "id": "O6",
+   "input": "Item with two enabled recipes and no selection, e.g. iron-gear-wheel and casting-iron-gear-wheel in Space Age",
+   "expect": "ask for a recipe choice, or use a listed default and report it"
+  },
+  {
+   "id": "O7",
+   "input": "concrete in assembling-machine-1",
+   "expect": "reject: machine lacks category crafting-with-fluid"
+  },
+  {
+   "id": "O8",
+   "input": "Productivity module on transport-belt, inserter, pipe or rail",
+   "expect": "reject: recipe does not allow productivity"
+  },
+  {
+   "id": "O9",
+   "input": "Unknown item or recipe name",
+   "expect": "reject by name. Never treat it as free raw supply"
+  },
+  {
+   "id": "O10",
+   "input": "Existing assembler with no declared recipe or commitment",
+   "expect": "protect its footprint, surplus unknown, supply 0"
+  },
+  {
+   "id": "O11",
+   "input": "District footprint over unscanned or out-of-window tiles",
+   "expect": "blocked as unknown, reported apart from water or structures"
+  },
+  {
+   "id": "O12",
+   "input": "Best plan needs demolition of an existing asset",
+   "expect": "not selected. Offer as a separate option that needs approval"
+  },
+  {"id": "O13", "input": "Empty target list or zero rate", "expect": "valid empty plan with no construction"}
+ ],
+ "transport_ratios": {
+  "note": "Recipe totals without productivity. Items matter on belts, stacks matter in cargo wagons. Above 1 the output is bulkier than the input",
+  "stack_sizes": {
+   "iron-ore": 50,
+   "copper-ore": 50,
+   "coal": 50,
+   "stone": 50,
+   "iron-plate": 100,
+   "copper-plate": 100,
+   "steel-plate": 100,
+   "copper-cable": 200,
+   "iron-gear-wheel": 100,
+   "electronic-circuit": 200,
+   "plastic-bar": 100,
+   "advanced-circuit": 200,
+   "engine-unit": 50,
+   "pipe": 100,
+   "iron-stick": 100,
+   "inserter": 50,
+   "transport-belt": 100,
+   "automation-science-pack": 200,
+   "logistic-science-pack": 200,
+   "rail": 100
+  },
+  "recipes": {
+   "iron-plate": {"items_out_per_item_in": 1, "stacks_out_per_stack_in": "1/2"},
+   "steel-plate": {"items_out_per_item_in": "1/5", "stacks_out_per_stack_in": "1/5"},
+   "copper-cable": {"items_out_per_item_in": 2, "stacks_out_per_stack_in": 1},
+   "iron-gear-wheel": {"items_out_per_item_in": "1/2", "stacks_out_per_stack_in": "1/2"},
+   "iron-stick": {"items_out_per_item_in": 2, "stacks_out_per_stack_in": 2},
+   "pipe": {"items_out_per_item_in": 1, "stacks_out_per_stack_in": 1},
+   "electronic-circuit": {"items_out_per_item_in": "1/4", "stacks_out_per_stack_in": "1/5"},
+   "transport-belt": {"items_out_per_item_in": 1, "stacks_out_per_stack_in": 1},
+   "inserter": {"items_out_per_item_in": "1/3", "stacks_out_per_stack_in": "4/5"},
+   "automation-science-pack": {"items_out_per_item_in": "1/2", "stacks_out_per_stack_in": "1/4"},
+   "logistic-science-pack": {"items_out_per_item_in": "1/2", "stacks_out_per_stack_in": "1/6"},
+   "engine-unit": {"items_out_per_item_in": "1/4", "stacks_out_per_stack_in": "1/2"},
+   "advanced-circuit": {"items_out_per_item_in": "1/8", "stacks_out_per_stack_in": "1/10"},
+   "rail": {"items_out_per_item_in": "2/3", "stacks_out_per_stack_in": "1/2"},
+   "electronic-circuit from plates (cable made on site)": {"items_out_per_item_in": "2/5", "stacks_out_per_stack_in": "1/5"}
+  }
+ },
+ "catalog0_interface": {
+  "note": "48 stone furnaces with one inlet and one outlet belt at an assumed 900 items/min each",
+  "iron_or_copper_plate_per_min": 900,
+  "steel_if_a_module_existed": {"output_per_min": 180, "iron_plate_input_per_min": 900},
+  "stone_brick_if_a_module_existed": {
+   "output_per_min": 450,
+   "furnace_limit_per_min": 900,
+   "stone_input_per_min": 900,
+   "limited_by": "inlet belt"
+  }
+ },
+ "scoring": {
+  "note": "Lower is better. Reference values and candidates are illustrative, chosen to test the arithmetic",
+  "weights": {"construction": "1/5", "logistics": "7/20", "space": "3/20", "expandability": "3/10"},
+  "terms": [
+   "construction / reference",
+   "logistics / reference",
+   "space / reference",
+   "unmet share of the requested headroom, 0 to 1"
+  ],
+  "references": {"construction_units": 2000, "item_tiles_per_min": 400000, "tiles": 10000},
+  "candidates": {
+   "centralized": {
+    "construction_units": 1600,
+    "item_tiles_per_min": 440000,
+    "tiles": 8000,
+    "unmet_headroom": "3/5",
+    "score": "169/200"
+   },
+   "hybrid": {
+    "construction_units": 1800,
+    "item_tiles_per_min": 300000,
+    "tiles": 9000,
+    "unmet_headroom": "1/5",
+    "score": "51/80"
+   },
+   "distributed": {
+    "construction_units": 2400,
+    "item_tiles_per_min": 220000,
+    "tiles": 12000,
+    "unmet_headroom": "2/5",
+    "score": "293/400"
+   }
+  },
+  "expected_order": ["hybrid", "distributed", "centralized"],
+  "min_max_rank_reversal": {
+   "note": "Min-max scaling over the candidate list lets a poor option D change the order of A and B. Fixed references do not",
+   "candidates": {"A": [1600, 300000, 8000, "1/5"], "B": [1800, 220000, 9000, "2/5"], "D": [6000, 300000, 12000, "2/5"]},
+   "min_max_without_D": {"A": "7/20", "B": "13/20"},
+   "min_max_with_D": {"A": "7/20", "B": "61/176", "D": 1},
+   "fixed_references": {"A": "241/400", "B": "251/400", "D": "93/80"}
+  }
+ }
+}

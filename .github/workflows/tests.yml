@@ -15,8 +15,15 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      # Left out: test_gfoe (6 tests) and test_integration (6 tests).
-      # Both need experimental/gfoe/data/, which is private. test_integration also
-      # needs local Railway captures and the Smelter Optimizer release.
-      - name: Tests that work from a fresh clone
-        run: python -B -m unittest -v experimental.gfoe.test_connectors experimental.gfoe.test_transfer
+      # experimental/gfoe/data/ and the pinned optimizer releases are private, so
+      # test_gfoe and test_integration skip here and say why. Their *_synthetic
+      # counterparts check GFOE's own behavior on hand-written fixtures.
+      - name: Tests
+        run: >
+          python -B -m unittest -v
+          experimental.gfoe.test_connectors
+          experimental.gfoe.test_transfer
+          experimental.gfoe.test_gfoe
+          experimental.gfoe.test_gfoe_synthetic
+          experimental.gfoe.test_integration
+          experimental.gfoe.test_integration_synthetic

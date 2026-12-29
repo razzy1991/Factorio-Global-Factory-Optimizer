@@ -22,8 +22,8 @@ SEEDS = {"user": 2538765433, "imported": 2079941852}
 
 def load_inputs(root, world):
     name = world.name
-    base = json.loads((HERE / "data" / f"{name}.json").read_bytes())
-    terrain = json.loads((HERE / "data" / f"{name}.terrain.json").read_bytes())
+    base = json.loads((world.fixtures / f"{name}.json").read_bytes())
+    terrain = json.loads((world.fixtures / f"{name}.terrain.json").read_bytes())
     inputs = {}
     fixture, layers = extract(root, name, expected=base["sources_sha256"], inputs=inputs)
     check(fixture == base and fixture["seed"] == SEEDS[name] and
@@ -233,14 +233,16 @@ def split_candidate(best, banks, coordinator):
     return (-q, score, key[2]+build, key[3]+haul, "split", key[5]), (banks, copper.banks)
 
 
-def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64, transfer=None):
+def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64, transfer=None,
+              fixtures=None, adapter=None):
+    """fixtures and adapter replace the data/ directory and physical.cjs command, for tests."""
     check(budget > 0 and request.spm > 0, "Positive physical budget and target required")
     start = perf_counter()
-    world = World(name, cliffs)
+    world = World(name, cliffs, fixtures)
     fixed = locks(world, prior)
     base, evidence, data = load_inputs(root.resolve(), world)
     prepared = perf_counter()
-    with subprocess.Popen(["node", str(HERE / "physical.cjs")], stdin=subprocess.PIPE,
+    with subprocess.Popen(adapter or ["node", str(HERE / "physical.cjs")], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True, encoding="utf-8") as process:
         def query(message):
             process.stdin.write(json.dumps(message, separators=(",", ":")) + "\n")

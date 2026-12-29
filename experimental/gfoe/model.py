@@ -80,15 +80,16 @@ class Request:
 
 
 class World:
-    def __init__(self, name, cliff_explosives=False):
+    def __init__(self, name, cliff_explosives=False, fixtures=None):
         check(name in ("user", "imported"), "Unknown replay")
         self.name = name
-        raw = (Path(__file__).parent / "data" / f"{name}.json").read_bytes()
+        self.fixtures = Path(fixtures) if fixtures else Path(__file__).parent / "data"
+        raw = (self.fixtures / f"{name}.json").read_bytes()
         data = json.loads(raw)
         check(data["format"] == "gfoe-replay-1" and data["surface"] == "nauvis",
               "Unsupported fixture")
         self.dataset = data["dataset"]
-        terrain = (Path(__file__).parent / "data" / f"{name}.terrain.json").read_bytes()
+        terrain = (self.fixtures / f"{name}.terrain.json").read_bytes()
         layers = json.loads(terrain)
         check(layers["dataset"] == self.dataset, "Terrain replay mismatch")
         self.digest = hashlib.sha256((raw + terrain).replace(b"\r\n", b"\n")).hexdigest()

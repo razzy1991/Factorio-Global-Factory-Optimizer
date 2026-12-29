@@ -6,6 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
+| Trial: fresh-clone test coverage | Claude Code | Review | claude/fresh-clone-tests | experimental/gfoe tests and input hooks, CI | Harry reviews PR #6. Start: `5521197` |
 
 ## Not started
 

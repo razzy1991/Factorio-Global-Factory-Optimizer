@@ -8,7 +8,12 @@ from .audit import audit
 from .model import ORES, Request, World, locks, overlaps
 from .solve import METHODS, solve
 
+DATA = Path(__file__).parent / "data"
+MISSING = [name for world in ("user", "imported")
+           for name in (world + ".json", world + ".terrain.json") if not (DATA / name).is_file()]
 
+
+@unittest.skipIf(MISSING, "private fixtures missing from experimental/gfoe/data: " + ", ".join(MISSING))
 class ResearchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

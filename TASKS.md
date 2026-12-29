@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Close the fresh-clone test trial | Claude Code | Review | claude/close-fresh-clone-trial | TASKS.md, MASTER.md, one synthetic test | Harry reviews PR #7. Start: `57688b4` |
+| Production Planner v0.1 (solo) | Codex | Working | codex/production-district-v01 | experimental/gfoe production planner, tests, CI, report, TASKS.md, MASTER.md | Implement nominal recipes, capacity and plan output. Start: `67ee79f` |
 
 ## Not started
 

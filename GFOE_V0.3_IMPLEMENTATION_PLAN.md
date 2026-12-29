@@ -1,6 +1,6 @@
 # Proposed v0.3 implementation · unload to smelter
 
-**Awaiting review.** The next milestone should answer one question for the player. Which fitted banks can be connected to the selected unloading stations by separate surface belts, and what remains blocked? Deliver one offline GFOE review containing inspectable routes, costs, conflicts and any safe partial smelter export.
+**Approved for Pass 2.** See the [implementation report](GFOE_V0.3_REPORT.md) for results and limitations. Which fitted banks can be connected to the selected unloading stations by separate surface belts, and what remains blocked? Deliver one offline GFOE review containing inspectable routes, costs, conflicts and any safe partial smelter export.
 
 [Research](GFOE_V0.3_RESEARCH.md) · [Shared contracts](GFOE_UNIFIED_ARCHITECTURE.md)
 

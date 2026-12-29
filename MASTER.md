@@ -1,6 +1,14 @@
 ﻿# GFOE - Current handoff
 
-## Status - 2026-12-29 · v0.3 Pass 1 research
+## Status - 2026-12-29 · v0.3 Pass 2 physical distribution
+
+[Report and replay instructions](GFOE_V0.3_REPORT.md). The opt-in transfer review checks dedicated surface belts and preserves the v0.2 fit and smelter-only export. All 19 tests passed. Seven cases reproduced twice apart from timing.
+
+- Developed 720 and 900 each retained two checked connectors after alternate placement, supporting a conditional local 450 SPM. Restricted developed 900 connected all three with 763 tiles. Selected circuits clear on this capture. Uranium still hits cliffs.
+- Lightly built 720 and 900 each retained one copper connector. Both selected services remain blocked. The four default cases exhausted the state budget. Delivery and sustained throughput remain unknown.
+- Keep private output local. Stop for review before comparing targeted underground crossings or testing throughput. No changes to sibling optimizers or saves.
+
+## Previous checkpoint - v0.3 Pass 1 research
 [Research](GFOE_V0.3_RESEARCH.md), [unified architecture](GFOE_UNIFIED_ARCHITECTURE.md) and [proposed implementation](GFOE_V0.3_IMPLEMENTATION_PLAN.md) are ready for Harry's review. Keep one local GFOE coordinator, the pinned adapters and bounded enumeration. Add scoped physical feedback for unloading belts only after approval.
 
 - The [diagnostic](experimental/gfoe/probe_v03_results.json) found station-owned exclusions on both first tiles at all 16 default unloading outputs. Individual outer-grid walks reached 1/3 inlets on each default map and 3/3 on restricted user, with a 597-step copper minimum. No connector or delivery rate is verified.
@@ -38,4 +46,4 @@ Benchmark: python -B -m experimental.gfoe benchmark --out repeat.json
 - FACTORY_MASTER_PLAN.md (broader vision, not active work order)
 
 ## Review boundary
-Keep FRO and the smelter optimizer read-only. No v0.3 implementation, cliff removal or deployment is authorized by the research pass.
+Keep FRO and the smelter optimizer read-only. Default cliff protection applies. Further development and deployment require separate approval.

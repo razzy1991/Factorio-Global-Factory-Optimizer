@@ -12,6 +12,7 @@ from time import perf_counter
 from .extract import MAPS, extract, ports
 from .model import ENTITIES, LINE, ORES, PROFILES, RATIO, Request, World, check, locks, overlaps
 from .solve import solve
+from .transfer import Coordinator, Limits, overlay
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[2] / "Factorio Railway Optimizer" / "Factorio Railway Optimizer"
@@ -211,7 +212,7 @@ def preparation(world, rows):
             for kind, obstacles in world.obstacles.items()}
 
 
-def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64):
+def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64, transfer=None):
     check(budget > 0 and request.spm > 0, "Positive physical budget and target required")
     start = perf_counter()
     world = World(name, cliffs)
@@ -231,27 +232,31 @@ def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64):
         services = service_review(data["plan"], data["preview"], evidence, rail)
         rail_done = perf_counter()
         feedback = Feedback(world, query, budget)
-        model = solve(world, request, "exact", prior, physical=feedback)
+        coordinator = None
+
+        def alternatives(best, candidates):
+            nonlocal coordinator
+            coordinator = Coordinator(world, data, services, request, transfer)
+            baseline = feedback.selected
+            coordinator.evaluate(best[0], baseline, export_banks(baseline, fixed, query)[0])
+            for key, pair in candidates:
+                if (key[0] != best[0][0] or coordinator.exhausted() or
+                        len(feedback.attempts) >= budget or
+                        coordinator.rank and coordinator.rank[:2] == (best[0][0], 0)):
+                    break
+                if any("conflict" in feedback.cache.get(bank, {})
+                       for choice in pair for bank in choice.banks):
+                    coordinator.skipped_fits += 1
+                    continue
+                if feedback(key, pair):
+                    rows = feedback.selected
+                    coordinator.evaluate(key, rows, export_banks(rows, fixed, query)[0])
+            feedback.selected = baseline
+
+        model = solve(world, request, "exact", prior, physical=feedback,
+                      alternatives=alternatives if transfer else None)
         rows = feedback.selected or feedback.partial
-        export = None
-        occupied = 0
-        banks, additions = [], []
-        for row in rows:
-            ore = row["ore"]
-            index = int(row["owner"].split("/")[1])
-            installed = fixed[ore][index].built if index < len(fixed[ore]) else 0
-            row["installed_modules"] = installed
-            new = row["transform"]["built"] - installed
-            if new:
-                x, y = row["modules"][installed]["box"][:2]
-                banks.append(dict(row["transform"], x=x, y=y, product=ore.split("-")[0],
-                                  built=new, spare=0))
-                additions.append(dict(row, modules=row["modules"][installed:]))
-        if banks:
-            export = query({"banks": banks})
-            occupied = check_export(additions, export)
-            export["owners"] = [row["owner"] for row in additions]
-            export["status"] = "partial review only"
+        export, occupied = export_banks(rows, fixed, query)
         process.stdin.close()
     check(process.returncode == 0, "Physical adapter failed")
     elapsed = perf_counter()
@@ -285,7 +290,7 @@ def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64):
                         "smelter_inlets": capacities[ore] // LINE,
                         "transfer": "unrouted"} for ore in ORES}
     clearance = preparation(world, rows)
-    return {
+    result = {
         "format": "gfoe-physical-review-0.2", "map": name, "dataset": world.dataset,
         "seed": base["seed"], "tick": base["tick"], "surface": base["surface"],
         "sources_sha256": base["sources_sha256"], "objective": "automation-science-pack",
@@ -326,6 +331,42 @@ def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64):
         "runtime_ms": {"input_check": round((prepared-start)*1000, 1),
                        "railway": round((rail_done-prepared)*1000, 1),
                        "coordination_and_fit": round((elapsed-rail_done)*1000, 1)}}
+    if transfer:
+        review = coordinator.review() if coordinator else dict(
+            format="gfoe-transfer-0.3", termination="no fitted pair", routes=[], conditional_spm=0)
+        review.update(requested_spm=request.spm, modeled_spm=model["spm"],
+                      selected_circuits_clear=result["validation"]["selected_circuits_clear"],
+                      network_clear=result["validation"]["network_clear"],
+                      blocked_services=blocked, verified_delivery_spm=None, sustained_spm=None)
+        if coordinator and len(feedback.attempts) >= budget and review["termination"] == "shortlist exhausted":
+            review["termination"] = "physical budget exhausted"
+        for route in review["routes"]:
+            route["upstream_blocked"] = route["service"] in blocked
+        result["transfer"] = review
+    return result
+
+
+def export_banks(rows, fixed, query):
+    export = None
+    occupied = 0
+    banks, additions = [], []
+    for row in rows:
+        ore = row["ore"]
+        index = int(row["owner"].split("/")[1])
+        installed = fixed[ore][index].built if index < len(fixed[ore]) else 0
+        row["installed_modules"] = installed
+        new = row["transform"]["built"] - installed
+        if new:
+            x, y = row["modules"][installed]["box"][:2]
+            banks.append(dict(row["transform"], x=x, y=y, product=ore.split("-")[0],
+                              built=new, spare=0))
+            additions.append(dict(row, modules=row["modules"][installed:]))
+    if banks:
+        export = query({"banks": banks})
+        occupied = check_export(additions, export)
+        export["owners"] = [row["owner"] for row in additions]
+        export["status"] = "partial review only"
+    return export, occupied
 
 
 def main():
@@ -336,6 +377,10 @@ def main():
     parser.add_argument("--prior", type=Path, help="Explicitly treat the prior model as installed")
     parser.add_argument("--cliff-explosives", action="store_true")
     parser.add_argument("--physical-budget", type=int, default=64)
+    parser.add_argument("--transfer", action="store_true", help="Review dedicated surface belts")
+    parser.add_argument("--trials", type=int, default=64)
+    parser.add_argument("--states", type=int, default=250000)
+    parser.add_argument("--overlay", type=Path, help="New local SVG for the transfer review")
     parser.add_argument("--preference", choices=PROFILES, default="balanced")
     for field in ("spm", "minutes", "budget", "feed", "coal", "sites"):
         parser.add_argument("--" + field, type=int, default=getattr(Request(), field))
@@ -349,11 +394,15 @@ def main():
             check(prior["validation"]["physically_placeable"], "Cannot lock an incomplete physical fit")
         prior = prior.get("model", prior)
     request = Request(**{k: args[k] for k in Request.__dataclass_fields__})
+    limits = Limits(args["trials"], args["states"]) if args["transfer"] or args["overlay"] else None
     result = integrate(args["map"], request, args["root"], prior,
-                       args["cliff_explosives"], args["physical_budget"])
+                       args["cliff_explosives"], args["physical_budget"], limits)
     with output.open("x", encoding="utf-8") as handle:
         json.dump(result, handle, indent=2, allow_nan=False)
         handle.write("\n")
+    if args["overlay"]:
+        with args["overlay"].open("x", encoding="utf-8") as handle:
+            handle.write(overlay(result))
 
 
 if __name__ == "__main__":

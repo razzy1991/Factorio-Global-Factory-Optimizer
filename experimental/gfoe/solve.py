@@ -106,7 +106,7 @@ def search(w, req, fixed, installed, top, low, method, stats, ranked=None):
     return best
 
 
-def solve(w, req, method="repair", prior=None, physical=None):
+def solve(w, req, method="repair", prior=None, physical=None, alternatives=None):
     check(method in METHODS, "Unknown strategy")
     check(physical is None or method == "exact", "Physical feedback requires enumeration")
     fixed = locks(w, prior)
@@ -126,7 +126,10 @@ def solve(w, req, method="repair", prior=None, physical=None):
         if ranked:
             # Keep the mathematical incumbent for partial review if every fit fails.
             fallback = fallback or best
-            best = next((item for item in sorted(ranked) if physical(*item)), None)
+            candidates = iter(sorted(ranked))
+            best = next((item for item in candidates if physical(*item)), None)
+            if best and alternatives:
+                alternatives(best, candidates)
         if not best and low == 1:
             best = fallback
         if best:

@@ -16,13 +16,13 @@ GUI:
 python -m http.server 8766 --bind 127.0.0.1 --directory experimental/gui
 ```
 
-Planning backend, from [PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11):
+Planning backend:
 
 ```powershell
 python -B -m experimental.gfoe.api
 ```
 
-Open <http://127.0.0.1:8766>. Without the backend, only demo mode works. After updating the files, reload with Ctrl+F5.
+Open <http://127.0.0.1:8766>. If the backend is not running, only demo mode works. After updating the files, reload with Ctrl+F5.
 
 ## Use
 

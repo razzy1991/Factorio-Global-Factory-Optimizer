@@ -28,3 +28,12 @@ export function visibleBounds(view, width, height) {
 }
 
 export const gridStep = (scale) => GRID_STEPS.find((step) => step * scale >= 48) ?? GRID_STEPS.at(-1);
+
+/** The extent of scanned land, or the full bounds if nothing was scanned. */
+export function knownBounds({ bounds, terrain }) {
+  const land = terrain.filter((t) => t.kind === "generated");
+  return land.reduce((b, t) => ({
+    min_x: Math.min(b.min_x, t.x), min_y: Math.min(b.min_y, t.y),
+    max_x: Math.max(b.max_x, t.x + t.width), max_y: Math.max(b.max_y, t.y + t.height),
+  }), land.length ? { min_x: Infinity, min_y: Infinity, max_x: -Infinity, max_y: -Infinity } : bounds);
+}

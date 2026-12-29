@@ -57,6 +57,15 @@ test("placements and districts must match one to one", () => {
   fails(broken("plan-complete", (p) => { p.placements.pop(); }), "placements", /science-1/);
 });
 
+test("a plan is partial if district materials do not balance, even with every site placed", () => {
+  const plan = load("plan-complete");
+  Object.assign(plan, { status: "partial" });
+  Object.assign(plan.districts, { complete: false, unmet: { "iron-plate": 3 } });
+  validatePlan(plan);
+  plan.status = "complete";
+  fails(() => validatePlan(plan), "status", /balance/);
+});
+
 test("a status that contradicts the content is refused", () => {
   fails(broken("plan-partial", (p) => { p.status = "complete"; }), "status", /mall-1/);
   fails(broken("plan-complete", (p) => { p.status = "partial"; }), "status");

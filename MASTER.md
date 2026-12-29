@@ -82,3 +82,12 @@ Benchmark: python -B -m experimental.gfoe benchmark --out repeat.json
 
 ## Review boundary
 Keep FRO and the smelter optimizer read-only. Default cliff protection applies. Further development and deployment require separate approval.
+
+## Graphical Preview 0.1 frontend (Claude Code) - 2026-12-29 (Review)
+
+[PR #12](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/12) · [Launch, use and limits](experimental/gui/README.md). A local web page for importing a map export, editing a v0.1 production request and reviewing proposed districts. Start `0467ca7`. All code is under `experimental/gui/`. Planners, backend and CI are unchanged.
+
+- Checked end to end against Codex's backend at `d4f93cb` ([PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11)) with both private captures. 200 varied requests were all accepted by the response checks: 39 complete, 26 partial and 135 infeasible. It needs PR #11 for real plans. Without it, only the labeled demo mode works.
+- All 94 frontend tests and the 81 existing Python tests passed. The frontend tests are not in CI.
+- Dragging the developed map (211,367 entries) kept the full 144 Hz at seven zoom levels.
+- Plans are nominal rates with estimated footprints. Nothing was checked in Factorio. Stop for Harry's review.

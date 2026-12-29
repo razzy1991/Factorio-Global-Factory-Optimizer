@@ -118,6 +118,7 @@ export function validatePlan(data) {
   if (data.status !== "infeasible" && !data.production.feasible) fail("status", `is ${data.status}, but production is not feasible`);
   if (data.status === "infeasible" && data.production.feasible) fail("status", "is infeasible, but production is feasible");
   if (data.status === "complete" && missing) fail("status", `is complete, but ${missing.id} is ${missing.status}`);
-  if (data.status === "partial" && !missing) fail("status", "is partial, but every district is placed");
+  if (data.status === "complete" && !data.districts.complete) fail("status", "is complete, but the district materials do not balance");
+  if (data.status === "partial" && !missing && data.districts.complete) fail("status", "is partial, but nothing is missing");
   return data;
 }

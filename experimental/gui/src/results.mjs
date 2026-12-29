@@ -9,12 +9,13 @@ const REASONS = {
 
 function outcome(plan) {
   const missing = plan.placements.filter((p) => p.status !== "placed").length, all = plan.placements.length;
-  const sites = missing ? `${missing} of ${all} districts have no site.` : "";
+  const gaps = [missing && `${missing} of ${all} districts have no site.`, !plan.districts.complete && "District materials do not balance."];
+  const sites = gaps[0] || "";
   if (plan.status === "infeasible") {
     const percent = formatRate(Math.floor(toNumber(plan.production.uniform_fraction) * 1000) / 10);
     return { title: "Infeasible", detail: `Declared limits allow ${percent}% of the requested rates. ${sites}`.trim() };
   }
-  if (plan.status === "partial") return { title: "Partial", detail: `Requested rates are feasible on paper, but ${sites}` };
+  if (plan.status === "partial") return { title: "Partial", detail: `Requested rates are feasible on paper. ${gaps.filter(Boolean).join(" ")}` };
   return { title: "Complete", detail: "Requested rates are feasible on paper, and every new district has an estimated site." };
 }
 

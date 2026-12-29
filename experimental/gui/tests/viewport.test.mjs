@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fitBounds, gridStep, MAX_SCALE, MIN_SCALE, panBy, screenToWorld, visibleBounds, worldToScreen, zoomAt } from "../src/viewport.mjs";
+import { fitBounds, gridStep, knownBounds, MAX_SCALE, MIN_SCALE, panBy, screenToWorld, visibleBounds, worldToScreen, zoomAt } from "../src/viewport.mjs";
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
@@ -61,4 +61,12 @@ test("grid lines never get closer than 48 pixels and use chunk steps", () => {
   assert.equal(gridStep(8), 8);
   assert.equal(gridStep(2), 32);
   for (const scale of [0.05, 0.3, 1, 5, 40]) assert.ok(gridStep(scale) * scale >= 48);
+});
+
+test("fit-to-map frames the scanned land, not the empty part of the export", () => {
+  const bounds = { min_x: -2000, min_y: -2000, max_x: 2000, max_y: 2000 };
+  const terrain = [{ kind: "generated", x: -64, y: 0, width: 32, height: 32 }, { kind: "generated", x: 32, y: 64, width: 32, height: 32 },
+    { kind: "tree", x: 900, y: 900, width: 8, height: 8 }];
+  assert.deepEqual(knownBounds({ bounds, terrain }), { min_x: -64, min_y: 0, max_x: 64, max_y: 96 });
+  assert.deepEqual(knownBounds({ bounds, terrain: [] }), bounds);
 });

@@ -18,6 +18,16 @@ test("a plan just short of its targets is never rounded up to 100%", () => {
   assert.match(describePlan(plan).outcome.detail, /99\.9%/);
 });
 
+test("a partial plan with every site placed explains the material gap", () => {
+  const plan = load("complete");
+  plan.status = "partial";
+  Object.assign(plan.districts, { complete: false, unmet: { "iron-plate": 3 } });
+  const view = describePlan(plan);
+  assert.match(view.outcome.detail, /materials do not balance/i);
+  assert.doesNotMatch(view.outcome.detail, /undefined|but \.?$/);
+  assert.ok(view.shortages.some((s) => s.item === "iron-plate" && s.missing === "3"));
+});
+
 test("no outcome claims verified construction or sustained output", () => {
   for (const name of ["complete", "partial", "infeasible"]) {
     const { outcome } = describePlan(load(name));

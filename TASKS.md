@@ -40,4 +40,4 @@ Complements Codex's backend in [PR #11](https://github.com/razzy1991/Factorio-Gl
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Graphical Preview 0.1 frontend | Claude Code | Working | claude/gui-prototype-v01 | experimental/gui/ only, plus this section and one in MASTER.md | Build against the contract published at `a66bb69`. Start: `0467ca7` (merged #8 and #10) |
+| Graphical Preview 0.1 frontend | Claude Code | Review | claude/gui-prototype-v01 | experimental/gui/ only, plus this section and one in MASTER.md | Harry reviews [PR #12](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/12). Checked against the backend at `d4f93cb`. Start: `0467ca7` (merged #8 and #10) |

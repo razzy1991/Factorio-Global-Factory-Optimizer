@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>GFOE map drawing benchmark</title>
+<style>
+  body { margin: 0; background: #17181a; color: #e4e2dc; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 70vh; }
+  pre { padding: 0 16px; }
+</style>
+<canvas id="map"></canvas>
+<pre id="out">Running. Keep this tab in front…</pre>
+<script type="module">
+  // Synthetic entities, real renderer. Open /tests/bench.html while the GUI is being served.
+  import { buildRasters } from "../src/raster.mjs";
+  import { createRenderer } from "../src/renderer.mjs";
+  import { fitBounds, panBy, zoomAt } from "../src/viewport.mjs";
+
+  const canvas = document.getElementById("map"), frame = () => new Promise(requestAnimationFrame);
+  const layers = new Set(["terrain", "resources", "structures", "districts", "labels", "grid"]);
+  const placements = Array.from({ length: 12 }, (_, i) => ({ id: `district-${i + 1}`, status: "placed", x: 20 + 60 * (i % 4), y: 20 + 60 * Math.floor(i / 4), width: 50, height: 40 }));
+
+  /** Half ore, half structures, packed so that all of them fit in view at once. */
+  function synthetic(entities) {
+    const side = Math.ceil(Math.sqrt(entities * 2)), resources = [], structures = [];
+    for (let i = 0; i < entities; i++) {
+      const x = (i * 2) % (side - side % 2), y = Math.floor(i * 2 / (side - side % 2));
+      if (i % 2) resources.push({ x, y, name: "iron-ore", amount: 100 });
+      else structures.push({ x, y, width: 1, height: 1, kind: "structures", name: "pipe" });
+    }
+    return { bounds: { min_x: 0, min_y: 0, max_x: side, max_y: side }, terrain: [{ x: 0, y: 0, width: side, height: side, kind: "generated" }], resources, structures };
+  }
+  const at = (list, q) => [...list].sort((a, b) => a - b)[Math.floor(q * (list.length - 1))].toFixed(1);
+
+  async function measure(entities) {
+    const renderer = createRenderer(canvas), map = synthetic(entities), start = performance.now();
+    renderer.resize();
+    renderer.setMap(map, buildRasters(map));
+    const prepare = performance.now() - start, draws = [], gaps = [];
+    let view = fitBounds(map.bounds, canvas.clientWidth, canvas.clientHeight);
+    const step = (i) => {
+      view = i % 2 ? panBy(view, Math.sin(i / 9) * 6, 2) : zoomAt(view, 400, 250, i % 40 < 20 ? 1.01 : 1 / 1.01);
+      renderer.draw({ view, layers, placements, selected: null });
+    };
+    for (let i = 0; i < 60; i++) {
+      const before = performance.now();
+      step(i);
+      draws.push(performance.now() - before);
+    }
+    // The frame test stops after 3 seconds, because the browser holds back repaints in a covered window.
+    let last = await frame();
+    for (let i = 0, end = last + 3000; i < 120 && last < end; i++) {
+      step(i);
+      const now = await frame();
+      gaps.push(now - last);
+      last = now;
+    }
+    return { entities, scale: view.scale.toFixed(2), prepare_ms: prepare.toFixed(0), draw_median_ms: at(draws, .5), draw_p95_ms: at(draws, .95), frame_median_ms: at(gaps, .5), frame_p95_ms: at(gaps, .95) };
+  }
+
+  const results = [];
+  for (const n of [1000, 10000, 50000, 200000]) results.push(await measure(n));
+  window.results = results;
+  document.getElementById("out").textContent = results.map((r) => Object.entries(r).map(([k, v]) => `${k} ${v}`).join("   ")).join("\n")
+    + (results.every((r) => r.frame_p95_ms > 500) ? "\n\nEvery size had long pauses between frames. The browser is probably holding repaints back. Uncover this window and reload." : "");
+</script>

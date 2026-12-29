@@ -1,8 +1,12 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · Claude Code fresh-clone test trial (in review)
+## Current - 2026-12-29 · fresh-clone test trial finished (in review)
 
-[PR #6](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/6), from `5521197`. Synthetic counterparts of the 12 private-input tests run in a fresh clone: 24 passed, 12 original tests skipped with a reason. With the private inputs all 36 passed. Nine counterparts give full coverage and three (`both_maps`, `feedback_and_partial`, `cliff_opt_in`) partial, because a scripted adapter stands in for `physical.cjs` and the pinned releases. Not tested in Factorio. Stop for Harry's review.
+[PR #6](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/6) (Claude Code) was merged. PR #5 (Codex) was not merged. A synthetic test now fails if `locks()` stops checking `fixture_sha256`: it uses the same dataset name with different replay contents, and was seen to fail with the check removed. All 37 GFOE tests passed with the private inputs, none skipped. No production code changes. Stop for Harry's review.
+
+## Previous checkpoint - 2026-12-29 · Claude Code fresh-clone test trial
+
+[PR #6](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/6), from `5521197`. Synthetic counterparts of the 12 private-input tests run in a fresh clone: 24 passed, 12 original tests skipped with a reason. With the private inputs all 36 passed. Nine counterparts give full coverage and three (`both_maps`, `feedback_and_partial`, `cliff_opt_in`) partial, because a scripted adapter stands in for `physical.cjs` and the pinned releases. Not tested in Factorio.
 
 ## Previous checkpoint - 2026-12-29 · ore routing trial finished
 

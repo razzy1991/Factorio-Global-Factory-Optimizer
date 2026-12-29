@@ -5,8 +5,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 ## Active
 
 | Task | Owner | Status | Branch | Files or area | Next step |
-|---|---|---|---|---|---|
-| Run the GUI tests in CI | Claude Code | Review | claude/gui-tests-ci | .github/workflows/tests.yml, plus notes on it in experimental/gui/README.md and MASTER.md | Harry reviews [PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). Start: `54346e6` (merged #11 and #12) |
+| Ore patch targeting | Codex | Working | codex/ore-patch-targeting | GFOE placement, API fields, tests and handoff | Start `5b3ff6a`. Reproduce both plate cases and measure science logistics. |
 | Graphical Preview 0.1 backend | Codex | Review | codex/integrated-planner-v01 | experimental/gfoe, district integration, backend tests, CI, backend report | Harry reviews [draft PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11) and [verified backend results](GFOE_GRAPHICAL_PREVIEW_V0.1_BACKEND_REPORT.md). Start `0467ca7` (merged #8 and #10). |
 
 ### Graphical Preview 0.1 backend coordination

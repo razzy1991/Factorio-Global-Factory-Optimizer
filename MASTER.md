@@ -1,6 +1,14 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · Graphical Preview 0.1 backend (Review)
+## Current - 2026-12-29 · Ore patch targeting (Review)
+
+[Draft PR #14](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/14) from `5b3ff6a`, tested at `8868b7d`. Both 900/min plate cases failed on main and now put both smelters closer to their own ore. Replay with `python -B -m unittest experimental.gfoe.test_preview.OreTests`.
+
+At 60/min each automation and logistic science, the first map improved from 187,466.05 to 105,001.88 item-tiles/min (43.99%). Both layouts use the same sum of link rate times Euclidean center distance, using the nearest matching patch for ore and excluding unmapped final targets. The [API notes](experimental/gfoe/API.md) describe provisional assignments and the one-minute stock screen. Mining throughput, delivery and in-game operation remain unverified.
+
+All 107 Python tests passed with both private exports and a temporary LF copy of the pinned Smelter release. All 94 GUI tests passed. Stop for Harry's review.
+
+## Previous checkpoint - 2026-12-29 · Graphical Preview 0.1 backend (merged)
 
 [Draft PR #11](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/11) · [Backend report and replay](GFOE_GRAPHICAL_PREVIEW_V0.1_BACKEND_REPORT.md) · [Shared API](experimental/gfoe/API.md). Codex from `0467ca7`, verified at `ceb2b1d`. Run `python -B -m experimental.gfoe.api` on localhost port 8765. Claude Code owns the frontend separately.
 

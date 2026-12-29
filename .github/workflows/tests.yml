@@ -7,6 +7,17 @@ permissions:
   contents: read
 
 jobs:
+  game-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r experimental/game_data/requirements.txt
+      - run: python -B -m unittest -v experimental.game_data.test_game_data
+
   fresh-clone:
     runs-on: ubuntu-latest
     timeout-minutes: 10

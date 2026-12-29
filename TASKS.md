@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Close the fresh-clone test trial | Claude Code | Review | claude/close-fresh-clone-trial | TASKS.md, MASTER.md, one synthetic test | Harry reviews PR #7. Start: `57688b4` |
+| Production Planner v0.1 (solo) | Codex | Review | codex/production-district-v01 | experimental/gfoe production planner, tests, CI, report, TASKS.md, MASTER.md | Harry reviews the idle capacity correction from `47d8b8e` in [PR #8](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/8) and [results](GFOE_PRODUCTION_V0.1_REPORT.md). Start: `67ee79f` |
 
 ## Not started
 

@@ -26,6 +26,87 @@ def rect(x, y, width=17, height=19):
     return dict(x=x, y=y, width=width, height=height)
 
 
+PLATES = {"iron-plate": 900, "copper-plate": 900}
+SCIENCE = {"automation-science-pack": 60, "logistic-science-pack": 60}
+PATCHES = {"iron-ore": [-400, 200], "copper-ore": [-100, 480]}
+
+
+def ore_plan(patches=PATCHES, targets=PLATES, sizes=None, iron_limit=900):
+    raw = bridge(1024)
+    raw["bounds"] = dict(left_top=dict(x=-512, y=-512), right_bottom=dict(x=512, y=512))
+    for chunk in raw["generated_chunks"]:
+        chunk["x"] -= 16
+        chunk["y"] -= 16
+    for name, centers in patches.items():
+        for x in centers:
+            half = (sizes or {}).get(x, 30) // 2
+            raw["resources"].extend(dict(name=name, x=x+i+0.5, y=j+0.5, amount=10)
+                                    for i in range(-half, half) for j in range(-half, half))
+    production = dict(request(), targets=targets, raw_limits={"iron-ore": iron_limit, "copper-ore": 900})
+    return integrated_plan(dict(map=raw, production_request=production))
+
+
+def centers(plan):
+    return {p["id"]: (p["x"] + p["width"]/2, p["y"] + p["height"]/2) for p in plan["placements"]}
+
+
+def haul(links, sites):
+    """Items/min times Euclidean tiles. External output has no location."""
+    total = 0
+    for link in links:
+        if link["to"] == "target":
+            continue
+        end = sites[link["to"]]
+        if link["from"] == "supply":
+            distance = min(math.dist((x, 0), end) for x in PATCHES[link["item"]])
+        else:
+            distance = math.dist(sites[link["from"]], end)
+        total += link["rate"] * distance
+    return total
+
+
+class OreTests(unittest.TestCase):
+    def test_plate_sites(self):
+        for patches in (PATCHES, {"iron-ore": [-350, 350], "copper-ore": [0]}):
+            with self.subTest(patches=patches):
+                plan = ore_plan(patches)
+                self.assertEqual(plan["status"], "complete")
+                for link in plan["districts"]["links"]:
+                    if link["from"] != "supply":
+                        continue
+                    point = centers(plan)[link["to"]]
+                    own = patches[link["item"]]
+                    other = next(xs for name, xs in patches.items() if name != link["item"])
+                    self.assertLess(min(math.dist(point, (x, 0)) for x in own),
+                                    min(math.dist(point, (x, 0)) for x in other))
+
+    def test_science_haul(self):
+        plan = ore_plan(targets=SCIENCE)
+        self.assertEqual(plan["status"], "complete")
+        links = plan["districts"]["links"]
+        # Measured on 5b3ff6a with this request and map.
+        baseline = {"science-1": (0, 0), "processing-2": (-51.5, -40.5), "processing-1": (94.5, -0.5)}
+        self.assertAlmostEqual(haul(links, baseline), 187466.05142412853)
+        self.assertLessEqual(haul(links, centers(plan)), haul(links, baseline))
+        self.assertEqual(plan["placements"], ore_plan(targets=SCIENCE)["placements"])
+        for site in plan["placements"]:
+            self.assertEqual(len(site["reason"].splitlines()), 1)
+            if site["id"].startswith("processing"):
+                patch = site["assigned_patch"]
+                self.assertIn(patch["x"], PATCHES[patch["name"]])
+                self.assertEqual(patch["y"], 0)
+                point = centers(plan)[site["id"]]
+                self.assertEqual(math.dist(point, (patch["x"], 0)),
+                                 min(math.dist(point, (x, 0)) for x in PATCHES[patch["name"]]))
+
+    def test_small_near_patch_and_insufficient_declared_supply(self):
+        plan = ore_plan(sizes={200: 2}, iron_limit=400)
+        self.assertEqual(plan["status"], "infeasible")
+        iron = next(p for p in plan["placements"] if p["assigned_patch"]["name"] == "iron-ore")
+        self.assertEqual(iron["assigned_patch"]["x"], -400)
+        self.assertIn("unverified", iron["reason"])
+
+
 class PreviewTests(unittest.TestCase):
     def checked(self, raw, production=None, **options):
         result = integrated_plan(dict(map=raw, production_request=production or request(), options=options))

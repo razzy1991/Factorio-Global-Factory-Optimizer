@@ -1,4 +1,4 @@
-"""Review-only ordinary belts between pinned wagon outputs and catalog 0 inlets."""
+"""Dedicated ordinary belts between pinned wagon outputs and catalog 0 inlets."""
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from hashlib import sha256
@@ -8,9 +8,12 @@ from math import ceil, floor
 from time import perf_counter
 from xml.sax.saxutils import escape
 
+from .connectors import connector_groups
 from .extract import occupancy, pad
 from .model import ENTITIES, LINE, ORES, PROFILES, RATIO, SCALE, check, overlaps, allocate
 
+REACH = 5  # base underground-belt, center to center
+PAIR_COST = 8  # planning units, including both mouths
 STEPS = ((0, -1), (1, 0), (0, 1), (-1, 0))
 
 
@@ -97,7 +100,7 @@ def endpoints(rows, services, export, q):
 
 class Grid:
     """Keep capture exclusions separate from proposal clearances and hard shapes."""
-    def __init__(self, world, data):
+    def __init__(self, world, data, underground=False):
         self.radius = world.radius
         self.revision = (world.digest, world.cliff_explosives)
         self.obstacles = world.obstacles
@@ -106,6 +109,16 @@ class Grid:
             m["cliffs"] = []
         mask = occupancy(m, {"sites": []}, {"entities": []})
         self.free = [int(s, 16) for s in mask["free_hex"]]
+        self.below = self.free
+        self.existing = set()
+        if underground:
+            # Only relax the capture padding and footprints of surface belts.
+            structures = [e for e in m["structures"] if e.get("type") != "transport-belt"]
+            below = occupancy(dict(m, structures=structures), {"sites": []}, {"entities": []})
+            self.below = [int(s, 16) for s in below["free_hex"]]
+            for e in structures + list(m["entity_ghosts"]):
+                if e.get("ghost_name", e.get("name")) == "underground-belt":
+                    self.existing.add((floor(e["x"]), floor(e["y"])))
         self.hard = set()
         self.reserved = defaultdict(set)
         self.belts = set()
@@ -118,6 +131,8 @@ class Grid:
             x, y = pos["x"], pos["y"]
             name = e["name"]
             owner = e.get("group")
+            if name == "underground-belt":
+                self.existing.add((floor(x), floor(y)))
             if "rail" in name or name == "train-stop":
                 self.hard.update(cells(pad((x, y, x, y), 6)))
                 continue
@@ -147,12 +162,17 @@ class Grid:
 
 
 class Snapshot:
-    def __init__(self, grid, rows, ports):
+    def __init__(self, grid, rows, ports, export=None):
         self.grid = grid
         self.ports = {p.id: p for p in ports}
         check(len(self.ports) == len(ports), "Duplicate port")
         self.revision = (grid.revision, tuple((r["owner"], tuple(r["box"]),
                          tuple(sorted(r["transform"].items()))) for r in rows), tuple(ports))
+        self.existing = set(grid.existing)
+        if export:
+            for e in export["construction"]["entities"]:
+                if e["name"] == "underground-belt":
+                    self.existing.add(tuple(floor(e["position"][k]) for k in ("x", "y")))
         self.locked = set()
         self.belts = set(grid.belts)
         for row in rows:
@@ -170,6 +190,18 @@ class Snapshot:
                 path = ()
             self.approaches[p.id] = path
             self.locked.update(path)
+
+    def tunnel(self, p):
+        g = self.grid
+        x, y = p[0]+g.radius, p[1]+g.radius
+        return (0 <= x < 2*g.radius and 0 <= y < 2*g.radius and
+                g.below[y] >> x & 1 and p not in g.hard and
+                p not in g.reserved and p not in self.locked)
+
+    def isolated(self, p, d):
+        dx, dy = STEPS[d//4]
+        return all((p[0]+dx*i, p[1]+dy*i) not in self.existing
+                   for i in range(-REACH, REACH+1))
 
     def available(self, cell, allowed, occupied, seams=()):
         if cell in occupied or not self.grid.clear(cell):
@@ -189,9 +221,23 @@ class Route:
     tiles: tuple
     revision: tuple
 
+    @property
+    def pairs(self):
+        return [i for i, (a,b) in enumerate(zip(self.tiles, self.tiles[1:]))
+                if distance(a,b) > 1]
+
+    @property
+    def length(self):
+        return 1 + sum(distance(a,b) for a,b in zip(self.tiles, self.tiles[1:]))
+
+    @property
+    def build(self):
+        return len(self.tiles) + (PAIR_COST-2)*len(self.pairs)
+
 
 def check_transfer(snapshot, routes):
     """Replay stored directions, including both seams, independently of A*."""
+    tunnels = set()
     used = set()
     occupied = set()
     for route in routes:
@@ -215,8 +261,28 @@ def check_transfer(snapshot, routes):
         indices = {cell: i for i, cell in enumerate(path)}
         for i, (x, y, d) in enumerate(route.tiles):
             p = (x, y)
-            check(d in range(0, 16, 4) and step(p, d) ==
-                  (path[i+1] if i+1 < len(path) else b.belt), "Invalid belt direction")
+            target = path[i+1] if i+1 < len(path) else b.belt
+            check(d in range(0, 16, 4), "Invalid belt direction")
+            span = distance(p, target)
+            if span > 1:
+                check(2 <= span <= REACH and 0 < i < len(path)-2 and
+                      route.tiles[i-1][2] == route.tiles[i+1][2] == d and
+                      step(path[i-1], d) == p and step(target, d) == path[i+2],
+                      "Invalid underground reach or direction")
+                check(snapshot.isolated(p,d) and snapshot.isolated(target,d),
+                      "Existing underground interference")
+                for j in range(span+1):
+                    key = (p, d%8)
+                    check(key not in tunnels, "Overlapping underground pairs")
+                    tunnels.add(key)
+                    if 0 < j < span:
+                        check(snapshot.tunnel(p), "Protected underground span")
+                    if j < span:
+                        p = step(p,d)
+                check(p == target, "Misaligned underground pair")
+                p = (x,y)
+            else:
+                check(step(p,d) == target, "Invalid belt direction")
             check(snapshot.available(p, allowed, occupied, (a.belt, b.belt)),
                   "Collision or neighboring feed")
             for direction in range(0, 16, 4):
@@ -245,23 +311,63 @@ def route(snapshot, a, b, occupied, limits):
     src, dst = end[-1], start[-1]
     if src == dst or set(start) & set(end):
         return None, "overlapping approaches"
-    first = (src, b.normal)
+    mixed = limits.underground
+    walk_start = limits.expanded
+    if mixed:
+        # An enclosed wagon pocket cannot reach even the inlet's outer
+        # neighbor. Relax direction, reach and belt occupancy for this test.
+        pocket = {dst}
+        stack = [dst]
+        while stack and len(pocket) <= 32:
+            if limits.expanded >= limits.states:
+                return None, "state budget exhausted"
+            if limits.expanded - walk_start >= limits.walk_states:
+                return None, "walk budget exhausted"
+            limits.expanded += 1
+            u = stack.pop()
+            if distance(u,src) <= 1:
+                break
+            for d in range(0,16,4):
+                c = step(u,d)
+                if c not in pocket and snapshot.tunnel(c):
+                    pocket.add(c)
+                    stack.append(c)
+        else:
+            if not stack:
+                return None, "enclosed wagon approach"
+    first = (src, b.normal, False)
+    settled = set()
+    available = {}
+
+    def open_cell(c):
+        if c not in available:
+            available[c] = snapshot.available(c, (), occupied)
+        return available[c]
+
     queue = [(distance(src, dst), 0, first)]
     costs = {first: 0}
     parent = {}
     while queue:
         _, negative, state = heappop(queue)
-        p, heading = state
+        p, heading, straight = state
         n = -negative
         if costs[state] != n:
             continue
+        # Keep the cheapest surface arrival and separate forced tunnel
+        # arrivals. A different heading might expose another jump.
+        if mixed and not straight:
+            if p in settled:
+                continue
+            settled.add(p)
         if limits.expanded >= limits.states:
             return None, "state budget exhausted"
+        if mixed and limits.expanded - walk_start >= limits.walk_states:
+            return None, "walk budget exhausted"
         limits.expanded += 1
         if p == dst:
             path = []
             while state != first:
-                cell, direction = state
+                cell, direction, _ = state
                 path.append((*cell, (direction+8)%16))
                 state = parent[state]
             tiles = (tuple((*c, a.normal) for c in start[:-1]) +
@@ -273,21 +379,38 @@ def route(snapshot, a, b, occupied, limits):
             except ValueError as error:
                 return None, str(error)
             return result, None
-        turns = (heading,) if state == first and len(end) == 1 else (
+        if mixed and not straight and state != first and p not in allowed:
+            # Backwards: p is the exit. Jump only across an obstruction.
+            cell = p
+            blocked = False
+            for span in range(1, REACH+1):
+                cell = step(cell, heading)
+                if not snapshot.tunnel(cell):
+                    break
+                if not open_cell(cell):
+                    blocked = True
+                elif blocked and snapshot.isolated(p, heading) and snapshot.isolated(cell, heading):
+                    nxt = cell, heading, True
+                    cost = n + span + PAIR_COST - (span+1)
+                    if cost < costs.get(nxt, float("inf")):
+                        costs[nxt] = cost
+                        parent[nxt] = state
+                        heappush(queue, (cost+distance(cell,dst), -cost, nxt))
+        turns = (heading,) if straight or state == first and len(end) == 1 else (
             heading, (heading+4)%16, (heading-4)%16)
         for d in turns:
             cell = step(p, d)
             if cell == dst and (d == a.normal or len(start) == 1 and d != (a.normal+8)%16):
                 continue
-            if cell != dst and not snapshot.available(cell, set(), occupied):
+            if cell != dst and (cell in settled or not open_cell(cell)):
                 continue
-            nxt = cell, d
+            nxt = cell, d, False
             if costs.get(nxt, n+2) <= n+1:
                 continue
             costs[nxt] = n+1
             parent[nxt] = state
             heappush(queue, (n+1+distance(cell, dst), -n-1, nxt))
-    return None, "no surface walk"
+    return None, "no mixed walk" if mixed else "no surface walk"
 
 
 @dataclass
@@ -296,9 +419,11 @@ class Limits:
     states: int = 250000
     expanded: int = 0
     attempted: int = 0
+    underground: bool = False
+    walk_states: int = 45000
 
     def __post_init__(self):
-        check(self.trials >= 0 and self.states >= 0, "Negative transfer budget")
+        check(self.trials >= 0 and self.states >= 0 and self.walk_states >= 0, "Negative transfer budget")
 
 
 def assignments(snapshot):
@@ -347,8 +472,8 @@ def costs(world, request, key, rows, snapshot, routes):
     for r in routes:
         b = snapshot.ports[r.sink]
         estimated = ceil(distance(world.hubs[b.item], b.anchor))
-        build += len(r.tiles) - (0 if b.installed else estimated)
-        haul += (len(r.tiles)-estimated)*r.flow
+        build += r.build - (0 if b.installed else estimated)
+        haul += (r.length-estimated)*r.flow
     weight, penalty = PROFILES[request.preference]
     missing = sum(not any(row["transform"]["spare"] for row in rows if row["ore"] == ore)
                   for ore in ORES)
@@ -365,7 +490,9 @@ def describe(snapshot, route):
     return dict(source=a.id, sink=b.id, item=b.item, service=a.service,
                 status="checked local geometry", nominal_per_min=min(a.capacity, b.capacity),
                 dependencies=[a.owner, b.owner], flow_per_min=route.flow,
-                prototype="transport-belt", tiles=route.tiles, length=len(route.tiles),
+                prototype="transport-belt", tiles=route.tiles, length=route.length,
+                surface=len(route.tiles)-2*len(route.pairs), pair_indices=route.pairs,
+                build_units=route.build,
                 grants={p.id: snapshot.approaches[p.id] for p in (a,b)}, preparation=prep)
 
 
@@ -373,9 +500,10 @@ class Coordinator:
     def __init__(self, world, data, services, request, limits):
         self.world = world
         start = perf_counter()
-        self.grid = Grid(world, data)
+        self.grid = Grid(world, data, limits.underground)
         self.index_ms = round((perf_counter()-start)*1000, 1)
         self.routing_ms = 0
+        self.station = data["plan"]
         self.services = services
         self.request = request
         self.limits = limits
@@ -394,7 +522,7 @@ class Coordinator:
                     for service, rate in allocate(self.world, self.request, ore, q*RATIO[ore])[0].items()
                     if rate}
         ports = endpoints(rows, selected, export, q)
-        snapshot = Snapshot(self.grid, rows, ports)
+        snapshot = Snapshot(self.grid, rows, ports, export)
         choices, reasons = assignments(snapshot)
         demands = {p.id for p in ports if p.kind == "input"}
         if self.best is None:
@@ -404,6 +532,7 @@ class Coordinator:
             self.best = (snapshot, rows, export, [], amounts, old, revised, errors)
         failed = set()
         tried = set()
+        timeouts = set()
         for choice in choices:
             if self.exhausted():
                 break
@@ -430,15 +559,29 @@ class Coordinator:
                         else:
                             self.hits += 1
                     if not cached:
+                        # An identical bounded search is deterministic. Never
+                        # carry a timeout to a new layout or reservation set.
+                        scope = a.id, b.id, tuple(r.tiles for r in routes)
+                        if scope in timeouts:
+                            errors[b.id] = "walk budget exhausted (same reservations)"
+                            continue
                         candidate, error = route(snapshot, a, b, occupied, self.limits)
                         if error:
                             errors[b.id] = error
-                            if not occupied and error in ("no surface walk", "approach collision"):
+                            if error == "walk budget exhausted":
+                                timeouts.add(scope)
+                            if error == "enclosed wagon approach":
+                                failed.add((a,b))
+                            if not occupied and error in ("no surface walk", "no mixed walk", "approach collision"):
                                 failed.add((a,b))
                             continue
                         self.cache[a,b] = candidate.tiles
+                    try:
+                        occupied = check_transfer(snapshot, routes + [candidate])
+                    except ValueError as error:
+                        errors[b.id] = str(error)
+                        continue
                     routes.append(candidate)
-                    occupied = check_transfer(snapshot, routes)
                 self.log.append(dict(ranks=key[-2:], assignment=[(a.id,b.id) for a,b in order],
                                      failures=errors, expanded=self.limits.expanded))
                 amounts = quantities(snapshot, routes, q)
@@ -460,7 +603,7 @@ class Coordinator:
         return self.limits.attempted >= self.limits.trials or self.limits.expanded >= self.limits.states
 
     def review(self):
-        result = dict(format="gfoe-transfer-0.3", limits=asdict(self.limits),
+        result = dict(format="gfoe-transfer-0.3.1", connector_groups=[], limits=asdict(self.limits),
                       runtime_ms=dict(index=self.index_ms, routing=round(self.routing_ms, 1)),
                       cache_hits=self.hits, skipped=self.skipped, skipped_fits=self.skipped_fits,
                       attempts=self.log,
@@ -468,7 +611,7 @@ class Coordinator:
                       routes=[], conditional_spm=0, verified_delivery_spm=None, sustained_spm=None)
         if self.best:
             snapshot, rows, export, routes, amounts, old, revised, errors = self.best
-            check_transfer(snapshot, routes)
+            result["connector_groups"] = connector_groups(snapshot, routes, self.station, export)
             result.update(amounts, districts=rows, partial_export=export,
                           missing_legs_cost="retain v0.2 estimates",
                           revision=sha256(repr(snapshot.revision).encode()).hexdigest(),
@@ -499,6 +642,11 @@ def overlay(review):
         color = colors[route["item"]]
         label = f"{route['source']} to {route['sink']} · {route['length']} tiles"
         parts.append(f'<g stroke="{color}" stroke-width=".2"><title>{label}</title>')
+        for i in route["pair_indices"]:
+            x,y,_ = route["tiles"][i]
+            u,v,_ = route["tiles"][i+1]
+            parts.append(f'<path d="M{x+.5} {y+.5}L{u+.5} {v+.5}" stroke="white" '
+                         'stroke-width=".7" stroke-dasharray=".6 .4"/>')
         for x, y, d in route["tiles"]:
             parts.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="{color}"/>')
             parts.append(f'<path transform="translate({x+.5} {y+.5}) rotate({d*22.5})" '

@@ -333,7 +333,7 @@ def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64, tra
                        "coordination_and_fit": round((elapsed-rail_done)*1000, 1)}}
     if transfer:
         review = coordinator.review() if coordinator else dict(
-            format="gfoe-transfer-0.3", termination="no fitted pair", routes=[], conditional_spm=0)
+            format="gfoe-transfer-0.3.1", connector_groups=[], termination="no fitted pair", routes=[], conditional_spm=0)
         review.update(requested_spm=request.spm, modeled_spm=model["spm"],
                       selected_circuits_clear=result["validation"]["selected_circuits_clear"],
                       network_clear=result["validation"]["network_clear"],
@@ -342,6 +342,8 @@ def integrate(name, request, root=ROOT, prior=None, cliffs=False, budget=64, tra
             review["termination"] = "physical budget exhausted"
         for route in review["routes"]:
             route["upstream_blocked"] = route["service"] in blocked
+        for group in review["connector_groups"]:
+            group["upstream_blocked"] = group["service"] in blocked
         result["transfer"] = review
     return result
 
@@ -377,8 +379,10 @@ def main():
     parser.add_argument("--prior", type=Path, help="Explicitly treat the prior model as installed")
     parser.add_argument("--cliff-explosives", action="store_true")
     parser.add_argument("--physical-budget", type=int, default=64)
+    parser.add_argument("--underground", action="store_true", help="Review mixed ordinary belts")
     parser.add_argument("--transfer", action="store_true", help="Review dedicated surface belts")
     parser.add_argument("--trials", type=int, default=64)
+    parser.add_argument("--walk-states", type=int, default=Limits.walk_states)
     parser.add_argument("--states", type=int, default=250000)
     parser.add_argument("--overlay", type=Path, help="New local SVG for the transfer review")
     parser.add_argument("--preference", choices=PROFILES, default="balanced")
@@ -394,7 +398,10 @@ def main():
             check(prior["validation"]["physically_placeable"], "Cannot lock an incomplete physical fit")
         prior = prior.get("model", prior)
     request = Request(**{k: args[k] for k in Request.__dataclass_fields__})
-    limits = Limits(args["trials"], args["states"]) if args["transfer"] or args["overlay"] else None
+    limits = None
+    if args["transfer"] or args["overlay"] or args["underground"]:
+        limits = Limits(args["trials"], args["states"], underground=args["underground"],
+                        walk_states=args["walk_states"])
     result = integrate(args["map"], request, args["root"], prior,
                        args["cliff_explosives"], args["physical_budget"], limits)
     with output.open("x", encoding="utf-8") as handle:

@@ -1,6 +1,13 @@
 ﻿# GFOE - Current handoff
 
-## Status - 2026-12-29 · v0.3 Pass 2 physical distribution
+## Status - 2026-12-29 · v0.3.1 belt connectivity and construction export
+
+[Comparison and replay](GFOE_V0.3.1_REPORT.md). All 23 tests passed. Five cases in both modes reproduced twice apart from timing. Use `--underground` for mixed routing or `--transfer` for surface only. Checked connector groups include Construction v1 and blueprint strings. Keep private outputs local.
+
+- Mixed routing connected 11/15 versus 9/15. Both developed defaults reached three local connections with one underground iron crossing each. Restricted copper stayed at 623 tiles. Both lightly built cases still exhausted the budget with only copper connected and both ore services blocked.
+- Stop for review. In-game import, material delivery and sustained operation remain unverified. No save or sibling optimizer changes.
+
+## Previous checkpoint - v0.3 Pass 2 physical distribution
 
 [Report and replay instructions](GFOE_V0.3_REPORT.md). The opt-in transfer review checks dedicated surface belts and preserves the v0.2 fit and smelter-only export. All 19 tests passed. Seven cases reproduced twice apart from timing.
 

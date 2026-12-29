@@ -18,6 +18,8 @@ def grid():
     g.radius = 16
     g.revision = "test"
     g.free = [(1 << 32)-1]*32
+    g.below = g.free
+    g.existing = set()
     g.hard = set()
     g.reserved = {}
     g.belts = set()
@@ -134,3 +136,12 @@ class Transfer(unittest.TestCase):
                 self.assertFalse(g.clear(cell))
             self.assertEqual(bool(g.clear((2,2))), enabled)
             self.assertTrue(g.clear((10,10)) and g.clear((11,11)))
+        m["structures"] = [dict(type="transport-belt", box=[14,14,15,15]),
+                           dict(name="underground-belt", type="underground-belt",
+                                x=20.5, y=20.5, box=[20,20,21,21])]
+        mixed = Snapshot(Grid(world, data, underground=True), [], [])
+        self.assertTrue(mixed.tunnel((14,14)))
+        self.assertFalse(mixed.grid.clear((14,14)))
+        self.assertFalse(mixed.isolated((15,20),4))
+        for p in [(1,1),(-1,0),(6,6),(20,20)]:
+            self.assertFalse(mixed.tunnel(p))

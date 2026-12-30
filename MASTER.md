@@ -1,6 +1,18 @@
 ﻿# GFOE - Current handoff
 
-## Current · Application Usability & Planning Workflow (Milestone 2.1 review)
+## Current · Production-Driven Planning Engine (Milestone 3A review)
+
+[Draft PR #24](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/24) from `ac17368` (merged #23). Code verified at `8d1391b`. [Design, performance, limits and frontend handoff](GFOE_PRODUCTION_ENGINE.md) · [API](experimental/gfoe/API.md#post-apiengineplan).
+
+- `POST /api/engine/plan` turns net or gross targets into upstream production, as many districts as demand needs, catalog layouts and sites. It lists shortfalls, unsupported products, missing layouts, unplaced districts and unmodeled fuel, power, mining and transport. `GET /api/catalog` feeds a target picker.
+- Reference scenario matches the approved figures: 2,700 iron plates/min gross in three 900/min banks, 1,350 copper, 2,700 cable, 900 circuits. All 6 districts placed on the synthetic maps and on both private captures. The private placements had no protected conflicts or overlaps.
+- `/api/plan` returned byte-identical results to `ac17368` on 17 synthetic cases. The page still uses it, and saved plans are unaffected.
+- 185 planner and district tests (42 new), 8 launcher tests, 10 game-data tests and 128 GUI tests passed on Harry's PC. A fresh clone without private inputs passed with 16 skips. Engine calls took 0.2 to 0.6 s on typical synthetic maps and 2.8 s at the 200-district limit.
+- No Factorio check. Construction-ready means the pinned bank passed its geometry, port and wiring checks. Everything outside stone-furnace banks is a schematic estimate.
+
+Stop for Harry's review. The interface (3B, Codex) needs separate approval.
+
+## Previous checkpoint · Application Usability & Planning Workflow (Milestone 2.1 merged)
 
 [Draft PR #23](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/23) from `ad50280` (merged #22). Code verified at `921032a`. [Start and use](experimental/gui/README.md#run) · [Restored session](experimental/gui/screenshots/session-restored.jpg).
 
@@ -9,8 +21,6 @@
 - 143 planner and district tests, 8 launcher tests, 10 game-data tests and 127 GUI tests passed on Harry's PC. The launcher ran under Windows PowerShell 5.1, including Ctrl+C and a path with spaces and brackets.
 - Claude's built-in Chromium browser against the live services on the synthetic planner map: generate, drag, rotate, undo and redo both, reject a drop on rails, lock, replan at a new headroom, save, reload and restore. The restored file was rebuilt from the saved JSON because the pane's save dialog is not scriptable. The launcher opened the page in the external browser, but the editing steps were not repeated there. No private map or Factorio check this time.
 - Known limitation: Harry found that entity rendering, moving and rotating did not work correctly in ChatGPT's internal browser, while external Chrome worked. Cause unverified, not investigated.
-
-Stop for Harry's review. Milestone 3 needs separate approval in a fresh session.
 
 ## Previous checkpoint · Entity-Based Factory Preview (Milestone 2 merged)
 

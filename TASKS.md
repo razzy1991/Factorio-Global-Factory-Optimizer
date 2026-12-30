@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Production-Driven Planning Engine (Milestone 3A) | Claude Code | Working | claude/production-driven-engine-v01 | `experimental/gfoe/` production, district, placement and API code, fixtures, docs. No GUI redesign | Start `ac17368` (merged #23). Net output targets to district instances, layouts and placements. Codex takes the frontend afterwards from the documented contract. Stop for Harry's review. |
+| Production-Driven Planning Engine (Milestone 3A) | Claude Code | Review | claude/production-driven-engine-v01 | `experimental/gfoe/` production, district, placement and API code, fixtures, docs. No GUI redesign | Start `ac17368` (merged #23). Harry reviews [draft PR #24](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/24), [design and limits](GFOE_PRODUCTION_ENGINE.md). After merge and separate approval, Codex takes the interface (3B) from the [handoff](GFOE_PRODUCTION_ENGINE.md#handoff-to-the-frontend). |
 
 ### Graphical Preview 0.1 backend coordination
 

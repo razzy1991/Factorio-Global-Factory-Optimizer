@@ -50,7 +50,7 @@ python -B -m experimental.gui.fixtures.planner | Set-Content -Encoding utf8 "$en
 
 ### What the header shows
 
-`M2.1 · commit · branch`, then the mode and the backend. Hover for the full branch and commit, which come from the running backend. The page rechecks the backend every ten seconds. **Older backend running** means an earlier copy is still open, so stop it and start again.
+`M3A · commit · branch`, then the mode and the backend. Hover for the full branch and commit, which come from the running backend. The page rechecks the backend every ten seconds. **Older backend running** means an earlier copy is still open, so stop it and start again.
 
 ### Browser compatibility
 

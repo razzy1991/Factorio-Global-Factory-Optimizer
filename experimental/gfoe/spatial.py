@@ -364,6 +364,8 @@ def footprint(d, products):
 
     Keep the district calculation intact. Composite or growth layouts remain estimates.
     """
+    if "catalog" in d:     # already matched by layouts.py
+        return d
     modules = d["modules"]
     if not all(m["machine"] == "stone-furnace" and m["machines"] == 48
                and m["built_modules"] == 1 and not m["reserved_modules"] for m in modules):

@@ -23,19 +23,21 @@ def rate(value, field):
 
 def validate(data):
     required = {"targets", "machines", "headroom", "installed", "committed", "raw_limits"}
-    if not isinstance(data, dict) or not required <= data.keys() <= required | {"machine_caps"}:
-        raise ValueError(f"Expected fields {sorted(required)} and optional machine_caps")
+    optional = {"machine_caps", "existing_supply"}
+    if not isinstance(data, dict) or not required <= data.keys() <= required | optional:
+        raise ValueError(f"Expected fields {sorted(required)} and optional {sorted(optional)}")
     request = dict(data, headroom=rate(data["headroom"], "headroom"))
-    request.setdefault("machine_caps", {})
+    for field in optional:
+        request.setdefault(field, {})
     for field in sorted(request.keys() - {"headroom"}):
         if not isinstance(request[field], dict):
             raise ValueError(f"{field} must be an object")
-    for field in ("targets", "installed", "committed", "raw_limits"):
-        request[field] = {item: rate(value, f"{field}.{item}") for item, value in data[field].items()}
+    for field in ("targets", "installed", "committed", "raw_limits", "existing_supply"):
+        request[field] = {item: rate(value, f"{field}.{item}") for item, value in request[field].items()}
     if not request["targets"] or RAW.intersection(request["targets"]):
         raise ValueError("Provide at least one manufactured target and no raw targets")
     order = production_order(request["targets"])
-    for field in ("installed", "committed", "machine_caps"):
+    for field in ("installed", "committed", "machine_caps", "existing_supply"):
         unknown = request[field].keys() - RECIPES.keys()
         if unknown:
             raise ValueError(f"Unsupported products in {field}: {sorted(unknown)}")
@@ -63,6 +65,11 @@ def surplus(request, item):
     return request["installed"].get(item, Fraction(0)) - request["committed"].get(item, Fraction(0))
 
 
+def supplied(request, item):
+    """Finished output already available. Unlike idle capacity it needs no ingredients."""
+    return request["existing_supply"].get(item, Fraction(0))
+
+
 def machine_rate(request, item):
     recipe = RECIPES[item]
     machine = request["machines"][recipe.category]
@@ -77,10 +84,13 @@ def balances(request, order, scale):
         yield item, demand[item], slope[item]
         if item in RAW:
             continue
+        made = demand[item] - supplied(request, item)
+        if made < 0:
+            continue
         recipe = RECIPES[item]
         for ingredient, amount in recipe.ingredients.items():
             ratio = Fraction(amount, recipe.amount)
-            demand[ingredient] += demand[item] * ratio
+            demand[ingredient] += made * ratio
             slope[ingredient] += slope[item] * ratio
 
 
@@ -97,8 +107,13 @@ def maximum(request, order):
         for item, demand, slope in balances(request, order, scale):
             if not slope:
                 continue
+            if item not in RAW:
+                demand -= supplied(request, item)
             if item in RAW:
                 remaining = request["raw_limits"][item] - demand
+            elif demand < 0:
+                step = min(step, -demand / slope)
+                continue
             elif demand < surplus(request, item):
                 step = min(step, (surplus(request, item) - demand) / slope)
                 continue
@@ -125,8 +140,9 @@ def requirements(request, order, scale):
             continue
         recipe = RECIPES[item]
         available = surplus(request, item)
-        used = min(available, demand)
-        operating = demand - used
+        made = max(Fraction(0), demand - supplied(request, item))
+        used = min(available, made)
+        operating = made - used
         per_machine = machine_rate(request, item)
         count = math.ceil(operating / per_machine)
         planned = count * per_machine
@@ -140,7 +156,9 @@ def requirements(request, order, scale):
             utilization=operating / planned if count else Fraction(0),
             excess_capacity=planned - operating, reserved_machines=expanded - count,
             machine_cap=cap, machine_deficit=max(0, count - cap) if cap is not None else 0,
-            inputs={k: demand * n / recipe.amount for k, n in recipe.ingredients.items()})
+            inputs={k: made * n / recipe.amount for k, n in recipe.ingredients.items()})
+        if request["existing_supply"]:
+            products[item].update(existing_supply=supplied(request, item), existing_supply_used=demand - made)
     return dict(products=products, raw=raw)
 
 
@@ -161,6 +179,8 @@ def plan(data):
             "Caps apply to new machines per product. Headroom is reserved, never built.",
             "No physical delivery or sustained operation verified in Factorio."],
         required=requirements(request, order, Fraction(1)))
+    if request["existing_supply"]:
+        result["assumptions"].append("Existing supply is finished output. Its own inputs are not planned.")
     if fraction < 1:
         result["achievable"] = requirements(request, order, fraction)
     return result

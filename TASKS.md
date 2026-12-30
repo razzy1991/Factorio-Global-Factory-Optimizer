@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Application Usability & Planning Workflow (Milestone 2.1) | Claude Code | Review | claude/planner-usability-v01 | Launcher, health identity, GUI session files and edit history, tests and docs | Start `ad50280d9f26ee301dd52eb3834bee3aada05da2` (merged #22). Harry reviews [draft PR #23](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/23), [launcher and instructions](experimental/gui/README.md#run). Stop before Milestone 3. |
+| Production layout catalog | Codex | Working | codex/production-layout-catalog-v01 | Isolated schematic catalog, gallery and tests | Start `ac173681995054008eb8cc644f550b9e503d7ed3` (merged #23). Defer planner and GUI integration. |
 
 ### Graphical Preview 0.1 backend coordination
 

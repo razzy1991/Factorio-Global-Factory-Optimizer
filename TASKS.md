@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Factory engineering research, spatial audit and benchmarks | Claude (from Codex) | Review | codex/factory-engineering-research | Reports, synthetic benchmarks, tests and handoff | Review findings fixed. Harry merges [draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15), then assigns step 1 of the [approved fix order](GFOE_SPATIAL_AUDIT.md#approved-fix-order). |
+| Factory architecture V2 and overhaul roadmap | Codex | Working | codex/factory-architecture-v2 | Design documents and handoff only | Start `b300358e7d99626e77928fa9ebd9d79774e2ec6d` (merged #15). Open draft, propose references and design, then stop for Harry's review. |
 
 ### Graphical Preview 0.1 backend coordination
 

@@ -1,13 +1,16 @@
 ﻿# GFOE - Current handoff
 
-## Separate checkpoint - 2026-12-29 · Game Intelligence Foundation (Review)
+## Current · Free clearing (Step 1 review)
 
-[Draft PR #16](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/16) from `8ed3e34`, verified at `388bf35`. [Standalone exporter, schema, PowerShell replay and hashes](GAME_INTELLIGENCE.md). Factorio 2.1.23 produced byte-identical repeat exports with 217 base and 662 Space Age recipes. All 12 planner recipes and six machine speeds matched base. No planner integration.
+## Separate checkpoint · Game Intelligence Foundation (merged)
 
-All 10 synthetic, 107 existing Python and 94 GUI tests passed locally, including both private maps with a temporary LF copy of the pinned Smelter release. Other builds and custom mod profiles remain unverified. Stop for Harry's review.
+[PR #16](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/16) · [Exporter and verification](GAME_INTELLIGENCE.md). Factorio 2.1.23 exported 217 base and 662 Space Age recipes. All 12 planner recipes and six machine speeds matched. No planner integration.
 
-## Previous checkpoint - 2026-12-29 · Ore patch targeting (merged)
-## Current · Factory architecture V2 (Review)
+[Draft PR #18](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/18) from `141577940f0dc83615e7ef7786f866dad890072a` (merged #17). [Benchmarks, screenshots and limitations](GFOE_FREE_CLEARING.md). Tested `224a9ea`. Forest haul fell from 121,950.83 to 32,853.08 item-tiles/min. Both stability pairs pass. Live inspector showed 60 tree cells and zero after bare map replacement. Python 103 passed, 14 skipped for private inputs. Node 95 passed. No Factorio verification.
+
+Haul passes 7/12, combined 3/12. Four proximity and five growth failures remain. Keep the protected padding failure until Step 5. Stop for Harry's review. Step 2 needs separate approval in a fresh session.
+
+## Previous checkpoint · Factory architecture V2 (merged)
 
 [Draft PR #17](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/17) from `b300358e7d99626e77928fa9ebd9d79774e2ec6d` (merged #15). [Design](GFOE_ARCHITECTURE_V2.md) · [12 approved haul references](GFOE_ARCHITECTURE_V2.md#approved-haul-references) · [Roadmap and first milestone](GFOE_OVERHAUL_ROADMAP.md). Keep production and replace irreversible site choice with bounded local search. Harry approved the search direction, sequence and all 12 benchmarks. Enforce 125% per comparable case. Step 1 needs separate authorization after merge in a fresh Codex session.
 

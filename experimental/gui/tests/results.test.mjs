@@ -1,7 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { describePlan, exportPlan } from "../src/results.mjs";
+import { clearingCounts, describePlan, exportPlan } from "../src/results.mjs";
+
+test("clearing includes growth space and counts overlapping entries once, excluding edge and corner touches", () => {
+  const footprint = { x: -20, y: 27, width: 39, height: 19 };
+  const box = (kind, x, y) => ({ kind, x, y, width: 4, height: 4 });
+  const trees = [];
+  for (let x = -120; x < 120; x += 4) {
+    for (let y = -120; y < 120; y += 4) trees.push(box("tree", x, y));
+  }
+  assert.deepEqual(clearingCounts(footprint, trees), { tree: 60, rock: 0, cliff: 0 });
+  assert.deepEqual(clearingCounts(footprint, [
+    ...trees, box("rock", 18, 45), box("cliff", -21, 26), box("generated", 0, 30),
+    box("rock", 19, 40), box("rock", -24, 40), box("cliff", 0, 23),
+    box("tree", 0, 46), box("rock", 19, 46),
+  ]), { tree: 60, rock: 1, cliff: 1 });
+  assert.deepEqual(clearingCounts(footprint, []), { tree: 0, rock: 0, cliff: 0 });
+  assert.equal(clearingCounts(null, trees), null);
+});
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../fixtures/plan-${name}.json`, import.meta.url), "utf8"));
 

@@ -2,7 +2,7 @@
 import { el } from "./dom.mjs";
 import { formatRate } from "./rational.mjs";
 import { itemName } from "./request.mjs";
-import { describePlan } from "./results.mjs";
+import { clearingCounts, describePlan } from "./results.mjs";
 
 const rate = (value) => (value === null ? "" : el("span", { title: `${value} per minute` }, formatRate(value)));
 const table = (heads, rows) => el("table", {},
@@ -31,20 +31,27 @@ function failure(error, demoMode, onRetry) {
     retry && el("button", { type: "button", onclick: onRetry }, "Retry"));
 }
 
-function districtDetail(d) {
+function districtDetail(d, terrain, cliffConsent) {
+  const counts = clearingCounts(d.footprint, terrain);
   const flows = (title, list) => list.length > 0 && [el("h3", {}, title), table(["Item", "/min", "Belts"],
     list.map((f) => [itemName(f.item), rate(f.rate), f.medium === "belt" ? String(f.belts) : "pipe"]))];
   return el("div", { className: "detail" },
     el("p", {}, d.footprint
       ? `Estimated footprint ${d.footprint.width} × ${d.footprint.height} tiles, top left at ${d.footprint.x}, ${d.footprint.y}. Includes growth space.`
       : d.estimate ? `Estimated size ${d.estimate[0]} × ${d.estimate[1]} tiles. Not on the map.` : "Existing site."),
+    counts && [
+      el("h3", {}, "Clearing"),
+      el("p", {}, `${counts.tree} tree cell${counts.tree === 1 ? "" : "s"} · ${counts.rock} rock box${counts.rock === 1 ? "" : "es"} · ${counts.cliff} cliff box${counts.cliff === 1 ? "" : "es"}`),
+      el("p", { className: "dim" }, "Trees and rocks cost zero. A cell may contain several trees.",
+        cliffConsent && " Cliff removal allowed for this plan."),
+    ],
     el("h3", {}, "Machines"),
     table(["Module", "Machines"], d.modules.map((m) => [
       `${Object.keys(m.steps).map(itemName).join(", ")} (${itemName(m.machine)})`, String(m.machines)])),
     flows("Needs", d.inputs), flows("Delivers", d.outputs));
 }
 
-function planView(plan, { selected, stale, onSelect }) {
+function planView(plan, { selected, stale, onSelect, terrain, cliffConsent }) {
   const v = describePlan(plan), split = v.status === "infeasible";
   const missing = v.districts.filter((d) => d.reason).length;
   return [
@@ -78,7 +85,7 @@ function planView(plan, { selected, stale, onSelect }) {
         d.footprint ? `Proposed at ${d.footprint.x}, ${d.footprint.y}` : d.status === "existing" ? "Existing site"
           : d.status === "blocked" ? "Blocked, not on the map" : "Not placed, not on the map"),
       d.reason && el("span", { className: "short" }, d.reason)),
-      d.id === selected && districtDetail(d),
+      d.id === selected && districtDetail(d, terrain, cliffConsent),
     ]),
 
     el("h2", {}, "New machines"),
@@ -96,11 +103,12 @@ function planView(plan, { selected, stale, onSelect }) {
   ];
 }
 
-export function renderInspector(root, { plan, error, demoMode, busy, selected, stale, onSelect, onRetry }) {
+export function renderInspector(root, { plan, error, demoMode, busy, selected, stale, onSelect, onRetry, map, planned }) {
   const scroll = root.scrollTop;
   const content = error ? failure(error, demoMode, onRetry)
     : busy ? el("div", { className: "state" }, el("h3", {}, busy === "map" ? "Loading the map…" : "Planning…"))
-      : plan ? planView(plan, { selected, stale, onSelect })
+      : plan ? planView(plan, { selected, stale, onSelect, terrain: map?.terrain,
+        cliffConsent: !demoMode && planned?.options.allow_cliff_removal })
         : [el("h2", {}, "Results"), el("p", { className: "dim" }, "Set targets and limits, then generate a plan. The proposed districts, shortages and warnings appear here.")];
   root.replaceChildren(...[content].flat(4).filter(Boolean));
   root.scrollTop = scroll;

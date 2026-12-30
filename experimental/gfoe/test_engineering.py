@@ -4,13 +4,42 @@ import unittest
 
 from .api import integrated_plan
 from .engineering.cases import COPPER, IRON, PLATES, PORTS, chambers, established, fixture, grove
-from .engineering.gates import BEST, check, examples, failed, suite
+from .engineering.gates import BEST, check, examples, failed, stable, suite
 from .engineering.run import results
 from .engineering.score import beside, center, clear, score
 from .preview_map import masks, normalize
+from .spatial import cost
 
 
 class EngineeringTests(unittest.TestCase):
+    def test_free_clearing(self):
+        self.assertEqual(stable(), {"padding": True, "trees": True})
+        bare = integrated_plan(grove())["placements"]
+        for spacing, rocks in [(4, []), (None, [dict(box=[-120, -120, 120, 120])]),
+                               (4, [dict(box=[-20, 27, 19, 46])])]:
+            with self.subTest(spacing=spacing, rocks=rocks):
+                data = grove(spacing=spacing)
+                data["map"]["rocks"] = rocks
+                plan = integrated_plan(data)
+                self.assertEqual(plan["placements"], bare)
+                self.assertAlmostEqual(score(data, plan)["total"], 32853.08, places=2)
+
+    def test_only_consented_cliffs_cost_construction(self):
+        data = grove(spacing=4)
+        data["map"].update(rocks=[dict(box=[-20, 27, 20, 47])])
+
+        def evaluate(consent):
+            free, clearing = masks(normalize(data["map"]), dict(allow_cliff_removal=consent))
+            return clear(free, (-20, 27, 20, 47)), cost((-20, 27), 40, 20, free, clearing, (0, 0), (0, 0))[0]
+
+        legal, base = evaluate(False)
+        self.assertTrue(legal)
+        data["map"]["cliffs"] = [dict(box=[-20, 27, 0, 47])]
+        self.assertFalse(evaluate(False)[0])
+        legal, penalty = evaluate(True)
+        self.assertTrue(legal)
+        self.assertAlmostEqual(penalty - base, .20 * .5)
+
     def test_distance_and_assignment(self):
         data = grove(128)
         plan = integrated_plan(data)

@@ -1,14 +1,29 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · Game Intelligence Foundation (Review)
+## Separate checkpoint - 2026-12-29 · Game Intelligence Foundation (Review)
 
 [Draft PR #16](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/16) from `8ed3e34`, verified at `388bf35`. [Standalone exporter, schema, PowerShell replay and hashes](GAME_INTELLIGENCE.md). Factorio 2.1.23 produced byte-identical repeat exports with 217 base and 662 Space Age recipes. All 12 planner recipes and six machine speeds matched base. No planner integration.
 
 All 10 synthetic, 107 existing Python and 94 GUI tests passed locally, including both private maps with a temporary LF copy of the pinned Smelter release. Other builds and custom mod profiles remain unverified. Stop for Harry's review.
 
 ## Previous checkpoint - 2026-12-29 · Ore patch targeting (merged)
+## Current · Factory architecture V2 (Review)
 
-[Draft PR #14](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/14) from `5b3ff6a`, tested at `8868b7d`. Both 900/min plate cases failed on main and now put both smelters closer to their own ore. Replay with `python -B -m unittest experimental.gfoe.test_preview.OreTests`.
+[Draft PR #17](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/17) from `b300358e7d99626e77928fa9ebd9d79774e2ec6d` (merged #15). [Design](GFOE_ARCHITECTURE_V2.md) · [12 approved haul references](GFOE_ARCHITECTURE_V2.md#approved-haul-references) · [Roadmap and first milestone](GFOE_OVERHAUL_ROADMAP.md). Keep production and replace irreversible site choice with bounded local search. Harry approved the search direction, sequence and all 12 benchmarks. Enforce 125% per comparable case. Step 1 needs separate authorization after merge in a fresh Codex session.
+
+Claude’s simulation found a known padding failure on `protected` until step 5. Step 3b timing targets await calibration. Step 8c covers validated partial blueprint export. Design only. At `6291afa`, Python 101 passed, 14 skipped for missing private inputs. GUI 94 passed. No application changes or Factorio verification. Stop for Harry's review before free clearing.
+
+## Previous checkpoint - 2026-12-29 · Factory engineering research (merged)
+
+[Draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15) from `8ed3e34` (merged #14). Codex wrote the research and benchmarks. Claude reviewed them and, at Harry's request, fixed the [review findings](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15#issuecomment-8203793063). [Spatial audit](GFOE_SPATIAL_AUDIT.md) · [Player research](FACTORIO_ENGINEERING_RESEARCH.md) · [Benchmarks and pass marks](GFOE_ENGINEERING_BENCHMARKS.md). Replay with `python -B -m experimental.gfoe.engineering.run`, `.probe` or `.gates`.
+
+**Approved by Harry.** The [fix order](GFOE_SPATIAL_AUDIT.md#approved-fix-order) and the [pass marks](GFOE_ENGINEERING_BENCHMARKS.md#approved-pass-marks).
+
+Of 20 synthetic cases, 12 give complete previews, one is partial and seven objectives are unsupported. The current planner meets the per-layout pass marks on 3 of the 12, and 5 of 12 move more than eight tiles at +50% demand. No behavior changes or in-game verification. All 115 Python tests, including both private maps, and 94 GUI tests passed locally. Stop for Harry's review.
+
+## Previous checkpoint - 2026-12-29 · Ore patch targeting (merged)
+
+[PR #14](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/14) from `5b3ff6a`, tested at `8868b7d`. Both 900/min plate cases failed on main and now put both smelters closer to their own ore. Replay with `python -B -m unittest experimental.gfoe.test_preview.OreTests`.
 
 At 60/min each automation and logistic science, the first map improved from 187,466.05 to 105,001.88 item-tiles/min (43.99%). Both layouts use the same sum of link rate times Euclidean center distance, using the nearest matching patch for ore and excluding unmapped final targets. The [API notes](experimental/gfoe/API.md) describe provisional assignments and the one-minute stock screen. Mining throughput, delivery and in-game operation remain unverified.
 

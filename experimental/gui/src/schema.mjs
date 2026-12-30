@@ -75,6 +75,10 @@ function production(data, f) {
 const flow = (v, f) => fields(v, f, { item: string, rate: number, medium: (x, k) => oneOf(x, ["belt", "fluid"], k), belts: count });
 
 function district(data, f) {
+  if (data.schematic) fields(data.schematic, f + ".schematic", {
+    product: string, repeats: size, reserved: count, reason: string, requested: number, installed: number,
+    surplus: number, ingredient_limited: number, achievable: number, utilization: number, last_utilization: number,
+  });
   fields(data, f, {
     id: string, kind: string, protected: boolean,
     modules: (v, k) => each(v, k, (m, p) => fields(m, p, {
@@ -211,6 +215,13 @@ export function validatePlan(data) {
       if (p.status !== "placed") fail(f, "layout requires a placed district");
       fields(p.layout, f, { status: (v, k) => oneOf(v, ["schematic", "blueprint-backed", "validated"], k) });
       if (p.layout.status === "validated" && p.catalog?.index !== 0) fail(f, "expected a plate bank");
+      if (p.schematic && (p.catalog || p.layout.status !== "schematic")) fail(f, "expected a schematic");
+      if (p.layout.ports) each(p.layout.ports, f, (port, k) => {
+        fields(port, k, { position: array, normal: array, kind: (v, key) => oneOf(v, ["in", "out"], key) });
+        const [x, y] = port.position, [dx, dy] = port.normal;
+        if (![x, y].every(Number.isFinite) || ![dx, dy].every(Number.isInteger) || Math.abs(dx) + Math.abs(dy) !== 1 ||
+            x < 1 || y < 1 || x > w - 1 || y > h - 1) fail(k, "invalid port or access");
+      });
       each(p.layout.entities, f, (e, k) => {
         fields(e, k, { name: string, x: number, y: number, direction: (v, key) => oneOf(v, [0, 4, 8, 12], key) });
         if (e.x < 0 || e.y < 0 || e.x >= w || e.y >= h) fail(k, "outside district");

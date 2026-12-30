@@ -13,9 +13,9 @@ The [3B.1 workspace](experimental/gui/README.md) now uses this engine. The legac
 | Iron plate | 2,700 | 144 stone furnaces | 144 | `iron-plate-1` to `-3`, one 900/min bank each |
 | Copper plate | 1,350 | 72 stone furnaces | 96 | `copper-plate-1` full, `copper-plate-2` half used |
 | Copper cable | 2,700 | 15 assembling machine 2 | 15 | Inside `electronic-circuit-1` |
-| Electronic circuit | 900 | 10 assembling machine 2 | 10 | `electronic-circuit-1` |
+| Electronic circuit | 900 | 10 assembling machine 2 | 15 | Five cable-limited pairs of rows in `electronic-circuit-1` |
 
-Ore is 2,700 iron and 1,350 copper per minute. Not planned, but reported: 291.6 coal/min for furnaces, 3,875 kW for assemblers, all mining, and 11 belts of transport.
+Ore is 2,700 iron and 1,350 copper per minute. Not planned, but reported: 291.6 coal/min for furnaces, 3,900 kW for assemblers, all mining, and 11 belts of transport.
 
 ## How it works
 
@@ -59,7 +59,7 @@ These are engine times. They exclude HTTP and drawing. A 100-bank response is ab
 ## Limitations
 
 - Nothing here was tested in Factorio. **Construction-ready** means the pinned 48-furnace blueprint passed its geometry, belt-port and wiring checks and can be exported. It does not mean imported, connected or running.
-- Only stone-furnace plate and steel banks have catalog layouts. Steel and electric furnaces, circuits, science and malls use schematic estimates.
+- Pinned banks take precedence. [Matching schematics](experimental/gfoe/PRODUCTION_LAYOUTS.md) use whole repeats. Other configurations retain estimated rows. The circuit example installs 1,350/min of nominal assembly capacity, limited by cable to 900/min.
 - Without the pinned catalog file, banks keep the catalog size but are reported as schematic.
 - Unplaced districts are reported, but their loss is not passed downstream. A target with any unplaced district in its chain is `incomplete`. `achieved` covers production limits only.
 - When production is infeasible, districts still show the requested rates. `production.achievable` holds the reduced plan.

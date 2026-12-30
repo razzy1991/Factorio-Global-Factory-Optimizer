@@ -493,6 +493,8 @@ def layout(world, result, options, sources, estimates, order):
         item = dict(id=key, x=None, y=None, width=None, height=None, footprint_source="estimate")
         if "catalog" in d:
             item.update(footprint_source="catalog", catalog=d["catalog"])
+        elif "schematic" in d:
+            item.update(footprint_source="schematic", schematic=d["schematic"])
         fixed = options.get("fixed", {}).get(key)
         patches = sources.get(key, [])
         placements.append(item)

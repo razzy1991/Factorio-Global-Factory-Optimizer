@@ -6,8 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Rate Calculator technical extraction | Claude Code | Review | claude/rate-calculator-extraction | `docs/RATE_CALCULATOR_EXTRACTION.md`, `docs/rate_calculator_*.json` and this task's own TASKS.md and MASTER.md entries. No code. | Start `f4c3149`. Deliverables are in [PR #28](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/28). Harry reviews. Remove this row in the next pull request. |
-| Production-driven factory workspace (3B.1) | Codex | Review | codex/production-driven-workspace-v01 | GUI, inspector references, tests, CI and docs | From `f4c3149` (merged #24–26). Independent review of [draft #27](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/27) and [verification](experimental/gui/README.md#verify-3b1). Stop here. 3B.2 needs separate approval. |
+| Spatial production layout integration (3B.2) | Codex | Review | codex/spatial-production-layout-integration | Spatial planner, GUI, tests and handoff | Baseline `3f0f1ce` (merged #24–28). Harry reviews [draft #29](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/29) and [synthetic checks](experimental/gui/README.md#verify-3b2). Stop here. |
 
 ### Graphical Preview 0.1 backend coordination
 

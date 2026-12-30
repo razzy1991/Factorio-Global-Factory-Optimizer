@@ -196,8 +196,7 @@ def engine_plan(data):
     count = len(districts["districts"])
     require(count <= MAX_DISTRICTS, f"Plan needs {count} districts, above the limit of {MAX_DISTRICTS}")
     with internal_checks():
-        reasons = apply_layouts(districts, {k: r["machine_cap"] for k, r in rows.items()
-                                            if r["machine_cap"] is not None})
+        reasons = apply_layouts(districts, result, MAX_MACHINES)
         audit(raw, districts)
         placements, destinations = sited(world, districts, options, rows)
     instances = describe_instances(districts, placements, rows)

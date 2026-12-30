@@ -45,6 +45,25 @@ async function verify(browser) {
   assert.equal(ref.instances.length, 6);
   assert.equal(ref.instances.filter((i) => i.id.startsWith("iron-plate-")).length, 3);
   assert.match(await page.innerText("#inspector"), /schematic/i);
+  if (process.argv.includes("--spatial")) {
+    const inspect = async (result, name) => {
+      const circuit = result.placements.find((p) => p.id === "electronic-circuit-1");
+      await button("Districts · " + result.instances.length);
+      await page.click('[data-id="electronic-circuit-1"]');
+      await button("Zoom to district");
+      assert.equal(circuit.layout.status, "schematic");
+      assert.match(await page.innerText("#inspector"), circuit.schematic ? /Ingredient limit/ : /selected assembling-machine-3/);
+      await shot(name);
+    };
+    assert.equal(ref.placements.find((p) => p.schematic).schematic.repeats, 5);
+    await inspect(ref, "spatial-repeats");
+    const machine = page.getByLabel("Crafting machine", { exact: true });
+    if (!await machine.isVisible()) await page.getByText("Machines & growth", { exact: true }).click();
+    await machine.selectOption("assembling-machine-3");
+    await inspect(await plan(), "spatial-fallback");
+    assert.deepEqual(errors, []);
+    return;
+  }
   console.log("Sample bank", site(ref).layout.status, site(ref).layout.entities.length, "entities");
   await shot("workspace");
   await button("Districts · 6");

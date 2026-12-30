@@ -14,7 +14,7 @@ these limits return HTTP 400. Unknown planning options are rejected.
 
 ## GET /api/health
 
-HTTP 200 `{"version":"0.1","status":"ok","app":{"milestone":"3B.1","branch":string|null,"commit":string|null}}`.
+HTTP 200 `{"version":"0.1","status":"ok","app":{"milestone":"3B.2","branch":string|null,"commit":string|null}}`.
 `app` identifies the running process. Git is read once at startup, and either value is
 null when it is unavailable (`branch` also on a detached head). Successful health
 requests are left out of the server log because the page polls them.
@@ -89,7 +89,7 @@ type ProductionRequest = {
 }
 type Patch = {name:string, anchor:[int,int], x:number, y:number, tiles:int, stock:number|null}
 type Placement = {
-  id:string, status:"placed"|"unplaced"|"blocked", footprint_source:"estimate"|"catalog",
+  id:string, status:"placed"|"unplaced"|"blocked", footprint_source:"estimate"|"catalog"|"schematic",
   catalog?:{index:int, core:[int,int], access:int},
   layout?:{status:"schematic"|"blueprint-backed"|"validated",
            entities:[{name:string,x:number,y:number,direction:0|4|8|12,recipe?:string}],
@@ -337,6 +337,17 @@ Use `requirements.raw[].limit`, which is null.
 `layout_id` on matched banks. Unlike /api/plan, their `size` is the catalog size.
 At most 200 districts per plan, above which the request returns HTTP 400.
 
+Matched production schematics set `layout_id` and `size` before placement.
+Both district and placement carry `schematic` with `product`, `reason`, built
+`repeats`, empty `reserved` count, `utilization` and `last_utilization` as fractions
+of cable- or machine-limited capacity. Numeric items/min are `requested` (new work),
+`installed` (nominal), `surplus` (installed minus requested), `ingredient_limited`
+(internal craft ceiling) and `achievable` (also capped by requested work and
+the production solver's available share). Placement and delivery are separate.
+For these sites, `layout.ports` and `layout.repeat_offset` use the gallery shapes
+in local unturned coordinates including access. Rotate the entire preview once.
+Missing matches retain the estimate and report `gaps.missing_layouts`.
+
 **Readiness.** `construction-ready` is the pinned plate bank that passed the geometry,
 port and wiring checks. `blueprint-backed` reuses catalog positions without those
 checks. `schematic` is an estimate. None was verified in Factorio.
@@ -364,7 +375,7 @@ HTTP 200 maps product IDs to the twelve unturned
 endpoint lets the inspector draw examples without duplicating Python geometry in
 JavaScript or adding preview-only recipes to `/api/catalog`. Each entry includes
 dimensions, entities, steps, ports and repeat offset. References are independent
-of the map and plan. Planning responses and calculations are unchanged.
+of the map. The engine independently checks compatibility before using a module.
 
 ## Errors
 

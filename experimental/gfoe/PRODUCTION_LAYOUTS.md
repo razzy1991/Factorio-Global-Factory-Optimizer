@@ -34,7 +34,7 @@ The GUI draws pipes as grey markers. Machine icons are generic for some products
   belt lanes. Each mirrored row needs its own feed. Mall products terminate at
   the interior chests and have no outbound belt. Retrieve them separately.
 - Add `repeat_offset` to place another copy with a two-tile gap. Check routing,
-  access, power and additional feeds independently. No land is reserved.
+  access, power and additional feeds independently. The gallery alone reserves no land.
 - Each step's `craft_ceiling_per_min` is machine count × crafting speed × 60 ×
   batch yield / seconds. No modules or beacons. The paired assemblers could
   craft 270 circuits/min in isolation, but 540 cable/min divided by three caps
@@ -47,18 +47,26 @@ The GUI draws pipes as grey markers. Machine icons are generic for some products
 [The workspace](../gui/README.md) fetches the gallery from
 [`/api/layout-references`](API.md#get-apilayout-references). Select a district and
 open **Schematic references**. The inspector starts with a matching product or
-identifies the absence of a match. The gallery has its own canvas. Its data never
-enters the planner, map renderer, session, report or blueprint export.
+identifies the absence of a match. The gallery has its own canvas. Browsing the gallery never changes the plan or blueprint export.
 Shared CI includes `experimental.gfoe.test_production_layouts`.
 
 ## Milestone 3B.2 · spatial catalog integration
 
-The [next milestone](../../GFOE_OVERHAUL_ROADMAP.md) needs separate approval.
-Check recipes, machines, available inputs, ratios, repetition and spare capacity
-before reserving a site. Preserve checked banks and fallback rows. Rotate ports,
-access and reserves with the machines. Keep preview-only recipes outside solving
-and export.
+The engine first checks pinned banks. A schematic must cover the entire district
+with compatible recipes, machines, rates, inputs, direct insertion and storage.
+Mixed rows, external cable for a direct pair and caps that prevent whole modules
+keep the original estimate and a reason. Advanced circuits and processing units
+remain gallery-only. No schematic is eligible for construction export.
 
-Checks cover static geometry, belt continuity, reach endpoints, ports, rotation and
-recipe arithmetic. No terrain, blueprint import, construction or sustained operation
-was tested.
+Divide requested new output by the internal craft ceiling and round up. Repeat
+with growth to size the empty bays. The last built module takes the remaining
+fraction of work. At 900 circuits/min, five modules install 15 circuit assemblers
+and 15 cable assemblers. Nominal 1,350 minus 900 requested leaves 450/min of
+assembly capacity that the local cable machines cannot feed. At 810/min the last
+module runs at half use. Raw limits can lower achievable output further.
+
+The placement rectangle includes the two-tile gaps and four tiles of access on
+every side. At 900/min it measures 91 × 20, or 108 × 20 with 20% growth. The
+[renderer](../gui/src/entities.mjs) turns all copies, ports and empty bays
+together. See [synthetic checks](../gui/README.md#verify-3b2) and [API](API.md).
+Fuel, power, connections, delivery and sustained operation remain unverified.

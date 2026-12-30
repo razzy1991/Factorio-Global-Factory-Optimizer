@@ -1,10 +1,12 @@
-"""Match district instances with the audited smelter catalog. Everything else keeps a schematic estimate."""
+"""Match checked banks first, then schematic production modules, before siting."""
 from dataclasses import dataclass
-from math import inf
+from fractions import Fraction
+from math import ceil, inf, isclose
 
 from experimental.districts.planner import ACCESS, up
 
-from . import entities
+from . import entities, production_layouts
+from .recipes import RECIPES
 
 
 @dataclass(frozen=True)
@@ -54,20 +56,110 @@ def select(district, growth, room):
     return layout, None
 
 
-def apply_layouts(result, caps):
+def fit_schematic(d, production, room, budget):
+    """Return a mismatch reason without altering the estimate, or install whole repeats."""
+    product = d["outputs"][0]["item"]
+    spec = production_layouts.layout(product)
+    steps = spec["steps"]
+    modules = d["modules"]
+    uses = {s: u for m in modules for s, u in m["steps"].items()}
+    if spec["product"] != product or steps.keys() != uses.keys() or len(modules) != len(steps):
+        return "The schematic needs a different combination of recipes."
+    if (spec["output"] == "chests") != ("/row-" in modules[0]["id"]):
+        return "Chest storage and belted output are not interchangeable."
+    rows = production["required"]["products"]
+    for m in modules:
+        item, = m["steps"]
+        step, recipe = steps[item], RECIPES[item]
+        if step["machine"] != m["machine"]:
+            return f"The schematic needs {step['machine']}, not the selected {m['machine']}."
+        if (step["ingredients"] != recipe.ingredients or step["amount"] != recipe.amount
+                or step["category"] != recipe.category or step["seconds"] != float(recipe.seconds)
+                or not isclose(step["craft_ceiling_per_min"], rows[item]["per_machine"] * step["machines"])):
+            return f"Recipe or machine rate mismatch for {item}."
+
+    # The only internal feed in the catalog is direct cable insertion.
+    recipe = RECIPES[product]
+    inputs = {i for step in steps.values() for i in step["ingredients"] if i not in steps}
+    ports = {i for p in spec["ports"] if p["kind"] == "in" for i in p["items"]}
+    fuel = {"coal"} if recipe.category == "smelting" else set()
+    if inputs != {f["item"] for f in d["inputs"]} or ports != inputs | fuel:
+        return "Ingredient ports do not match the district inputs."
+    share = uses[product]["share"]
+    requested = rows[product]["operating"] * share
+    nominal = steps[product]["machines"] * rows[product]["per_machine"]
+    limited = nominal
+    for item in steps.keys() - {product}:
+        ratio = Fraction(recipe.ingredients[item], recipe.amount)
+        if (rows[item]["operating"] * uses[item]["share"] != requested * ratio
+                or not all(item in m["direct"] for m in modules)):
+            return f"The direct {item} ratio does not match the requested rate."
+        limited = min(limited, steps[item]["machines"] * rows[item]["per_machine"] / ratio)
+
+    repeats = ceil(requested / limited)
+    total = ceil(requested * (1 + production["headroom"]) / limited)
+    extra = {s: step["machines"] * repeats - uses[s]["machines"] for s, step in steps.items()}
+    if any(n < 0 or n > room.get(s, inf) for s, n in extra.items()):
+        return "Whole schematic repeats conflict with the required machines or machine cap."
+    if total * sum(step["machines"] for step in steps.values()) > budget:
+        return "Whole schematic repeats exceed the machine preview limit."
+
+    w, h = spec["width"], spec["height"]
+    core = [length + (total - 1) * offset for length, offset in zip((w, h), spec["repeat_offset"])]
+    for m in modules:
+        item, = m["steps"]
+        slots = steps[item]["machines"]
+        uses[item]["machines"] = repeats * slots
+        m.update(machines=repeats * slots, slots=slots, built_modules=repeats,
+                 reserved_modules=total - repeats, module_size=[w, h])
+        if item in room:
+            room[item] -= extra[item]
+    available = production.get("achievable", production["required"])["products"][product]["operating"] * share
+    d["headroom"].update(production=round(float(repeats * limited / requested), 4),
+                         spatial=round(float(total * limited / requested), 4))
+    d.update(core_size=core, size=[n + 2 * ACCESS for n in core], layout_id="schematic-" + product,
+             schematic=dict(product=product, repeats=repeats, reserved=total - repeats,
+                            reason="Recipe, machine, rate and inputs match.",
+                            requested=float(requested), installed=float(nominal * repeats),
+                            surplus=float(nominal * repeats - requested),
+                            ingredient_limited=float(limited * repeats),
+                            achievable=float(min(requested, limited * repeats, available)),
+                            utilization=float(requested / (limited * repeats)),
+                            last_utilization=float(requested / limited - (repeats - 1))))
+
+
+def apply_layouts(result, production, limit):
     """Give matching districts the catalog size and machine counts. Return reasons for the others."""
     districts, reasons = result["districts"], {}
-    room = dict(caps)
+    rows = production["required"]["products"]
+    room = {k: r["machine_cap"] for k, r in rows.items() if r["machine_cap"] is not None}
+    growth = result["policy"]["growth"]
+    estimates = {}
     for d in districts:
+        estimates[d["id"]] = 0
         for m in d["modules"]:
             for step, use in m["steps"].items():
+                estimates[d["id"]] += ceil(rows[step]["operating"] * use["share"]
+                                           * (1 + production["headroom"]) / rows[step]["per_machine"])
                 if step in room:
                     room[step] -= use["machines"]
+    budget = limit - sum(estimates.values())
     for d in districts:
-        layout, reason = select(d, result["policy"]["growth"], room)
+        layout, reason = select(d, growth, room)
+        before = estimates[d["id"]]
         if not layout:
-            reasons[d["id"]] = reason
+            product = d["outputs"][0]["item"] if len(d["outputs"]) == 1 else None
+            steps = {s for m in d["modules"] for s in m["steps"]}
+            if (product in RECIPES and product in production_layouts.PRODUCTS
+                    and not any(bank.machines.keys() == steps for bank in LAYOUTS)):
+                reason = fit_schematic(d, production, room, budget + before)
+                if not reason:
+                    budget -= sum(m["slots"] * (m["built_modules"] + m["reserved_modules"])
+                                  for m in d["modules"]) - before
+            if reason:
+                reasons[d["id"]] = reason
             continue
+        budget -= sum(layout.machines.values()) - before
         for m in d["modules"]:
             (step, use), = m["steps"].items()
             built = layout.machines[step]
@@ -81,6 +173,10 @@ def apply_layouts(result, caps):
                  catalog=dict(index=layout.index, core=list(layout.core), access=ACCESS))
         if not entities.blueprint(layout.index):
             reasons[d["id"]] = "The pinned catalog blueprint is not available here. Only its dimensions are used."
+    for d in districts:
+        for m in d["modules"]:
+            for use in m["steps"].values():
+                use["share"] = float(use["share"])
     result["machines"]["construct"] = sum(m["machines"] for d in districts for m in d["modules"])
     result["area"] = sum(d["size"][0] * d["size"][1] for d in districts)
     return reasons

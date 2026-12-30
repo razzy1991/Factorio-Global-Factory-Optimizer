@@ -115,11 +115,80 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(rows.keys(), {"fuel", "power", "mining", "logistics"})
         # 216 stone furnaces at 90 kW on 4 MJ coal.
         self.assertEqual((rows["fuel"]["item"], exact(rows["fuel"]["estimate"])), ("coal", Fraction("291.6")))
-        # 25 assemblers at 150 kW working, plus 1/30 standby drain.
-        self.assertEqual(exact(rows["power"]["estimate"]), 3875)
+        # 25 assembler equivalents working, plus standby drain for all 30 installed.
+        self.assertEqual(exact(rows["power"]["estimate"]), 3900)
 
     def test_same_request_gives_the_same_answer(self):
         self.assertEqual(self.plan, run(REFERENCE))
+
+
+class SpatialCatalogTests(unittest.TestCase):
+    key = "electronic-circuit-1"
+
+    def circuits(self, demand=900, **kw):
+        plan = run({"electronic-circuit": demand}, patches=[], size=256, **kw)
+        return next(p for p in plan["placements"] if p["id"] == self.key)
+
+    def test_partial_pair_and_external_shortage(self):
+        site = self.circuits(810, raw_limits={COPPER: 900})
+        match = site["schematic"]
+        self.assertEqual((match["repeats"], match["utilization"], match["last_utilization"]), (5, .9, .5))
+        self.assertEqual([match[k] for k in ("requested", "installed", "surplus", "ingredient_limited", "achievable")],
+                         [810, 1350, 540, 900, 600])
+        self.assertEqual(Counter(e["recipe"] for e in site["layout"]["entities"] if "recipe" in e),
+                         {"electronic-circuit": 15, "copper-cable": 15})
+
+    def test_mismatch_preserves_estimate_and_choice(self):
+        for changes, reason in [({"machines": {"crafting": "assembling-machine-3"}}, "assembling-machine-3"),
+                                ({"existing_supply": {"copper-cable": 300}}, "Ingredient"),
+                                ({"machine_caps": {"electronic-circuit": 10}}, "cap")]:
+            plan = run(REFERENCE, patches=[], size=256, **changes)
+            site = next(p for p in plan["placements"] if p["id"] == self.key)
+            gap = next(g for g in plan["gaps"]["missing_layouts"] if self.key in g["districts"])
+            self.assertIn(reason, gap["reason"])
+            self.assertEqual(site["footprint_source"], "estimate")
+            self.assertEqual(site["layout"]["status"], "schematic")
+            machines = {e["name"] for e in site["layout"]["entities"] if "recipe" in e}
+            self.assertEqual(machines, {changes.get("machines", {}).get("crafting", "assembling-machine-2")})
+
+    def test_supplied_plates_match_steel_strip_and_recipe_drift_falls_back(self):
+        from .production_layouts import layout
+        def steel():
+            plan = run({"steel-plate": 100}, patches=[], size=128, existing_supply={"iron-plate": 500},
+                       machines={"smelting": "steel-furnace"})
+            return plan["placements"][0]
+
+        self.assertEqual(steel()["schematic"]["repeats"], 3)
+        wrong = layout("steel-plate")
+        wrong["steps"]["steel-plate"]["ingredients"]["iron-plate"] = 4
+        with patch("experimental.gfoe.production_layouts.layout", return_value=wrong):
+            self.assertEqual(steel()["footprint_source"], "estimate")
+
+    def test_fixed_growth_and_protection_at_far_corner(self):
+        for angle, w, h in [(0, 108, 20), (90, 20, 108)]:
+            point = dict(x=0, y=0, orientation=angle)
+            options = dict(fixed={self.key: point})
+            site = self.circuits(headroom="1/5", options=options)
+            self.assertEqual({k: site[k] for k in point}, point)
+            self.assertEqual((site["width"], site["height"]), (w, h))
+            self.assertEqual(site["layout"]["reserves"], [dict(x=89, y=4, width=15, height=12)])
+            options["reserved"] = [dict(x=w-1, y=h-1, width=1, height=1)]
+            with self.assertRaisesRegex(PlacementError, "reserved land"):
+                self.circuits(headroom="1/5", options=options)
+            data = ask({"electronic-circuit": 900}, patches=[], size=256, headroom="1/5",
+                       options=dict(fixed={self.key: point}))
+            data["map"]["structures"] = [dict(name="steel-chest", box=[w-2, h-2, w-1, h-1])]
+            with self.assertRaisesRegex(PlacementError, "protected"):
+                engine_plan(data)
+
+    def test_preview_only_products_never_reach_bank_export(self):
+        plan = run({"advanced-circuit": 1, "processing-unit": 1, "electronic-circuit": 900},
+                   patches=[], size=256)
+        self.assertEqual({g["item"] for g in plan["gaps"]["unsupported"]}, {"advanced-circuit", "processing-unit"})
+        site = next(p for p in plan["placements"] if p["id"] == self.key)
+        self.assertNotIn("catalog", site)
+        self.assertEqual(site["layout"]["status"], "schematic")
+        self.assertFalse({"advanced-circuit", "processing-unit"} & plan["requirements"]["products"].keys())
 
 
 class AccountingTests(unittest.TestCase):
@@ -198,9 +267,9 @@ class InstanceTests(unittest.TestCase):
     def test_large_demand_splits_every_kind(self):
         plan = run({"electronic-circuit": 2000, "automation-science-pack": 1800, "steel-plate": 400})
         self.assertEqual(ids(plan, "electronic-circuit"), [f"electronic-circuit-{k}" for k in (1, 2, 3)])
-        # 200 assemblers at 9/min each, up to 96 in a science district.
+        # 200 needed, rounded up to whole six-machine modules in the last district.
         self.assertEqual([i["products"]["automation-science-pack"]["machines"] for i in plan["instances"]
-                          if "automation-science-pack" in i["products"]], [96, 96, 8])
+                          if "automation-science-pack" in i["products"]], [96, 96, 12])
         for instance in plan["instances"]:
             if instance["kind"] != "science":
                 lead = instance["id"].rsplit("-", 1)[0]
@@ -276,7 +345,7 @@ class GapTests(unittest.TestCase):
         missing = {r["districts"][0]: r for r in plan["gaps"]["missing_layouts"]}
         self.assertEqual(missing["iron-plate-1"]["districts"], ids(plan, "iron-plate"))
         self.assertIn("steel-furnace", missing["iron-plate-1"]["reason"])
-        self.assertEqual(missing["electronic-circuit-1"]["fallback"], "schematic")
+        self.assertNotIn("electronic-circuit-1", missing)
         self.assertTrue(all(i["layout"]["readiness"] == "schematic" for i in plan["instances"]))
 
     def test_insufficient_space(self):

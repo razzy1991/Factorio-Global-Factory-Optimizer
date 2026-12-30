@@ -1,8 +1,7 @@
-"""Opt-in schematic modules. Never use these as validated banks or planner inputs."""
+"""Schematic modules shared by the gallery and spatial planner. Never validated banks."""
 from collections import Counter
 from fractions import Fraction
 
-from .entities import rows
 from .recipes import RECIPES, SPEEDS, Recipe
 
 # Preview-only additions from Factorio base 2.1.25, prototypes/recipe.lua.
@@ -41,6 +40,7 @@ def fluid_cell():
 
 
 def strip(product):
+    from .entities import rows
     mall, paired = product in MALL, product == CIRCUIT
     machine = "steel-furnace" if product == "steel-plate" else ASSEMBLER
     size = 2 if machine == "steel-furnace" else 3
@@ -112,3 +112,21 @@ def layout(product, orientation=0):
                 entities=entities, reserves=[], ports=ports, steps=steps,
                 output="chests" if product in MALL else "belt",
                 repeat_offset=[0, h + 2] if orientation else [w + 2, 0])
+
+
+def repeated(match, access):
+    """Local tile coordinates. The map rotates this entire envelope once."""
+    spec = layout(match["product"])
+    entities, ports, reserves = [], [], []
+    dx, dy = spec["repeat_offset"]
+    for i in range(match["repeats"] + match["reserved"]):
+        x, y = access + i * dx, access + i * dy
+        if i >= match["repeats"]:
+            reserves.append(dict(x=x, y=y, width=spec["width"], height=spec["height"]))
+            continue
+        entities.extend(dict(e, x=x + e["x"], y=y + e["y"]) for e in spec["entities"])
+        for port in spec["ports"]:
+            u, v = port["position"]
+            ports.append(dict(port, position=[x + u, y + v]))
+    return dict(status="schematic", entities=entities, reserves=reserves, ports=ports,
+                repeat_offset=spec["repeat_offset"])

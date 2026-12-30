@@ -331,7 +331,9 @@ class Planner:
                 if i not in net and len({q["step"]["id"] for q in parts if i in q["step"]["inputs"]}) == 1}
 
     def describe_step(self, part, machines):
-        return {"share": float(part["share"]), "required": display(part["step"]["machines"] * part["share"]),
+        # Keep exact shares until the engine has rounded whole catalog repeats.
+        return {"share": part["share"] if self.instances else float(part["share"]),
+                "required": display(part["step"]["machines"] * part["share"]),
                 "machines": machines}
 
     def new_modules(self, home):

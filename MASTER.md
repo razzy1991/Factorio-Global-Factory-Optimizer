@@ -1,6 +1,15 @@
 ﻿# GFOE - Current handoff
 
-## Current · Practical Factory Planner v0.1 (Milestone 1 review)
+## Current · Entity-Based Factory Preview (Milestone 2 review)
+
+[Draft PR #22](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/22) from `66bd659` (merged #21). Code verified at `bff9894`. [Start, screenshots and local export](experimental/gui/README.md#entity-preview) · [API](experimental/gfoe/API.md).
+
+- Entity view adds catalog positions and schematic rows within the existing site and growth envelopes. Missing or changed local banks fall back to schematics. Only the original #0 bank passes the separate plate export path. The downloaded report and saved decisions are not construction exports.
+- Chrome against both live loopback servers showed two 348-entity banks at 900 iron and copper plates/min each, cable and circuits, both sciences and a construction mall. Switched views, dragged a bank inland, rotated it, undid the turn and reopened its saved lock. A turn too close to the map edge was rejected by the backend. The developed private map placed 3/3 at 60/min each science with steel furnaces and zero growth.
+- 140 planner and district tests including both private maps, 10 game-data tests and 110 GUI tests passed. Physical checks used a hash-matched temporary LF copy of the pinned Smelter release. The locally exported string decoded identically to the original bank. Only synthetic screenshots committed.
+- Validation covers module geometry, belt ports and pole wiring. Factorio import, construction, connections and sustained production are untested. No new construction catalog entries. Stop for Harry’s review. Start Milestone 3 only after separate approval in a fresh session.
+
+## Previous checkpoint · Practical Factory Planner v0.1 (Milestone 1 merged)
 
 [Draft PR #21](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/21) from `5af83cb` (merged #20), verified at `1afa289`. [Start and use the planner](experimental/gui/README.md) · [Selected source](experimental/gui/screenshots/planner-source.png) · [Rejected overlap](experimental/gui/screenshots/planner-rejected.png) · [Reopened lock](experimental/gui/screenshots/planner-reopened.png). The [three-milestone roadmap](GFOE_OVERHAUL_ROADMAP.md) replaces the remaining V2 schedule. Prior steps below retain their historical instructions.
 

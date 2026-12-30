@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Factory architecture V2 and overhaul roadmap | Codex | Review | codex/factory-architecture-v2 | Design documents and handoff only | Start `b300358e7d99626e77928fa9ebd9d79774e2ec6d` (merged #15). Harry reviews [draft PR #17](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/17), [references](GFOE_ARCHITECTURE_V2.md#approved-haul-references) and [roadmap](GFOE_OVERHAUL_ROADMAP.md). Await separate step 1 authorization after merge. |
+| Game Intelligence Foundation | Codex | Review | codex/game-intelligence | Standalone game data, schema, tests, GAME_INTELLIGENCE.md and handoff | Harry reviews [draft PR #16](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/16) and [verification](GAME_INTELLIGENCE.md). Start `8ed3e346218ac8194bd1377bd49fb315171fb0ea`. |
 
 ### Graphical Preview 0.1 backend coordination
 

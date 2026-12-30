@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GFOE Factorio runtime prototypes v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "game_version", "active_mods", "items", "fluids", "recipes", "entities",
+               "technologies", "locations", "surface_properties"],
+  "properties": {
+    "format": {"const": "gfoe-game-data/1"},
+    "game_version": {"type": "string", "pattern": "^2\\.[0-9]+\\.[0-9]+$"},
+    "active_mods": {
+      "type": "object", "required": ["base", "gfoe-prototypes"],
+      "additionalProperties": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"}
+    },
+    "items": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/item"}},
+    "fluids": {"type": "object", "additionalProperties": {"$ref": "#/$defs/fluid"}},
+    "recipes": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/recipe"}},
+    "entities": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/entity"}},
+    "technologies": {"type": "object", "additionalProperties": {"$ref": "#/$defs/technology"}},
+    "locations": {"type": "object", "additionalProperties": {"$ref": "#/$defs/location"}},
+    "surface_properties": {"$ref": "#/$defs/numbers"}
+  },
+  "$defs": {
+    "name": {"type": "string", "minLength": 1},
+    "names": {"type": "array", "items": {"$ref": "#/$defs/name"}},
+    "numbers": {"type": "object", "additionalProperties": {"type": "number"}},
+    "flags": {"type": "object", "additionalProperties": {"type": "boolean"}},
+    "positive": {"type": "number", "exclusiveMinimum": 0},
+    "size": {"type": "integer", "minimum": 1},
+    "count": {"type": "integer", "minimum": 0},
+    "probability": {"type": "number", "minimum": 0, "maximum": 1},
+    "item": {
+      "type": "object", "required": ["type", "stack_size"],
+      "properties": {
+        "type": {"$ref": "#/$defs/name"}, "stack_size": {"$ref": "#/$defs/size"},
+        "place_result": {"$ref": "#/$defs/name"}, "category": {"$ref": "#/$defs/name"},
+        "module_effects": {"$ref": "#/$defs/numbers"}
+      }
+    },
+    "fluid": {
+      "type": "object", "required": ["default_temperature", "max_temperature"],
+      "properties": {"default_temperature": {"type": "number"}, "max_temperature": {"type": "number"}}
+    },
+    "ingredient": {
+      "type": "object", "required": ["type", "name", "amount"],
+      "properties": {
+        "type": {"enum": ["item", "fluid"]}, "name": {"$ref": "#/$defs/name"},
+        "amount": {"$ref": "#/$defs/positive"}
+      }
+    },
+    "product": {
+      "type": "object", "required": ["type", "name"],
+      "oneOf": [{"required": ["amount"]}, {"required": ["amount_min", "amount_max"]}],
+      "dependentRequired": {"amount_min": ["amount_max"], "amount_max": ["amount_min"],
+                            "independent_probability": ["shared_probability"], "shared_probability": ["independent_probability"]},
+      "not": {"required": ["probability", "independent_probability"]},
+      "properties": {
+        "type": {"enum": ["item", "fluid"]}, "name": {"$ref": "#/$defs/name"},
+        "amount": {"type": "number", "minimum": 0},
+        "amount_min": {"type": "number", "minimum": 0}, "amount_max": {"type": "number", "minimum": 0},
+        "extra_count_fraction": {"$ref": "#/$defs/probability"},
+        "ignored_by_productivity": {"type": "number", "minimum": 0},
+        "probability": {"$ref": "#/$defs/probability"},
+        "independent_probability": {"$ref": "#/$defs/probability"},
+        "shared_probability": {
+          "type": "object", "required": ["min", "max"],
+          "properties": {"min": {"$ref": "#/$defs/probability"}, "max": {"$ref": "#/$defs/probability"}}
+        }
+      }
+    },
+    "products": {"type": "array", "items": {"$ref": "#/$defs/product"}},
+    "conditions": {
+      "type": "array", "items": {
+        "type": "object", "required": ["property", "min", "max"],
+        "properties": {"property": {"$ref": "#/$defs/name"}, "min": {"type": "number"}, "max": {"type": "number"}}
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "required": ["categories", "energy", "ingredients", "products", "enabled", "hidden", "maximum_productivity"],
+      "properties": {
+        "categories": {"$ref": "#/$defs/names", "minItems": 1}, "energy": {"$ref": "#/$defs/positive"},
+        "ingredients": {"type": "array", "items": {"$ref": "#/$defs/ingredient"}},
+        "products": {"$ref": "#/$defs/products"}, "enabled": {"type": "boolean"}, "hidden": {"type": "boolean"},
+        "allowed_effects": {"$ref": "#/$defs/flags"}, "allowed_module_categories": {"$ref": "#/$defs/flags"},
+        "maximum_productivity": {"type": "number", "minimum": 0},
+        "surface_conditions": {"$ref": "#/$defs/conditions"}
+      }
+    },
+    "point": {"type": "object", "required": ["x", "y"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
+    "vector": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
+    "mining": {
+      "type": "object", "required": ["minable"],
+      "properties": {
+        "minable": {"type": "boolean"}, "mining_time": {"$ref": "#/$defs/positive"},
+        "products": {"$ref": "#/$defs/products"}, "required_fluid": {"$ref": "#/$defs/name"},
+        "fluid_amount": {"$ref": "#/$defs/positive"}
+      }
+    },
+    "entity": {
+      "type": "object", "required": ["type", "tile_width", "tile_height", "collision_box"],
+      "properties": {
+        "type": {"enum": ["assembling-machine", "furnace", "rocket-silo", "resource", "mining-drill",
+                          "transport-belt", "underground-belt", "splitter", "inserter", "cargo-wagon",
+                          "fluid-wagon", "locomotive", "artillery-wagon"]},
+        "tile_width": {"$ref": "#/$defs/size"}, "tile_height": {"$ref": "#/$defs/size"},
+        "collision_box": {
+          "type": "object", "required": ["left_top", "right_bottom"],
+          "properties": {"left_top": {"$ref": "#/$defs/point"}, "right_bottom": {"$ref": "#/$defs/point"}}
+        },
+        "surface_conditions": {"$ref": "#/$defs/conditions"},
+        "crafting_speed": {"$ref": "#/$defs/positive"}, "crafting_categories": {"$ref": "#/$defs/names"},
+        "fixed_recipe": {"$ref": "#/$defs/name"}, "module_slots": {"$ref": "#/$defs/count"},
+        "allowed_effects": {"$ref": "#/$defs/flags"}, "allowed_module_categories": {"$ref": "#/$defs/flags"},
+        "effect_receiver": {"type": "object", "properties": {"base_effect": {"$ref": "#/$defs/numbers"}}},
+        "resource_category": {"$ref": "#/$defs/name"}, "resource_categories": {"$ref": "#/$defs/names"},
+        "mining": {"$ref": "#/$defs/mining"}, "mining_speed": {"$ref": "#/$defs/positive"},
+        "infinite_resource": {"type": "boolean"}, "resource_drain_rate_percent": {"$ref": "#/$defs/count"},
+        "minimum_resource_amount": {"$ref": "#/$defs/count"}, "normal_resource_amount": {"$ref": "#/$defs/count"},
+        "infinite_depletion_resource_amount": {"$ref": "#/$defs/count"},
+        "belt_speed": {"$ref": "#/$defs/positive"}, "rotation_speed": {"$ref": "#/$defs/positive"},
+        "extension_speed": {"$ref": "#/$defs/positive"}, "stack_size_bonus": {"$ref": "#/$defs/count"},
+        "pickup_position": {"$ref": "#/$defs/vector"}, "drop_position": {"$ref": "#/$defs/vector"},
+        "inventory_slots": {"$ref": "#/$defs/count"}, "fluid_capacity": {"$ref": "#/$defs/positive"},
+        "ammo_slots": {"$ref": "#/$defs/count"}, "fuel_slots": {"$ref": "#/$defs/count"}
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"enum": ["assembling-machine", "furnace", "rocket-silo"]}}},
+         "then": {"required": ["crafting_speed", "crafting_categories"]}},
+        {"if": {"properties": {"type": {"const": "resource"}}}, "then": {"required": ["mining", "resource_category"]}},
+        {"if": {"properties": {"type": {"const": "mining-drill"}}}, "then": {"required": ["mining_speed", "resource_categories"]}},
+        {"if": {"properties": {"type": {"enum": ["transport-belt", "underground-belt", "splitter"]}}},
+         "then": {"required": ["belt_speed"]}},
+        {"if": {"properties": {"type": {"const": "inserter"}}}, "then": {"required": ["rotation_speed", "extension_speed"]}},
+        {"if": {"properties": {"type": {"const": "cargo-wagon"}}}, "then": {"required": ["inventory_slots"]}},
+        {"if": {"properties": {"type": {"const": "fluid-wagon"}}}, "then": {"required": ["fluid_capacity"]}}
+      ]
+    },
+    "technology": {
+      "type": "object", "required": ["prerequisites", "unlocks"],
+      "properties": {"prerequisites": {"$ref": "#/$defs/names"}, "unlocks": {"$ref": "#/$defs/names"}}
+    },
+    "location": {
+      "type": "object", "required": ["type"],
+      "properties": {"type": {"$ref": "#/$defs/name"}, "surface_properties": {"$ref": "#/$defs/numbers"}}
+    }
+  }
+}

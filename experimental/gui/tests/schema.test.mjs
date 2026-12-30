@@ -51,6 +51,16 @@ test("placed districts need coordinates and unplaced ones must not have them", (
   fails(broken("plan-partial", (p) => { p.placements[0].x = 4; }), "placements[0].x", /null/);
 });
 
+test("orientation matches the dimensions of a placed district", () => {
+  const data = load("plan-complete"), site = data.placements[0];
+  site.orientation = 90;
+  fails(() => validatePlan(data), "placements[0].orientation");
+  [site.width, site.height] = [site.height, site.width];
+  validatePlan(data);
+  site.orientation = 180;
+  fails(() => validatePlan(data), "placements[0].orientation");
+});
+
 test("placements and districts must match one to one", () => {
   fails(broken("plan-complete", (p) => { p.placements[0].id = "ghost-9"; }), "placements[0].id", /ghost-9/);
   fails(broken("plan-complete", (p) => { p.placements[1].id = p.placements[0].id; }), "placements[1].id", /twice/);

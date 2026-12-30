@@ -73,7 +73,7 @@ export function describePlan(plan) {
       const notes = plan.warnings.filter((w) => mentions(w, d.id));
       return {
         ...d, estimate: d.size, status: site?.status ?? "existing",
-        footprint: known ? { x: site.x, y: site.y, width: site.width, height: site.height } : null,
+        footprint: known ? { x: site.x, y: site.y, width: site.width, height: site.height, orientation: site.orientation ?? 0 } : null,
         why: known ? site.reason ?? null : null,
         reason: known || !site ? null : notes.join(" ") || REASONS[site.status],
       };

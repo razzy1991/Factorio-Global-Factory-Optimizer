@@ -1,6 +1,16 @@
 ﻿# GFOE - Current handoff
 
-## Current · Output destinations (Step 2 review)
+## Current · Site refinement and rotation (Step 3a review)
+
+[Draft PR #20](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/20) from `6f182ba` (merged #19 and #18), verified at `e55f11a`. [Comparison, screenshots and replay](GFOE_SITE_REFINEMENT.md). The preview now shows 0° or 90° and refines legal sites around ore and linked districts. All Step 3a targets pass. `turned` fits 1/1, sampling gaps are 0% at 256², 1024² and 4096², and all four proximity failures clear.
+
+- All marks pass on 11/12, up from 4/12. No overlaps, 22/22 correct ore links. Circuits still exceed 59,539 at 71,629. `chambers` stays partial. Seven growth failures and the `protected` padding failure remain.
+- Synthetic median/p95 rose from 39/70 to 65/216 ms. Both private maps fit 4/4. Mapped haul rose 20.5% developed and 3.9% lightly built. Developed copy room grew from 2/4 to 4/4.
+- Python 132 passed with a temporary hash-matched LF release and both private maps. GUI 102 passed. Chrome verified both orientations through the local Python dispatcher after loopback HTTP timed out. No Factorio verification.
+
+Stop for Harry's review. Step 3b needs separate approval in a fresh session.
+
+## Previous checkpoint · Output destinations (Step 2 merged)
 
 [Draft PR #19](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/19) from `2ede171` (merged #18). [Results, screenshots and limitations](GFOE_OUTPUT_DESTINATIONS.md). Players mark, move or clear a delivery point per product. Unmarked groups start from their located ore, and the map origin is no longer used.
 

@@ -115,6 +115,13 @@ export function validatePlan(data) {
       if (p.status !== "placed") p[key] === null || fail(`${f}.${key}`, `must be null when a district is ${p.status}`);
       else (key === "x" || key === "y" ? integer : size)(p[key], `${f}.${key}`);
     }
+    if (p.orientation !== undefined) {
+      if (p.status !== "placed") fail(`${f}.orientation`, "requires a placed district");
+      oneOf(p.orientation, [0, 90], `${f}.orientation`);
+      const [w, h] = data.districts.districts.find((d) => d.id === p.id).size;
+      if (p.width !== (p.orientation ? h : w) || p.height !== (p.orientation ? w : h))
+        fail(`${f}.orientation`, "must agree with the estimated size and footprint");
+    }
   });
   for (const id of expected) if (!seen.has(id)) fail("placements", `has no entry for district "${id}"`);
 

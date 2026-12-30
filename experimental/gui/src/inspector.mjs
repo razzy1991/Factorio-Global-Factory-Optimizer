@@ -40,6 +40,7 @@ function districtDetail(d, terrain, cliffConsent) {
     el("p", {}, d.footprint
       ? `Estimated footprint ${d.footprint.width} × ${d.footprint.height} tiles, top left at ${d.footprint.x}, ${d.footprint.y}. Includes growth space.`
       : d.estimate ? `Estimated size ${d.estimate[0]} × ${d.estimate[1]} tiles. Not on the map.` : "Existing site."),
+    d.footprint && el("p", {}, d.footprint.orientation === 90 ? "Orientation 90° · Quarter turn" : "Orientation 0° · As estimated"),
     d.why && el("p", { className: "dim" }, `Why here: ${d.why}`),
     counts && [
       el("h3", {}, "Clearing"),

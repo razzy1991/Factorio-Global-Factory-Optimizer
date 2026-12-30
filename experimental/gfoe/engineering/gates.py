@@ -7,7 +7,7 @@ from ..extract import Mask
 from ..preview_map import extent, masks, normalize
 from ..spatial import ore_patches
 from .cases import COPPER, IRON, PORTS, RECEIVER, bounds, cases, fixture, grove
-from .score import beside, center, changes, eligible, inside, score
+from .score import beside, center, changes, eligible, inside, reference_sites, score
 
 HAUL, SLACK, SHIFT, HOURS = 1.25, 10, 8, 10
 FIXED = (100, 150)  # receiver for the moving circuit mines, deliberately away from (0,0)
@@ -98,7 +98,7 @@ def arrange(data, plan, spots):
     """Move districts to given top-left tiles and claim the nearest suitable patch."""
     world, result = normalize(data["map"]), deepcopy(plan)
     rates = {l["to"]: (l["item"], l["rate"]) for l in plan["districts"]["links"] if l["from"] == "supply"}
-    for site in result["placements"]:
+    for site in reference_sites(result):
         site["x"], site["y"] = spots[site["id"]]
         if site["id"] in rates:
             options = sources(world, *rates[site["id"]])
@@ -148,11 +148,12 @@ def check(data, plan, best=None, ports=None, sinks=None):
             for other in sites.values():
                 if other is not site:
                     free.paint(extent(other))
-            spot = beside(free, site, pool) if pool else None
-            if spot is None:
+            w, h = site["width"], site["height"]
+            spots = [beside(free, dict(width=a, height=b), pool) for a, b in {(w, h), (h, w)}] if pool else []
+            if not any(spots):
                 near.append(False)
                 continue
-            closest = min(dist(center(spot), (p["x"], p["y"])) for p in pool)
+            closest = min(dist(center(spot), (p["x"], p["y"])) for spot in spots if spot for p in pool)
             near.append(bool(reach) and min(reach.values()) <= closest + SLACK)
     haul = None
     if best is not None:
@@ -195,7 +196,7 @@ def stable():
     """Unseen padding and freely removable trees must not move the smelter."""
     def spot(data):
         site, = integrated_plan(data)["placements"]
-        return site["x"], site["y"]
+        return site["x"], site["y"], site["orientation"], site["assigned_patch"]["anchor"]
 
     padded = grove(512, 10)
     small = spot(padded)

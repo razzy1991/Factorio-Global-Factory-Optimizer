@@ -9,6 +9,15 @@ from ..preview_map import extent, masks, normalize
 from ..spatial import fits, ore_patches
 
 
+def reference_sites(plan):
+    """Fixed coordinates were approved with the original, unturned district estimates."""
+    sizes = {d["id"]: d["size"] for d in plan["districts"]["districts"]}
+    for site in plan["placements"]:
+        site["width"], site["height"] = sizes[site["id"]]
+        site["orientation"] = 0
+        yield site
+
+
 def center(site):
     return site["x"] + site["width"] / 2, site["y"] + site["height"] / 2
 

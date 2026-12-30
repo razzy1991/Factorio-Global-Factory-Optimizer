@@ -84,6 +84,7 @@ type ProductionRequest = {
 type Placement = {
   id:string, status:"placed"|"unplaced"|"blocked", footprint_source:"estimate",
   x:int|null, y:int|null, width:int|null, height:int|null,
+  orientation?:0|90, // degrees from the district estimate, placed sites only
   reason?:string,
   assigned_patch?:{name:string, anchor:[int,int], x:number, y:number, tiles:int, stock:number|null}
 }
@@ -140,8 +141,16 @@ Euclidean distances from a proposed rate-weighted center to the ore, marked
 destinations and located districts. Ties favor proximity to the group center, then patch
 coordinates and anchor. For site scoring, divide that sum at the
 candidate by total linked rate and map diagonal. Recheck the source at the
-selected site. One second pass uses the preliminary locations of all linked
-districts. It is kept only if no placed district is lost and located haul falls.
+selected site. Both orientations compete within the first tier with a fit
+(reuse, expansion, open land). The search includes exact nearest legal starts
+for eligible ore, sampled edges and linked anchors. It refines four starts
+per orientation for up to 32 one-tile steps, including diagonals. For an
+unmarked bank without a located customer, the center must be within ten tiles
+of the minimum legal distance to the selected supply across orientations in the chosen tier.
+A player-marked reuse site takes precedence over that distance rule.
+One second pass uses the preliminary locations of all linked districts.
+It is kept only if all placed districts and their preferred tiers are retained
+and located haul falls.
 This heuristic leaves production links unchanged. Future plans can split
 supply between patches or route through centralized unloading hubs.
 
@@ -155,7 +164,9 @@ supply between patches or route through centralized unloading hubs.
   within that kind in sorted district order (e.g. `processing-1`). One row per
   proposed district. All four geometry values are integers for placed sites and
   **all four are null** for unplaced (no site selected) or blocked (no eligible
-  land or footprint exceeds bounds). Estimates include growth space. No route,
+  land or footprint exceeds bounds). Estimates include growth space. A 90°
+  turn swaps the width and height of the entire estimate. The canonical district
+  size stays fixed. Earlier previews and demo plans omit orientation (0°). No route,
   construction-ready layout or sustained delivery is verified.
 
 ### Nested results

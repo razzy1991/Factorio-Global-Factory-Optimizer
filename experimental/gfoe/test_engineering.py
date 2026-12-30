@@ -1,10 +1,13 @@
 """Focused checks of the independent scoring rules and synthetic references."""
+import json
 import math
 import unittest
+from pathlib import Path
 
 from .api import integrated_plan
 from .engineering.cases import COPPER, IRON, PLATES, PORTS, chambers, established, fixture, grove
 from .engineering.gates import BEST, FIXED, check, examples, failed, marked, stable, suite, translated
+from .engineering.probe import patches, sampling, turned
 from .engineering.run import results
 from .engineering.score import beside, center, clear, score
 from .preview_map import masks, normalize
@@ -22,7 +25,19 @@ class EngineeringTests(unittest.TestCase):
                 data["map"]["rocks"] = rocks
                 plan = integrated_plan(data)
                 self.assertEqual(plan["placements"], bare)
-                self.assertAlmostEqual(score(data, plan)["total"], 32853.08, places=2)
+                self.assertAlmostEqual(score(data, plan)["total"], 900 * math.hypot(.5, 32.5))
+
+    def test_site_refinement(self):
+        self.assertEqual(turned(), ("placed", False, True))
+        chosen, optimum = sampling(256)
+        self.assertEqual(chosen, optimum)
+        for name, data, plan, best, known in suite():
+            if name in ("separate", "competing", "stock", "forest"):
+                with self.subTest(name=name):
+                    self.assertTrue(check(data, plan, best, **known)[1]["near_ore"])
+
+    def test_refinement_preserves_stock_tie_break(self):
+        self.assertEqual(dict(patches())["one minute of ore"][1], 9000000)
 
     def test_only_consented_cliffs_cost_construction(self):
         data = grove(spacing=4)
@@ -143,13 +158,23 @@ class EngineeringTests(unittest.TestCase):
                 self.assertEqual(failed(check(data, plan, best)[1]), expected)
 
     def test_best_known_layouts_pass(self):
+        # A new orientation can beat the fixed reference. Check it against the recorded planner.
+        recorded = Path(__file__).parent / "engineering/current.jsonl"
+        baseline = {row["case"]: row for row in map(json.loads, recorded.read_text().splitlines())}
         seen = set()
         for name, data, plan, best, known in suite():
             with self.subTest(name=name):
                 row, marks, _ = check(data, best, best, **known)
                 self.assertEqual(failed(marks), [])
                 self.assertTrue(marks["haul"])
-                self.assertLessEqual(row["total"], score(data, plan, **known)["total"] + 1e-6)
+                self.assertLessEqual(row["total"], baseline[name]["total"] + 1e-6)
+                actual = score(data, plan, **known)["total"]
+                if name == "central":
+                    # The two turned banks are a new witness, not a replacement haul reference.
+                    self.assertAlmostEqual(actual, 900 * (math.hypot(107.5, .5) + math.hypot(62.5, .5)) * 2)
+                    self.assertLess(actual, row["total"])
+                else:
+                    self.assertLessEqual(row["total"], actual + 1e-6)
             seen.add(name)
         complete = {n for n, r in results() if r["status"] == "complete" and not n.endswith("_reference")}
         self.assertEqual(seen, complete)

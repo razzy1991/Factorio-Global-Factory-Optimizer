@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Site refinement and rotation (V2 Step 3a) | Codex | Review | codex/site-refinement-v01 | Preview placement, GUI orientation, benchmarks and evidence | Start `6f182ba4dac0463cb01c4b01ceaed8aa21c4c1a8` (merged #19). Harry reviews [draft PR #20](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/20) and [results](GFOE_SITE_REFINEMENT.md), especially private haul and circuit gaps. Step 3b needs separate approval. |
+| Practical Factory Planner v0.1 | Codex | Working | codex/practical-planner-v01 | Preview placement, GUI, persistence, roadmap and tests | Start `5af83cb7972ce608ae96a7d56be5193b4a282e86` (merged #20). Implement and verify accelerated milestone 1 only. |
 
 ### Graphical Preview 0.1 backend coordination
 

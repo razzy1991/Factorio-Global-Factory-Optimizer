@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Free clearing (V2 step 1) | Codex | Working | codex/free-clearing-v01 | Preview terrain, inspector, regressions and evidence | Start `141577940f0dc83615e7ef7786f866dad890072a` (merged #17). Verify roadmap checks for review. |
+| Free clearing (V2 step 1) | Codex | Review | codex/free-clearing-v01 | Preview terrain, inspector, regressions and evidence | Start `141577940f0dc83615e7ef7786f866dad890072a` (merged #17). Harry reviews [draft PR #18](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/18) and [results](GFOE_FREE_CLEARING.md). Await separate approval for Step 2. |
 
 ### Graphical Preview 0.1 backend coordination
 

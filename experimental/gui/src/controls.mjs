@@ -122,6 +122,8 @@ export function createControls(root, { onChange, onSubmit, onPick }) {
   render();
   return {
     mapPanel,
+    snapshot: () => structuredClone(form),
+    restore(saved) { Object.assign(form, structuredClone(saved)); showErrors = false; render(); },
     options: () => ({ allow_cliff_removal: form.allowCliffRemoval, destinations: activeDestinations(form) }),
     destinations: () => activeDestinations(form),
     setDestination,

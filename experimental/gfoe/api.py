@@ -13,7 +13,7 @@ from experimental.districts.planner import plan_districts
 from . import production
 from .extract import require
 from .preview_map import normalize
-from .spatial import destination_report, marks, place
+from .spatial import PlacementError, destination_report, marks, place
 
 VERSION = "0.1"
 MAX_BODY = 64 * 1024 * 1024
@@ -22,8 +22,18 @@ LOCAL = r"(?:localhost|127\.0\.0\.1)(?::[0-9]+)?"
 
 def preferences(options):
     areas = {"reserved", "reuse_sites", "expansion_sites"}
-    require(isinstance(options, dict) and options.keys() <= areas | {"allow_cliff_removal", "destinations"},
+    supported = areas | {"allow_cliff_removal", "destinations", "fixed", "ore"}
+    require(isinstance(options, dict) and options.keys() <= supported,
             "Invalid or unsupported planning options")
+    for field in ("fixed", "ore"):
+        require(isinstance(options.get(field, {}), dict), f"Expected {field} by district")
+    for key, point in options.get("fixed", {}).items():
+        require(isinstance(point, dict) and point.keys() == {"x", "y", "orientation"}
+                and all(type(v) is int for v in point.values()) and point["orientation"] in (0, 90),
+                f"{key}: expected whole x, y and orientation 0 or 90")
+    for key, anchor in options.get("ore", {}).items():
+        require(isinstance(anchor, list) and len(anchor) == 2 and all(type(v) is int for v in anchor),
+                f"{key}: expected ore patch anchor [x, y]")
     require(type(options.get("allow_cliff_removal", False)) is bool, "Expected boolean allow_cliff_removal")
     for key in areas & options.keys():
         rows = options[key]
@@ -81,12 +91,14 @@ def integrated_plan(data):
         raw = adapt(result)
         districts = plan_districts(raw)
         audit(raw, districts)
-        placements = place(world, districts, options)
+        placements = place(world, districts, options, result["required"]["products"])
         destinations = destination_report(districts, placements, marks(options))
+    except PlacementError:
+        raise
     except ValueError as exc:
         # An invalid result after request validation is a server failure.
         raise RuntimeError("Planner failed its internal checks") from exc
-    warnings = ["Estimated footprints for player review only. Construction, routing and delivery are unverified."]
+    warnings = ["Footprints for player review only. Construction, routing and delivery are unverified."]
     warnings.extend(districts["warnings"])
     if districts["reused"]:
         warnings.append("Idle capacity uses declared rates. Its location and machine counts are unknown.")
@@ -94,7 +106,9 @@ def integrated_plan(data):
         warnings.append("Cliff removal is allowed for this preview.")
     for site in placements:
         if site["status"] != "placed":
-            warnings.append(f"{site['id']} is {site['status']}. No eligible footprint was selected.")
+            warnings.append(f"{site['id']} is {site['status']}. {site['reason']}")
+        if site.get("stock_warning"):
+            warnings.append(f"{site['id']}: {site['stock_warning']}")
     for row in destinations:
         if row["basis"] == "none":
             warnings.append(f"{row['item']} has no located ore or destination. Its position is arbitrary.")

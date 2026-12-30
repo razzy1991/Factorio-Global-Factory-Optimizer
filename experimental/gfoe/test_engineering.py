@@ -113,6 +113,10 @@ class EngineeringTests(unittest.TestCase):
         data["options"]["reserved"] = [dict(x=60, y=18, width=1, height=1)]
         self.assertCountEqual(score(data, plan)["protected"], [a["id"], b["id"]])
         pocket = chambers()
+        recovered = score(pocket, integrated_plan(pocket))
+        self.assertEqual((recovered["room"], recovered["missing"], recovered["protected"]), (0, 0, []))
+        # Holding the greedy site blocks the only chamber tall enough for gears.
+        pocket["options"]["fixed"] = {"processing-1": dict(x=-32, y=-32, orientation=0)}
         partial = score(pocket, integrated_plan(pocket))
         self.assertEqual((partial["room"], partial["missing"]), (0, 1))
         self.assertIsNone(partial["excess"])
@@ -177,7 +181,7 @@ class EngineeringTests(unittest.TestCase):
                     self.assertLessEqual(row["total"], actual + 1e-6)
             seen.add(name)
         complete = {n for n, r in results() if r["status"] == "complete" and not n.endswith("_reference")}
-        self.assertEqual(seen, complete)
+        self.assertEqual(seen | {"chambers"}, complete)  # recovery case has no approved haul reference
         self.assertEqual(seen, BEST.keys())
 
     def test_suite_coverage(self):

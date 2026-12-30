@@ -1,7 +1,7 @@
 // Turns a checked plan into what the inspector shows, and into the export file.
 import { formatRate, toNumber } from "./rational.mjs";
 
-const CAVEAT = "Nominal rates and estimated footprints. Not verified in Factorio.";
+const CAVEAT = "Nominal rates only. Construction and delivery are not verified in Factorio.";
 const REASONS = {
   unplaced: "No site was selected. A limited search does not prove that none exists.",
   blocked: "No eligible land, or the footprint is larger than the map.",
@@ -28,7 +28,7 @@ function outcome(plan) {
     return { title: "Infeasible", detail: `Declared limits allow ${percent}% of the requested rates. ${sites}`.trim() };
   }
   if (plan.status === "partial") return { title: "Partial", detail: `Requested rates are feasible on paper. ${gaps.filter(Boolean).join(" ")}` };
-  return { title: "Complete", detail: "Requested rates are feasible on paper, and every new district has an estimated site." };
+  return { title: "Complete", detail: "Requested rates are feasible on paper, and every new district has a proposed site." };
 }
 
 function shortages({ production, districts }) {
@@ -72,7 +72,7 @@ export function describePlan(plan) {
       const site = placed.get(d.id), known = site?.status === "placed";
       const notes = plan.warnings.filter((w) => mentions(w, d.id));
       return {
-        ...d, estimate: d.size, status: site?.status ?? "existing",
+        ...d, estimate: d.size, catalog: site?.catalog, status: site?.status ?? "existing",
         footprint: known ? { x: site.x, y: site.y, width: site.width, height: site.height, orientation: site.orientation ?? 0 } : null,
         why: known ? site.reason ?? null : null,
         reason: known || !site ? null : notes.join(" ") || REASONS[site.status],

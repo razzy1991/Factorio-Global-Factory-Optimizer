@@ -212,6 +212,77 @@ class DestinationTests(unittest.TestCase):
             self.assertEqual(plain[key], marked[key])
 
 
+class PlannerTests(unittest.TestCase):
+    def setUp(self):
+        self.raw = bridge(128)
+        self.fixed = {"processing-1": dict(x=8, y=8, orientation=90)}
+
+    def plan(self, **options):
+        return integrated_plan(dict(map=self.raw, production_request=request(), options=dict(fixed=self.fixed, **options)))
+
+    def test_protection_and_consent_apply_to_edits(self):
+        self.raw.update(rocks=[dict(x=8, y=8)], cell_size=1, tree_cells=[dict(x=9, y=9)])
+        self.assertEqual(self.plan()["placements"][0]["orientation"], 90)
+        for kind, row, why in [
+                ("water_runs", dict(x=8, y=8, n=1), "water"),
+                ("structures", dict(x=7, y=7), "protected"),
+                ("rails", dict(x=2, y=8), "protected"),
+                ("resources", dict(name="coal", x=8, y=8), "deposit"),
+                ("cliffs", dict(x=8, y=8), "consent")]:
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, why):
+                self.raw[kind] = [row]
+                self.plan()
+            self.raw[kind] = []
+        self.raw["cliffs"] = [dict(x=8, y=8)]
+        self.assertEqual(self.plan(allow_cliff_removal=True)["status"], "complete")
+        with self.assertRaisesRegex(ValueError, "reserved"):
+            self.plan(allow_cliff_removal=True, reserved=[rect(8, 8)])
+        self.raw["generated_chunks"] = []
+        with self.assertRaisesRegex(ValueError, "unscanned"):
+            self.plan(allow_cliff_removal=True)
+
+    def test_overlap_unmatched_and_invalid_geometry(self):
+        data = fixture(PLATES, [], 128, fixed=self.fixed)
+        self.fixed["processing-2"] = self.fixed["processing-1"]
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            integrated_plan(data)
+        with self.assertRaisesRegex(ValueError, "Unmatched"):
+            self.plan()
+        del self.fixed["processing-2"]
+        for x, angle in [(110, 90), (0.5, 0), (8, 45), (True, 0)]:
+            self.fixed["processing-1"].update(x=x, orientation=angle)
+            with self.assertRaises(ValueError):
+                self.plan()
+
+    def test_ore_override_and_stock(self):
+        self.raw["resources"] = [dict(name="iron-ore", x=64, y=64, amount=1000),
+                                 dict(name="iron-ore", x=110, y=64, amount=2),
+                                 dict(name="iron-ore", x=110, y=90)]
+        for y, warning in [(64, "below"), (90, "unknown")]:
+            p, = self.plan(ore={"processing-1": [110, y]})["placements"]
+            self.assertEqual((p["x"], p["y"], p["orientation"]), (8, 8, 90))
+            self.assertEqual(len(p["patches"]), 3)
+            self.assertEqual(p["assigned_patch"]["anchor"], [110, y])
+            self.assertIn(warning, p["stock_warning"])
+        with self.assertRaisesRegex(ValueError, "no matching ore"):
+            self.plan(ore={"processing-1": [3, 3]})
+
+    def test_catalog_access_rotation_and_fallback(self):
+        for item, rate, index, width in [("iron-plate", 900, 0, 19), ("copper-plate", 900, 0, 19),
+                                         ("steel-plate", 180, 4, 26)]:
+            data = fixture({item: rate}, [], 256, fixed=self.fixed)
+            req = data["production_request"]
+            req["machines"]["smelting"] = "stone-furnace"
+            p, = integrated_plan(data)["placements"]
+            self.assertEqual((p["catalog"]["index"], p["width"], p["height"]), (index, width, 63))
+            data["options"]["reserved"] = [rect(8 + width - 1, 8, 1, 1)]
+            with self.assertRaisesRegex(ValueError, "reserved"):
+                integrated_plan(data)
+            del data["options"]["reserved"]
+            req["targets"][item] = str(rate - 1) + ".99999999"
+            self.assertEqual(integrated_plan(data)["placements"][0]["footprint_source"], "estimate")
+
+
 class PreviewTests(unittest.TestCase):
     def checked(self, raw, production=None, **options):
         result = integrated_plan(dict(map=raw, production_request=production or request(), options=options))

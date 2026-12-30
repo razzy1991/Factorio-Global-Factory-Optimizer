@@ -33,7 +33,14 @@ h1 span { font-weight: 400; color: var(--dim); }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 350px; }
 #controls, #inspector { overflow-y: auto; background: var(--panel); padding: 10px 12px 16px; }
 #controls { border-right: 1px solid var(--line); }
-#inspector { border-left: 1px solid var(--line); }
+#results { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
+#editor { padding: 12px; border-bottom: 1px solid var(--line); background: #282b2f; overflow-y: auto; max-height: 48vh; flex-shrink: 0; }
+#editor h2 { color: var(--accent); font-size: 14px; }
+#editor p { margin: 4px 0; }
+#editor button { margin: 4px 5px 0 0; }
+#editor select { width: 100%; margin-top: 4px; }
+#feedback { position: absolute; left: 10px; bottom: 42px; max-width: calc(100% - 80px); padding: 8px 12px; background: #22252aef; border-left: 3px solid var(--info); pointer-events: none; }
+#feedback.bad { color: #ffb7ae; border-color: var(--bad); background: #421f1cf5; }
 #controls h2, #inspector h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 16px 0 6px; }
 #controls h2:first-child, #inspector h2:first-child { margin-top: 0; }
 .row { display: grid; gap: 6px; align-items: center; margin-bottom: 5px; }

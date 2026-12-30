@@ -1,10 +1,10 @@
-# GFOE Graphical Preview 0.1: frontend
+# GFOE Practical Factory Planner v0.1
 
 A local web page for viewing a Factorio map export, setting production targets and looking at proposed districts. Plain HTML, CSS and JavaScript with no packages and no build step.
 
-![Partial demo plan with a district selected](screenshots/partial.jpg)
+![Synthetic planner map with a locked smelter and its selected iron source](screenshots/planner-source.png)
 
-A plan here is nominal arithmetic with estimated footprints. It is not a verified build, route or sustained production rate.
+Rates are nominal. A catalog label means the core dimensions come from an existing layout. All other footprints are estimates. Construction, routes and sustained delivery remain unverified.
 
 ## Run
 
@@ -24,9 +24,11 @@ python -B -m experimental.gfoe.api
 
 Open <http://127.0.0.1:8766>. If the backend is not running, only demo mode works. After updating the files, reload with Ctrl+F5.
 
-Map labels and district details show the orientation of the estimate. A 90° turn
-swaps the footprint dimensions, including growth space. A 0° estimate keeps the
-original dimensions. The angle describes the estimated rectangle only.
+For an editable example, leave Demo mode off. Generate a synthetic export in PowerShell and import it like a real map.
+
+```powershell
+python -B -m experimental.gui.fixtures.planner | Set-Content -Encoding utf8 "$env:TEMP\synthetic-planner.json"
+```
 
 ## Use
 
@@ -35,11 +37,17 @@ original dimensions. The angle describes the estimated rectangle only.
 3. Open **Installed and committed capacity** to declare idle capacity or cap new machines.
 4. Optional: choose **Mark on map** under a target, then click where you want it delivered. Use **Move** or drag the pin to change it, and **Clear** to remove it. Unmarked products are built by their ore supply, and the delivery trip is not counted.
 5. **Generate plan**, then select a district in the list or on the map.
-6. **Export JSON** saves the request and the full response, including partial and infeasible plans. The map is left out.
+6. Drag a proposed district and release to check the site. **Rotate 90°** swaps width and height around the center, rounding by at most half a tile. A white outline is pending. A [red outline and reason](screenshots/planner-rejected.png) show a rejected edit. The original plan stays active. Press Esc to clear the outline. For a missing district, choose **Place 0°** or **Place 90°**, then click the proposed center.
+7. **Lock** prevents dragging, rotating or automatic movement. **Generate plan** rechecks locks and manual sites first. **Unlock** allows edits again. **Reposition** explicitly returns that site to automatic search, holding other placed sites in place.
+8. Select a smelter. The orange circle and dashed line identify its assigned source. Choose **Pick ore on map** and click a circled deposit, or use the list. Manual choices survive replanning. Changing ore holds existing sites. Use **Automatic source** to clear an override. Stock below a minute of demand or unknown stock triggers a warning. A deposit may be inaccessible.
+9. **Undo** restores up to 30 accepted changes in this session, including rotations, locks, source changes and replans. **Save plan** downloads a local `.gfoe.json` with the map name and digest, production inputs, destinations, placements, locks and overrides. **Export report** downloads the full calculation for review. Keep both files private. Neither contains the map.
+10. To [reopen](screenshots/planner-reopened.png), import the original export and choose **Open plan**. The map text must match, even its formatting. Confirm any change of request and renewed cliff consent. The backend recalculates and checks saved positions. An unmatched district, lock, ore source or illegal position leaves the previous plan intact. **Restore inputs** reverts form edits. **New plan** explicitly starts over on the current map without placement decisions.
+
+Trees and rocks are freely removable. Water, unscanned land, deposits, existing structures and reserves stay protected. Cliffs require consent. No action modifies a Factorio save.
 
 | Map control | Action |
 |---|---|
-| Drag, or arrow keys | Pan |
+| Drag empty space, middle-drag, or arrow keys | Pan |
 | Scroll, or `+` and `-` | Zoom |
 | **Fit**, or `0` | Show all scanned land |
 | Click, or `Enter` for the middle of the view | Place a destination while marking |
@@ -57,7 +65,7 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 
 | Result | Meaning |
 |---|---|
-| Complete | Rates are feasible on paper and every new district has an estimated site |
+| Complete | Rates are feasible on paper and every new district has a proposed site |
 | Partial | Rates are feasible on paper, but a district has no site or materials do not balance. The reasons are listed |
 | Infeasible | Declared limits are too low. Shortages and achievable rates are listed. Footprints still show the requested rates |
 | Cannot reach the backend | Not running, or not accepting this page |
@@ -74,7 +82,8 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 | `src/destinations.mjs` | Destination pins and their explanations |
 | `src/viewport.mjs`, `src/raster.mjs`, `src/renderer.mjs`, `src/hit.mjs` | Map drawing and picking |
 | `src/results.mjs`, `src/inspector.mjs`, `src/controls.mjs`, `src/app.mjs` | Results, panels and page wiring |
-| `src/demo.mjs`, `fixtures/` | Demo mode. Every fixture has `"_demo": true` |
+| `src/planner.mjs` | Site decisions, map identity and replay checks |
+| `src/demo.mjs`, `fixtures/` | Fixed demo mode and separate synthetic planner map generator |
 
 ## Checks
 
@@ -116,5 +125,6 @@ This does not include the graphics card's own work. The benchmark's frame times 
 - The backend's `reserved`, `reuse_sites` and `expansion_sites` options have no controls yet. Cliff removal and destinations do.
 - Destinations are cleared when a map is imported. Marking is off in demo mode.
 - The recipe catalog is a copy of `experimental/gfoe/recipes.py`. A test fails if products or ingredients differ.
-- Unplaced districts are listed with reasons, but cannot be drawn because they have no position.
+- The server reprocesses the map on release. Large maps can take several seconds per edit. Recovery tries at most two extra orders and can leave a partial plan.
+- Catalog matching covers single in/out stone-furnace banks at 900 iron or copper plates/min or 180 steel/min, with no reserved modules. Access is four tiles per side. Multiple banks, growth layouts and other recipes use estimates. No blueprint is transformed here.
 - CI runs the node tests on pull requests. It does not run the browser benchmark or click through the page.

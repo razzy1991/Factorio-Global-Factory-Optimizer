@@ -111,6 +111,18 @@ export function validatePlan(data) {
     if (!expected.has(p.id)) fail(`${f}.id`, `"${p.id}" is not a proposed district`);
     if (seen.has(p.id)) fail(`${f}.id`, `"${p.id}" appears twice`);
     seen.add(p.id);
+    let [w, h] = data.districts.districts.find((d) => d.id === p.id).size;
+    if (p.footprint_source === "catalog") {
+      fields(p.catalog, `${f}.catalog`, { index: count, access: size, core: array });
+      if (p.catalog.core.length !== 2) fail(f, "expected catalog width and height");
+      [w, h] = p.catalog.core.map((n) => { size(n, f); return n + 2 * p.catalog.access; });
+    }
+    const patch = (v, k) => {
+      fields(v, k, { name: string, x: number, y: number, anchor: array, stock: nullable(number) });
+      if (v.anchor.length !== 2 || !v.anchor.every(Number.isSafeInteger)) fail(k, "invalid patch anchor");
+    };
+    if (p.patches !== undefined) each(p.patches, f, patch);
+    if (p.assigned_patch !== undefined) patch(p.assigned_patch, f);
     for (const key of ["x", "y", "width", "height"]) {
       if (p.status !== "placed") p[key] === null || fail(`${f}.${key}`, `must be null when a district is ${p.status}`);
       else (key === "x" || key === "y" ? integer : size)(p[key], `${f}.${key}`);
@@ -118,7 +130,6 @@ export function validatePlan(data) {
     if (p.orientation !== undefined) {
       if (p.status !== "placed") fail(`${f}.orientation`, "requires a placed district");
       oneOf(p.orientation, [0, 90], `${f}.orientation`);
-      const [w, h] = data.districts.districts.find((d) => d.id === p.id).size;
       if (p.width !== (p.orientation ? h : w) || p.height !== (p.orientation ? w : h))
         fail(`${f}.orientation`, "must agree with the estimated size and footprint");
     }

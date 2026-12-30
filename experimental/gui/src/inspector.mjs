@@ -37,10 +37,12 @@ function districtDetail(d, terrain, cliffConsent) {
   const flows = (title, list) => list.length > 0 && [el("h3", {}, title), table(["Item", "/min", "Belts"],
     list.map((f) => [itemName(f.item), rate(f.rate), f.medium === "belt" ? String(f.belts) : "pipe"]))];
   return el("div", { className: "detail" },
+    d.catalog && el("p", {}, `Catalog #${d.catalog.index} · ${d.catalog.core.join(" × ")} core + ${d.catalog.access} tiles of access per side. Geometry only.`),
     el("p", {}, d.footprint
-      ? `Estimated footprint ${d.footprint.width} × ${d.footprint.height} tiles, top left at ${d.footprint.x}, ${d.footprint.y}. Includes growth space.`
+      ? `${d.catalog ? "Catalog" : "Estimated"} footprint ${d.footprint.width} × ${d.footprint.height} tiles, top left at ${d.footprint.x}, ${d.footprint.y}.`
+      : d.catalog ? "No site for this catalog footprint."
       : d.estimate ? `Estimated size ${d.estimate[0]} × ${d.estimate[1]} tiles. Not on the map.` : "Existing site."),
-    d.footprint && el("p", {}, d.footprint.orientation === 90 ? "Orientation 90° · Quarter turn" : "Orientation 0° · As estimated"),
+    d.footprint && el("p", {}, d.footprint.orientation === 90 ? "Orientation 90° · Quarter turn" : "Orientation 0°"),
     d.why && el("p", { className: "dim" }, `Why here: ${d.why}`),
     counts && [
       el("h3", {}, "Clearing"),

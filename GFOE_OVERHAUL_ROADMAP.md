@@ -1,6 +1,16 @@
 # GFOE overhaul roadmap
 
-**Proposed work after [architecture V2](GFOE_ARCHITECTURE_V2.md)**
+## Active roadmap · prototype first
+
+Harry approved this three-milestone sequence after #20. Land a usable planning workflow first. Let gameplay problems determine which [V2 architecture](GFOE_ARCHITECTURE_V2.md) ideas, advanced optimization and larger benchmarks to revisit. Each milestone needs its own implementation approval and review.
+
+1. **Practical Factory Planner v0.1** (current). Edit, rotate and lock districts, choose ore on the map, recover simple placement conflicts and reopen decisions safely. Use existing catalog dimensions for exact matches. [Instructions and checks](experimental/gui/README.md).
+2. **Real Production Layouts.** Begin by exporting one existing validated plate bank through the existing blueprint integration. Test its actual construction in Factorio **before expanding the module catalog**. Check placement, orientation, access and interfaces against the preview. Record failures and resolve them before adding more layouts.
+3. **Validated Construction Exports and in-game testing.** Validate each proposed construction group and its dependencies, require player approval and test imports and operation in Factorio. Keep geometry, connectivity and observed sustained delivery separate.
+
+## Historical V2 schedule · reference only
+
+The original sequence below is superseded. Free clearing, output destinations and Step 3a shipped in #18–20. Later steps, approval requests and performance gates below are historical proposals.
 
 Design base `b300358e7d99626e77928fa9ebd9d79774e2ec6d`. Replaces [the earlier roadmap](GFOE_ROADMAP.md). Only the design milestone is active. Each row below is a reviewable player outcome, subject to separate approval. Start each from then-current main and record its actual baseline. Follow [TASKS.md](TASKS.md) with one owner and one draft PR at a time.
 

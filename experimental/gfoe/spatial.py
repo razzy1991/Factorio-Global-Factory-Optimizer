@@ -2,9 +2,10 @@
 from collections import defaultdict
 from math import ceil, dist, fsum, inf
 
-from experimental.districts.planner import WEIGHTS
+from experimental.districts.planner import ACCESS, WEIGHTS
 
-from .preview_map import extent, masks
+from .model import overlaps
+from .preview_map import extent, masks, protected_box
 
 BUFFER = 8
 SAMPLE_ROWS = 96
@@ -265,7 +266,7 @@ def groups(result):
     return near
 
 
-def seeds(result, patches, destinations):
+def seeds(result, sources, destinations):
     """One provisional position per connected group, from located ore and marked destinations only.
 
     Try each deposit and destination as a hub, feeding the group from the nearest deposit of each ore.
@@ -278,12 +279,12 @@ def seeds(result, patches, destinations):
         for link in result["links"]:
             if link["from"] in group and link["to"] == "target" and link["item"] in destinations:
                 ends.append((destinations[link["item"]], link["rate"]))
-            elif link["from"] == "supply" and link["to"] in group and patches[link["item"]]:
+            elif link["from"] == "supply" and link["to"] in group and sources[link["to"]]:
                 inputs.append(link)
         best = None
-        hubs = {p for p, _ in ends} | {(p["x"], p["y"]) for link in inputs for p in patches[link["item"]]}
+        hubs = {p for p, _ in ends} | {(p["x"], p["y"]) for link in inputs for p in sources[link["to"]]}
         for hub in sorted(hubs):
-            chosen = [(min(patches[link["item"]], key=lambda p: (
+            chosen = [(min(sources[link["to"]], key=lambda p: (
                 shortage(p, link["rate"]), dist((p["x"], p["y"]), hub), p["anchor"])), link["rate"]) for link in inputs]
             fixed = ends + [((p["x"], p["y"]), rate) for p, rate in chosen]
             point = average(fixed, hub)
@@ -354,17 +355,123 @@ def preferred_sites(placements, options):
     return preferred
 
 
-def place(world, result, options):
-    supplies = {link["item"] for link in result["links"] if link["from"] == "supply"}
-    patches = ore_patches(world["resources"], supplies)
+class PlacementError(ValueError):
+    """Reject the whole edit so the caller can keep the preceding legal plan."""
+
+
+def footprint(d, products):
+    """Single in/out banks from the existing catalog audit, long axis horizontal.
+
+    Keep the district calculation intact. Composite or growth layouts remain estimates.
+    """
+    modules = d["modules"]
+    if not all(m["machine"] == "stone-furnace" and m["machines"] == 48
+               and m["built_modules"] == 1 and not m["reserved_modules"] for m in modules):
+        return d
+    steps = {step for m in modules for step in m["steps"]}
+    if len(modules) == 1 and steps in ({"iron-plate"}, {"copper-plate"}):
+        index, depth, product, rate = 0, 11, next(iter(steps)), 900
+    elif len(modules) == 2 and steps == {"iron-plate", "steel-plate"}:
+        index, depth, product, rate = 4, 18, "steel-plate", 180
+    else:
+        return d
+
+    # District flows are rounded for display. Check exact production before matching.
+    if any(products[step]["operating"] != (180 if step == "steel-plate" else 900) for step in steps):
+        return d
+
+    def matches(rows, item, amount):
+        return (len(rows) == 1 and rows[0]["item"] == item and rows[0]["rate"] == amount
+                and rows[0]["medium"] == "belt" and rows[0]["belts"] == 1)
+
+    ore = "copper-ore" if product == "copper-plate" else "iron-ore"
+    if not matches(d["inputs"], ore, 900) or not matches(d["outputs"], product, rate):
+        return d
+    return dict(d, size=[55 + 2 * ACCESS, depth + 2 * ACCESS],
+                catalog=dict(index=index, core=[55, depth], access=ACCESS))
+
+
+def obstruction(world, options, placements, box):
+    for site in placements:
+        if site.get("status") == "placed" and overlaps(box, extent(site)):
+            return f"overlaps {site['id']} or its access space"
+    if any(overlaps(box, extent(r)) for r in options.get("reserved", [])):
+        return "reserved land"
+    for rect in world["structures"]:
+        if overlaps(box, protected_box(rect)):
+            return f"protected {rect['kind']} or its clearance"
+    for rect in world["terrain"]:
+        if overlaps(box, extent(rect)):
+            if rect["kind"] == "water":
+                return "water"
+            if rect["kind"] == "cliff" and not options.get("allow_cliff_removal"):
+                return "cliff removal needs consent"
+    x, y, r, b = box
+    if any(x <= p["x"] < r and y <= p["y"] < b for p in world["resources"]):
+        return "resource deposit"
+    return "unscanned terrain"
+
+
+def fixed_site(point, d, free, world, options, placements):
+    x, y, angle = point["x"], point["y"], point["orientation"]
+    w, h = d["size"][::-1] if angle else d["size"]
+    box = x, y, x + w, y + h
+    left, top, right, bottom = free.bounds
+    if not (left <= x and top <= y and x + w <= right and y + h <= bottom):
+        raise PlacementError(f"{d['id']}: footprint extends outside map bounds.")
+    if coverage(free, box) != w * h:
+        raise PlacementError(f"{d['id']}: {obstruction(world, options, placements, box)}.")
+    return x, y, w, h, angle
+
+
+def place(world, result, options, products):
+    districts = [footprint(d, products) for d in result["districts"]]
+    fixed, ore = options.get("fixed", {}), options.get("ore", {})
+    supplies = {link["to"]: link["item"] for link in result["links"] if link["from"] == "supply"}
+    patches = ore_patches(world["resources"], set(supplies.values()))
+    sources = {key: patches[name] for key, name in supplies.items()}
+    missing = (fixed.keys() | ore.keys()) - {d["id"] for d in districts}
+    if missing:
+        raise PlacementError(f"Unmatched districts: {', '.join(sorted(missing))}.")
+    for key, anchor in ore.items():
+        sources[key] = [p for p in sources.get(key, []) if p["anchor"] == anchor]
+        if not sources[key]:
+            raise PlacementError(f"{key}: no matching ore source at {anchor}.")
     destinations = marks(options)
-    start = seeds(result, patches, destinations)
-    placements = layout(world, result, options, patches, start)
+    start = seeds(result, sources, destinations)
+    order = sorted(districts, key=lambda d: (-d["size"][0] * d["size"][1], d["id"]))
+
+    def attempt(order, estimates):
+        # Fixed sites always consume their full rectangle before automatic work.
+        ordered = sorted(order, key=lambda d: d["id"] not in fixed)
+        sites = layout(world, result, options, sources, estimates, ordered)
+        for site in sites:
+            if site["id"] in supplies:
+                site["patches"] = patches[supplies[site["id"]]]
+        return sites
+
+    placements = attempt(order, start)
+    failed = {p["id"] for p in placements if p["status"] != "placed"}
+    if failed:
+        # At most two other orders. Never trade a legal partial for fewer sites.
+        tried = {tuple(d["id"] for d in order)}
+        for trial in (sorted(order, key=lambda d: d["id"] not in failed), order[::-1]):
+            ids = tuple(d["id"] for d in trial)
+            if ids in tried:
+                continue
+            tried.add(ids)
+            candidate = attempt(trial, start)
+            lost = {p["id"] for p in candidate if p["status"] != "placed"}
+            if len(lost) < len(failed):
+                placements, order, failed = candidate, trial, lost
+                if not failed:
+                    break
     # Linked districts placed later were only estimated. Replay once with their
     # preliminary positions, and keep that only if it loses no site and shortens the haul.
     positions = {p["id"]: middle_of(p) for p in placements if p["status"] == "placed"}
-    if any(link["from"] in positions and link["to"] in positions for link in result["links"]):
-        revised = layout(world, result, options, patches, {**start, **positions})
+    if len(fixed) < len(districts) and any(
+            link["from"] in positions and link["to"] in positions for link in result["links"]):
+        revised = attempt(order, {**start, **positions})
         priorities = preferred_sites(revised, options)
         if ({p["id"] for p in revised if p["status"] == "placed"} >= positions.keys()
                 and all(priorities.get(key, 0) >= tier for key, tier in preferred_sites(placements, options).items())
@@ -374,17 +481,20 @@ def place(world, result, options):
     return placements
 
 
-def layout(world, result, options, patches, estimates):
+def layout(world, result, options, sources, estimates, order):
     free, clearing = masks(world, options)
     x0, y0, x1, y1 = free.bounds
     destinations = marks(options)
     positions, placements = {}, []
-    # Reserve larger estimates first, then give linked districts a nearby logistics target.
-    for d in sorted(result["districts"], key=lambda d: (-d["size"][0] * d["size"][1], d["id"])):
+    for d in order:
         key, (width, height) = d["id"], d["size"]
         item = dict(id=key, x=None, y=None, width=None, height=None, footprint_source="estimate")
+        if "catalog" in d:
+            item.update(footprint_source="catalog", catalog=d["catalog"])
+        fixed = options.get("fixed", {}).get(key)
+        patches = sources.get(key, [])
         placements.append(item)
-        if (min(width, height) > min(x1 - x0, y1 - y0)
+        if not fixed and (min(width, height) > min(x1 - x0, y1 - y0)
                 or max(width, height) > max(x1 - x0, y1 - y0) or not any(free.rows)):
             item.update(status="blocked", reason="No available land or footprint exceeds map bounds.")
             continue
@@ -412,31 +522,41 @@ def layout(world, result, options, patches, estimates):
         supplies, ore = [], []
         for link in inputs:
             name, rate = link["item"], link["rate"]
-            if not patches[name]:
+            if not patches:
                 reason = "No matching ore patch mapped. Supply unverified."
                 continue
-            patch = choose_patch(patches[name], rate, targets, center or estimates[key])
+            patch = choose_patch(patches, rate, targets, center or estimates[key])
             supplies.append(((patch["x"], patch["y"]), rate))
-            ore.extend((p["x"], p["y"]) for p in patches[name] if shortage(p, rate) == shortage(patch, rate))
+            ore.extend((p["x"], p["y"]) for p in patches if shortage(p, rate) == shortage(patch, rate))
         links = targets + supplies
         focus = average(links, center)
-        site = select_site(free, clearing, d["size"], options, focus, center, links, ore, not targets)
+        site = (fixed_site(fixed, d, free, world, options, placements) if fixed else
+                select_site(free, clearing, d["size"], options, focus, center, links, ore, not targets))
         if not site:
-            item.update(status="unplaced", reason="No eligible footprint found.")
+            item.update(status="unplaced", reason=f"No clear {width} × {height} site in either orientation "
+                        "with current districts and protections.")
             continue
         x, y, width, height, orientation = site
         positions[key] = (x + width / 2, y + height / 2)
         # Recheck at the actual site, since protected land or reuse can move it.
         for link in inputs:
             name, rate = link["item"], link["rate"]
-            if patches[name]:
-                patch = choose_patch(patches[name], rate, targets, center or estimates[key], positions[key])
+            if patches:
+                patch = choose_patch(patches, rate, targets, center or estimates[key], positions[key])
                 item["assigned_patch"] = patch
-                reason = f"{name} at {patch['anchor']} selected by stock and rate × distance. Mining throughput unverified."
+                how = "manually" if key in options.get("ore", {}) else "by stock and rate × distance"
+                reason = f"{name} at {patch['anchor']} selected {how}. Mining throughput unverified."
                 if pull:
                     reason += " " + pull
-                if patch["stock"] is not None and patch["stock"] < rate:
-                    reason += " Stock below one minute of demand."
+                demand = next(row["rate"] for row in d["inputs"] if row["item"] == name)
+                if patch["stock"] is None:
+                    item["stock_warning"] = "Ore stock unknown."
+                elif patch["stock"] < demand:
+                    item["stock_warning"] = "Stock below one minute of demand."
+                if "stock_warning" in item:
+                    reason += " " + item["stock_warning"]
+        if fixed:
+            reason = "Position held. " + (reason if inputs else "Routes unverified.")
         item.update(status="placed", x=x, y=y, width=width, height=height, orientation=orientation, reason=reason)
         free.paint(extent(item))
     return placements

@@ -111,6 +111,14 @@ def extent(rect):
     return x, y, x + rect["width"], y + rect["height"]
 
 
+def protected_box(rect):
+    kind = rect["kind"]
+    margin = {"enemy_spawners": 8, "reserved": 0}.get(kind, 1)
+    if kind == "rails" or (kind == "entity_ghosts" and "rail" in rect["name"]):
+        margin = 6
+    return pad(extent(rect), margin)
+
+
 def masks(world, options):
     bounds = world["bounds"]
     box = bounds["min_x"], bounds["min_y"], bounds["max_x"], bounds["max_y"]
@@ -127,11 +135,7 @@ def masks(world, options):
         x, y = row["x"], row["y"]
         free.paint((x, y, x + 1, y + 1))
     for rect in world["structures"]:
-        kind = rect["kind"]
-        margin = {"enemy_spawners": 8, "reserved": 0}.get(kind, 1)
-        if kind == "rails" or (kind == "entity_ghosts" and "rail" in rect["name"]):
-            margin = 6
-        free.paint(pad(extent(rect), margin))
+        free.paint(protected_box(rect))
     for rect in options.get("reserved", []):
         free.paint(extent(rect))
     return free, clearing

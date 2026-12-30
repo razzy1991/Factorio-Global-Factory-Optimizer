@@ -1,6 +1,6 @@
 ﻿# GFOE - Current handoff
 
-## Current · Production-Driven Planning Engine (Milestone 3A review)
+## Separate checkpoint · Production layout catalog (merged)
 
 [Draft PR #24](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/24) from `ac17368` (merged #23). Code verified at `8d1391b`. [Design, performance, limits and frontend handoff](GFOE_PRODUCTION_ENGINE.md) · [API](experimental/gfoe/API.md#post-apiengineplan).
 
@@ -11,6 +11,13 @@
 - No Factorio check. Construction-ready means the pinned bank passed its geometry, port and wiring checks. Everything outside stone-furnace banks is a schematic estimate.
 
 Stop for Harry's review. The interface (3B, Codex) needs separate approval.
+## Current · Production layout catalog (isolated review)
+
+[PR #25 (merged)](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/25) from `ac17368`, verified at `421b104`. [Gallery, checks and deferred integration](experimental/gfoe/PRODUCTION_LAYOUTS.md).
+
+- Twelve schematic modules reuse preview rows and add explicit ports, recipe ceilings and repeat offsets. Advanced circuits and processing units are preview-only. Milestone 3A and existing export paths are unchanged.
+- 86 focused Python tests and two GUI entity tests passed. Geometry checked at 0° and 90°. Chrome rendered the synthetic gallery. No map placement, Factorio construction or throughput verification.
+- Stop for Harry’s review. Any integration needs separate approval in a fresh session.
 
 ## Previous checkpoint · Application Usability & Planning Workflow (Milestone 2.1 merged)
 

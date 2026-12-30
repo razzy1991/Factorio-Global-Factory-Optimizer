@@ -87,6 +87,9 @@ type Patch = {name:string, anchor:[int,int], x:number, y:number, tiles:int, stoc
 type Placement = {
   id:string, status:"placed"|"unplaced"|"blocked", footprint_source:"estimate"|"catalog",
   catalog?:{index:int, core:[int,int], access:int},
+  layout?:{status:"schematic"|"blueprint-backed"|"validated",
+           entities:[{name:string,x:number,y:number,direction:0|4|8|12,recipe?:string}],
+           reserves:[{x:int,y:int,width:int,height:int}]},
   x:int|null, y:int|null, width:int|null, height:int|null,
   orientation?:0|90, // degrees from the canonical footprint, placed sites only
   reason?:string,
@@ -131,6 +134,15 @@ Catalog 0 has a 55 × 11 core for 900 iron or copper plates/min. Catalog 4
 has a 55 × 18 core for 180 steel/min from 900 ore/min. Add four access tiles
 per side, then turn the entire rectangle. These are dimensional matches only.
 The steel match uses the size audit, without claiming the plate bank's integration checks.
+
+**Entity preview.** Placed sites carry local entity centers and reserved strip
+origins before rotation, including access in the coordinate system. Directions
+are clockwise from north in Factorio sixteenths. At 90° transform a center
+to (placed width − y, x) and add 4 modulo 16, then translate by the site origin.
+Footprint source describes dimensions separately from layout provenance.
+Schematic rows are illustrative, blueprint-backed strips reuse catalog positions,
+and validated is restricted to a single independently checked #0 plate bank.
+No preview payload authorizes construction. See [local export](../gui/README.md#try-one-plate-bank-in-factorio).
 
 **Destinations.** Each entry of `options.destinations` must name a current target.
 Its rate × straight-line distance joins the logistics cost like any other leg.

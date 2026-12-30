@@ -2,7 +2,7 @@
 
 A local web page for viewing a Factorio map export, setting production targets and looking at proposed districts. Plain HTML, CSS and JavaScript with no packages and no build step.
 
-![Synthetic planner map with a locked smelter and its selected iron source](screenshots/planner-source.png)
+![Two synthetic sites with the original stone furnace arrays](screenshots/entity-bank.png)
 
 Rates are nominal. A catalog label means the core dimensions come from an existing layout. All other footprints are estimates. Construction, routes and sustained delivery remain unverified.
 
@@ -29,6 +29,36 @@ For an editable example, leave Demo mode off. Generate a synthetic export in Pow
 ```powershell
 python -B -m experimental.gui.fixtures.planner | Set-Content -Encoding utf8 "$env:TEMP\synthetic-planner.json"
 ```
+
+## Entity preview
+
+Generate a plan with Demo mode off. **Entity view** is the default. Select a proposed district and press **Zoom to district**. At map scale the planner simplifies to boxes, then machines. Zoom closer to see inserters, belt arrows, furnace fires, assembler gears, science flasks and purple chests. Dashed internal bays are empty growth space. The header switches to [District view](screenshots/entity-district.png) without changing the plan. The old static demos have no entity geometry.
+
+To reproduce the screenshots, import this synthetic open map. Set 3,000/min of each ore and 0% headroom. Use **New plan** to discard prior positions between examples.
+
+```powershell
+python -B -c "from experimental.gfoe.test_preview import bridge; import json; print(json.dumps(bridge(192)))" | Set-Content -Encoding utf8 "$env:TEMP\open-land.json"
+```
+
+| Example | Targets per minute |
+|---|---|
+| [Plate banks](screenshots/entity-bank.png) | Iron plate 900 and copper plate 900 with stone furnaces. Drag one inland, release and [rotate](screenshots/entity-turned.png). |
+| [Direct insertion](screenshots/entity-circuit.png) | Electronic circuit 600. Orange gears make cable, green gears make circuits. |
+| [Science](screenshots/entity-science.png) | Automation and logistic science packs 60 each |
+| [Construction mall](screenshots/entity-mall.png) | Inserters 60, transport belts 60 and assembling machine 1 at 30 |
+
+**Schematic** rows follow calculated machine counts. Belts, direct transfers and chest connections are illustrative. **Blueprint-backed** layouts use original catalog entities, without independent approval of the arrangement. **Validated** applies only to a single independently geometry-checked plate bank. Site preparation, utility connections, in-game construction and sustained production still need testing.
+
+### Try one plate bank in Factorio
+
+The backend reads the existing local `smelter-blueprint-catalog.json` under the sibling Railway Optimizer path in [TASKS.md](../../TASKS.md). Missing or changed entries fall back to schematics. The following command exports only the pinned original #0 bank, independent of the open plan. It checks geometry, pole wires and belt ports and stops if that bank is unavailable.
+
+```powershell
+$bank = python -B -m experimental.gfoe.entities
+if ($LASTEXITCODE -eq 0) { Set-Clipboard -Value $bank }
+```
+
+Use **Import string** in Factorio and paste. The native bank is 11 × 55. Turn it clockwise once for the planner's 0° view or twice for 90°. Leave four tiles of access per side. Check port positions, coal, ore, power and output in a test world. The string contains no map coordinates for the proposed site, external connections, growth bays or schematic machinery.
 
 ## Use
 
@@ -126,5 +156,5 @@ This does not include the graphics card's own work. The benchmark's frame times 
 - Destinations are cleared when a map is imported. Marking is off in demo mode.
 - The recipe catalog is a copy of `experimental/gfoe/recipes.py`. A test fails if products or ingredients differ.
 - The server reprocesses the map on release. Large maps can take several seconds per edit. Recovery tries at most two extra orders and can leave a partial plan.
-- Catalog matching covers single in/out stone-furnace banks at 900 iron or copper plates/min or 180 steel/min, with no reserved modules. Access is four tiles per side. Multiple banks, growth layouts and other recipes use estimates. No blueprint is transformed here.
+- Exact single-bank footprints cover 900 iron or copper plates/min or 180 steel/min using stone furnaces. Full compatible 48-furnace strips can repeat within the estimated district. Smaller strips use schematic rows. Existing saves reopen with the original footprint rules. New saves also record dimensions so a lock cannot silently change size.
 - CI runs the node tests on pull requests. It does not run the browser benchmark or click through the page.

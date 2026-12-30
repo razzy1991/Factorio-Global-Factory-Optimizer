@@ -21,11 +21,16 @@ export const identities = (plan) => Object.fromEntries(plan.districts.districts.
   d.id, d.modules.map((m) => [m.machine, ...Object.keys(m.steps).sort()]),
 ]));
 
-export function checkReplay(plan, previous, fixed, decisions) {
+export const siteSizes = (plan) => Object.fromEntries((plan?.placements ?? [])
+  .filter((p) => p.status === "placed").map((p) => [p.id, [p.width, p.height]]));
+
+export function checkReplay(plan, previous, fixed, decisions, sizes) {
   const next = identities(plan);
   for (const id of new Set([...Object.keys(fixed), ...Object.keys(decisions.ore), ...decisions.locked, ...decisions.manual])) {
     const p = plan.placements.find((p) => p.id === id);
     if (!p || !same(previous[id], next[id])) throw Error(`Unmatched placement or lock for ${id}. Check the request.`);
+    if (sizes && decisions.locked.includes(id) && !same(sizes[id], [p.width, p.height]))
+      throw Error(`Locked footprint changed for ${id}. Unlock it before resizing.`);
     if (fixed[id] && (p.status !== "placed" || !same(positionOf(p), fixed[id])))
       throw Error(`Backend did not preserve ${id}.`);
     if (decisions.ore[id] && (p.status === "placed" ? !same(p.assigned_patch?.anchor, decisions.ore[id])
@@ -53,7 +58,7 @@ export function saveData({ file, planned, plan, decisions }) {
   return {
     format: "gfoe-planner/0.1", source: { name: file.name, sha256: file.digest },
     form: planned.form, production_request: planned.request, options: planned.options,
-    districts: identities(plan), fixed: fixedSites(plan, decisions, true), decisions,
+    districts: identities(plan), sizes: siteSizes(plan), fixed: fixedSites(plan, decisions, true), decisions,
   };
 }
 
@@ -75,5 +80,5 @@ export function readSave(data, digest) {
     if (!value || typeof value !== "object" || Array.isArray(value)) invalid();
   for (const ids of [decisions.locked, decisions.manual])
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || !Object.hasOwn(fixed, id))) invalid();
-  return { request, options, form, fixed, decisions, districts };
+  return { request, options, form, fixed, decisions, districts, sizes: data.sizes };
 }

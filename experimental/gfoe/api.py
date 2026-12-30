@@ -12,6 +12,7 @@ from experimental.districts.planner import plan_districts
 
 from . import production
 from .extract import require
+from .entities import preview
 from .preview_map import normalize
 from .spatial import PlacementError, destination_report, marks, place
 
@@ -92,6 +93,10 @@ def integrated_plan(data):
         districts = plan_districts(raw)
         audit(raw, districts)
         placements = place(world, districts, options, result["required"]["products"])
+        by_id = {d["id"]: d for d in districts["districts"]}
+        for site in placements:
+            if site["status"] == "placed":
+                site["layout"] = preview(by_id[site["id"]], site)
         destinations = destination_report(districts, placements, marks(options))
     except PlacementError:
         raise

@@ -447,22 +447,32 @@ class Planner:
             "districts": districts, "links": links, "decisions": self.decisions, "warnings": self.warnings}
 
 
-def arrange(modules):
-    """Smallest near-square box for the built and reserved strips. Size only, not a layout."""
+def arrange(modules, *, origins=False):
+    """Smallest near-square box, optionally locating each built and reserved strip."""
     strips = [m["module_size"] for m in modules for _ in range(m["built_modules"] + m["reserved_modules"])]
     best = None
     for n in range(1, len(strips) + 1):
         columns = [[0, 0] for _ in range(n)]
+        offsets = []
         for length, depth in strips:
-            c = min(columns, key=lambda c: c[1])
+            index = min(range(n), key=lambda i: columns[i][1])
+            c = columns[index]
+            if origins:
+                offsets.append((index, c[1]))
             c[0], c[1] = max(c[0], length), c[1] + depth + GAP
         box = [sum(c[0] for c in columns) + CORRIDOR * (n - 1), max(c[1] for c in columns) - GAP]
         rank = (max(box), box[0] * box[1])
         if best is None or rank < best[0]:
-            best = rank, box
+            best = rank, box, columns, offsets
         if box[0] > 2 * best[0][0]:
             break
-    return best[1]
+    if not origins:
+        return best[1]
+    _, box, columns, offsets = best
+    left = [0]
+    for width, _ in columns:
+        left.append(left[-1] + width + CORRIDOR)
+    return box, [(left[index], y) for index, y in offsets]
 
 
 def plan_districts(raw, policy=None):

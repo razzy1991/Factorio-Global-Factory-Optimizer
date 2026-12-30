@@ -4,8 +4,8 @@
 
 Harry approved this three-milestone sequence after #20. Land a usable planning workflow first. Let gameplay problems determine which [V2 architecture](GFOE_ARCHITECTURE_V2.md) ideas, advanced optimization and larger benchmarks to revisit. Each milestone needs its own implementation approval and review.
 
-1. **Practical Factory Planner v0.1** (current). Edit, rotate and lock districts, choose ore on the map, recover simple placement conflicts and reopen decisions safely. Use existing catalog dimensions for exact matches. [Instructions and checks](experimental/gui/README.md).
-2. **Real Production Layouts.** Begin by exporting one existing validated plate bank through the existing blueprint integration. Test its actual construction in Factorio **before expanding the module catalog**. Check placement, orientation, access and interfaces against the preview. Record failures and resolve them before adding more layouts.
+1. **Practical Factory Planner v0.1** (merged #21). Edit, rotate and lock districts, choose ore on the map, recover simple placement conflicts and reopen decisions safely. Use existing catalog dimensions for exact matches. [Instructions and checks](experimental/gui/README.md).
+2. **Entity-Based Factory Preview** (in review). Show the existing catalog banks and schematic rows. [Export one checked plate bank](experimental/gui/README.md#try-one-plate-bank-in-factorio) for Harry’s first test. Test its actual construction in Factorio **before expanding the module catalog**. Check placement, orientation, access and interfaces against the preview. Record failures and resolve them before adding more layouts.
 3. **Validated Construction Exports and in-game testing.** Validate each proposed construction group and its dependencies, require player approval and test imports and operation in Factorio. Keep geometry, connectivity and observed sustained delivery separate.
 
 ## Historical V2 schedule · reference only

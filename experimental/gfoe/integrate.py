@@ -160,8 +160,13 @@ class Feedback:
 
 
 def check_export(rows, export):
+    occupied = check_geometry(rows, export["construction"], export["blueprint"]["blueprint"])
+    check(all(rate["rate"] * 60 == LINE for rate in export["rates"]), "Catalog throughput mismatch")
+    return occupied
+
+
+def check_geometry(rows, plan, bp):
     """Check actual Construction v1 tiles independently of the fitter's envelope."""
-    plan = export["construction"]
     groups = {f"D{i}-M{j}": module for i, row in enumerate(rows, 1)
               for j, module in enumerate(row["modules"], 1) if not module["reserved"]}
     occupied = set()
@@ -199,9 +204,7 @@ def check_export(rows, export):
             check(belts.get(tile) == direction, "Smelter inlet/outlet belt mismatch")
     check(all(a in ids and b in ids and u == v == 5 for a,u,b,v in plan["wires"]),
           "Invalid pole wiring")
-    bp = export["blueprint"]["blueprint"]
     check(len(bp["entities"]) == len(ids) and bp["wires"] == plan["wires"], "Blueprint mismatch")
-    check(all(rate["rate"] * 60 == LINE for rate in export["rates"]), "Catalog throughput mismatch")
     return len(occupied)
 
 

@@ -1,6 +1,18 @@
 ﻿# GFOE - Current handoff
 
-## Current · Entity-Based Factory Preview (Milestone 2 review)
+## Current · Application Usability & Planning Workflow (Milestone 2.1 review)
+
+[Draft PR #23](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/23) from `ad50280` (merged #22). Code verified at `921032a`. [Start and use](experimental/gui/README.md#run) · [Restored session](experimental/gui/screenshots/session-restored.jpg).
+
+- `Start-GFOE.ps1` checks Python and ports, starts both services, waits for each to answer, opens the default browser and stops only what it started. The header shows milestone, commit, branch, mode and backend status, rechecked every ten seconds.
+- Save, locks, single-step drags and rejection messages already existed. Added redo, keyboard shortcuts, named history steps and no history entry for a drag under one tile. Saved plans stay `gfoe-planner/0.1`. Damaged, newer or wrong-map files name the problem and change nothing. Reordered JSON keys no longer cause a refusal.
+- 143 planner and district tests, 8 launcher tests, 10 game-data tests and 127 GUI tests passed on Harry's PC. The launcher ran under Windows PowerShell 5.1, including Ctrl+C and a path with spaces and brackets.
+- Claude's built-in Chromium browser against the live services on the synthetic planner map: generate, drag, rotate, undo and redo both, reject a drop on rails, lock, replan at a new headroom, save, reload and restore. The restored file was rebuilt from the saved JSON because the pane's save dialog is not scriptable. The launcher opened the page in the external browser, but the editing steps were not repeated there. No private map or Factorio check this time.
+- Known limitation: Harry found that entity rendering, moving and rotating did not work correctly in ChatGPT's internal browser, while external Chrome worked. Cause unverified, not investigated.
+
+Stop for Harry's review. Milestone 3 needs separate approval in a fresh session.
+
+## Previous checkpoint · Entity-Based Factory Preview (Milestone 2 merged)
 
 [Draft PR #22](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/22) from `66bd659` (merged #21). Code verified at `bff9894`. [Start, screenshots and local export](experimental/gui/README.md#entity-preview) · [API](experimental/gfoe/API.md).
 

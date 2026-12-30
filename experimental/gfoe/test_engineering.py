@@ -4,7 +4,7 @@ import unittest
 
 from .api import integrated_plan
 from .engineering.cases import COPPER, IRON, PLATES, PORTS, chambers, established, fixture, grove
-from .engineering.gates import BEST, check, examples, failed, stable, suite
+from .engineering.gates import BEST, FIXED, check, examples, failed, marked, stable, suite, translated
 from .engineering.run import results
 from .engineering.score import beside, center, clear, score
 from .preview_map import masks, normalize
@@ -114,6 +114,28 @@ class EngineeringTests(unittest.TestCase):
         self.assertEqual(row["idle"], row["used"])
         self.assertEqual(row["growth"]["matched"], 3)
         self.assertGreater(row["reuse_distance"], 0)
+
+    def test_circuits_follow_their_mines(self):
+        _, plan, chain, _ = translated()
+        for dx, dy in ((600, 0), (0, 300)):
+            _, moved, total, _ = translated(dx, dy)
+            self.assertLess(total, 333988)
+            if dx:
+                self.assertAlmostEqual(total, chain, places=3)
+                self.assertEqual([(s["x"] - dx, s["y"]) for s in moved["placements"]],
+                                 [(s["x"], s["y"]) for s in plan["placements"]])
+
+    def test_fixed_receiver_leg_is_separate(self):
+        data, plan, chain, _ = translated(600, receiver=FIXED)
+        row, = plan["destinations"]
+        sinks = {"electronic-circuit": list(FIXED)}
+        self.assertAlmostEqual(score(data, plan, sinks=sinks)["total"], chain + row["haul"], places=3)
+        self.assertLess(chain + row["haul"], score(data, translated(600)[1], sinks=sinks)["total"] + 1e-6)
+
+    def test_marked_receivers_keep_the_haul_mark(self):
+        for name, data, plan, best, known in marked():
+            with self.subTest(name=name):
+                self.assertEqual(failed(check(data, plan, best, **known)[1]), [])
 
     def test_known_verdicts(self):
         for name, expected, (data, plan, best) in examples():

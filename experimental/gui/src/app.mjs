@@ -1,6 +1,7 @@
 import { createApi, MAX_BYTES } from "./api.mjs";
 import { createControls } from "./controls.mjs";
 import { demoFetch, SCENARIOS, showsDemoData } from "./demo.mjs";
+import { markAt, pinAt } from "./destinations.mjs";
 import { el } from "./dom.mjs";
 import { districtAt, tileInfo } from "./hit.mjs";
 import { ImportError, parseExport } from "./importer.mjs";
@@ -26,6 +27,7 @@ const state = {
   file: null,             // {name, text, summary} of the imported export
   importError: null, map: null, plan: null, planned: null, error: null, busy: null, selected: null,
   view: { x: 0, y: 0, scale: 1 }, pointer: null,
+  picking: null,          // the product whose destination is being marked
 };
 let job = null;           // the request in progress
 
@@ -80,6 +82,7 @@ async function importFile(file) {
   if (state.demoMode) setDemo(false);
   stop();
   state.importError = null;
+  state.picking = null;
   try {
     if (file.size > MAX_BYTES) throw new ImportError("The file is over the backend's 64 MiB limit.");
     state.file = { name: file.name, ...parseExport(await file.text()) };
@@ -88,6 +91,7 @@ async function importFile(file) {
     state.importError = `${file.name}: ${error.message}`;
     return update();
   }
+  controls.clearDestinations();     // marks belong to the map they were made on
   return loadMap();
 }
 
@@ -119,7 +123,8 @@ async function setDemo(on) {
   stop();
   clearPlan();
   setMap(null);
-  Object.assign(state, { demoMode: on, file: null, importError: null, error: null });
+  Object.assign(state, { demoMode: on, file: null, importError: null, error: null, picking: null });
+  controls.clearDestinations();
   checkHealth();
   update();
   if (!on) return;
@@ -131,7 +136,11 @@ async function setDemo(on) {
 
 // Panels
 
-const controls = createControls($("controls"), { onSubmit: generate, onChange: () => updateInspector() });
+const controls = createControls($("controls"), { onSubmit: generate, onChange: () => {
+  if (state.picking && !controls.hasTarget(state.picking)) return pick(null);
+  updateInspector();
+  draw();
+}, onPick: pick });
 const picker = el("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: (e) => { importFile(e.target.files[0]); e.target.value = ""; } });
 document.body.append(picker);
 
@@ -171,12 +180,60 @@ function update() {
   $("scenario").hidden = !state.demoMode;
   $("export").disabled = !state.plan;
   $("empty").hidden = Boolean(state.map || state.busy || state.file);
+  controls.setMarking({ picking: state.picking, canMark: Boolean(state.map) && !state.demoMode });
+  canvas.classList.toggle("picking", Boolean(state.picking));
+  $("picking").hidden = !state.picking;
+  if (state.picking) $("picking").replaceChildren(el("span", {}, ""), `Click where ${itemName(state.picking)} should be delivered. Drag to pan, Esc to cancel.`);
   controls.setButton(state.busy === "plan" ? { label: "Cancel", disabled: false, note: "Waiting for the plan." } : {
     label: state.demoMode ? "Show demo plan" : "Generate plan", disabled: !state.map || Boolean(state.busy),
     note: state.demoMode ? "Demo plans are fixed. The inputs above are checked but do not change them."
       : state.map ? "" : state.busy ? "Loading the map." : state.file ? "The map has not loaded. See the error on the right." : "Import a map first.",
   });
   draw();
+}
+
+// Destinations
+
+/** Starts marking a product's destination, or stops with null. */
+function pick(item) {
+  const before = state.picking;
+  state.picking = item;
+  state.pointer = null;
+  update();
+  if (item) canvas.focus();
+  else if (before) document.querySelector(`[aria-label="${CSS.escape(`Mark where ${itemName(before)} is delivered`)}"], [aria-label="${CSS.escape(`Move the ${itemName(before)} destination`)}"]`)?.focus();
+}
+
+/** The tile being aimed at: under the pointer, or the middle of the view for the keyboard. */
+function aim() {
+  const p = state.pointer ?? { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
+  return markAt(state.map, screenToWorld(state.view, p.x, p.y));
+}
+
+function placeMark() {
+  const mark = aim(), item = state.picking;
+  if (!mark) { $("picking").firstChild.textContent = "That land is not scanned. "; return; }
+  state.picking = null;
+  update();
+  controls.setDestination(item, mark);
+}
+
+function pinsAndLegs() {
+  const marks = controls.destinations(), pins = [], legs = [];
+  for (const row of state.demoMode ? [] : state.plan?.destinations ?? []) {
+    const mark = marks[row.item];
+    if (row.basis !== "marked" || drag?.pin === row.item || mark?.x !== row.x || mark?.y !== row.y) continue;
+    for (const leg of row.legs) {
+      const site = state.plan.placements.find((p) => p.id === leg.from && p.status === "placed");
+      if (site) legs.push({ site, mark });
+    }
+  }
+  for (const [item, mark] of Object.entries(marks)) {
+    if (item !== state.picking) pins.push({ mark: drag?.pin === item && drag.mark ? drag.mark : mark, label: itemName(item) });
+  }
+  const ghost = state.picking && state.map && aim();
+  if (ghost) pins.push({ mark: ghost, label: itemName(state.picking), ghost: true });
+  return { pins, legs };
 }
 
 function select(id, reveal = false) {
@@ -201,7 +258,7 @@ function draw() {
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    renderer.draw({ ...state, placements: state.plan?.placements ?? [] });
+    renderer.draw({ ...state, placements: state.plan?.placements ?? [], ...pinsAndLegs() });
     readout();
   });
 }
@@ -227,27 +284,38 @@ let drag = null;
 canvas.addEventListener("pointerdown", (event) => {
   if (event.button > 1) return;
   canvas.setPointerCapture(event.pointerId);
-  drag = { start: position(event), last: position(event), moved: false };
+  const at = position(event);
+  drag = { start: at, last: at, moved: false, pin: state.picking ? null : pinAt(controls.destinations(), state.view, at.x, at.y) };
 });
 canvas.addEventListener("pointermove", (event) => {
   state.pointer = position(event);
   if (drag) {
     drag.moved ||= Math.hypot(state.pointer.x - drag.start.x, state.pointer.y - drag.start.y) > 4;
-    if (drag.moved) {
+    if (drag.moved && drag.pin) {
+      drag.mark = aim() ?? drag.mark;
+    } else if (drag.moved) {
       canvas.classList.add("dragging");
       state.view = panBy(state.view, state.pointer.x - drag.last.x, state.pointer.y - drag.last.y);
       drag.last = state.pointer;
     }
-  }
+  } else canvas.classList.toggle("pin", !state.picking && Boolean(pinAt(controls.destinations(), state.view, state.pointer.x, state.pointer.y)));
   draw();
 });
 const release = (event) => {
-  if (drag && !drag.moved && event.type === "pointerup" && state.plan && state.layers.has("districts")) {
+  const done = drag && event.type === "pointerup" ? drag : null;
+  if (done?.mark) {
+    drag = null;
+    controls.setDestination(done.pin, done.mark);
+  } else if (done && !done.moved && state.picking) {
+    state.pointer = done.start;
+    placeMark();
+  } else if (drag && !drag.moved && event.type === "pointerup" && state.plan && state.layers.has("districts")) {
     const at = screenToWorld(state.view, drag.start.x, drag.start.y);
     select(districtAt(state.plan.placements, at.x, at.y));
   }
   drag = null;
   canvas.classList.remove("dragging");
+  draw();
 };
 canvas.addEventListener("pointerup", release);
 canvas.addEventListener("pointercancel", release);
@@ -260,11 +328,17 @@ canvas.addEventListener("wheel", (event) => {
 canvas.addEventListener("keydown", (event) => {
   const pan = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[event.key];
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === "Enter" && state.picking) { placeMark(); event.preventDefault(); return; }
   if (pan) { state.view = panBy(state.view, ...pan); draw(); } else if (event.key === "+" || event.key === "=") zoom(1.5);
   else if (event.key === "-") zoom(1 / 1.5);
   else if (event.key === "0") fit();
   else return;
   event.preventDefault();
+});
+
+addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (drag?.pin) { drag = null; draw(); } else if (state.picking) pick(null);
 });
 
 // Page wiring

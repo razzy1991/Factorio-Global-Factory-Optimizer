@@ -99,6 +99,11 @@ export function validatePlan(data) {
     reused: (v, k) => record(v, k, (r, p) => fields(r, p, { output: exact })),
   });
   each(data.warnings, "warnings", string);
+  if (data.destinations !== undefined) each(data.destinations, "destinations", (d, f) => fields(d, f, {
+    item: string, x: nullable(integer), y: nullable(integer), haul: nullable(number),
+    basis: (v, k) => oneOf(v, ["marked", "supply", "none", "existing"], k),
+    legs: (v, k) => each(v, k, (l, p) => fields(l, p, { from: string, rate: number, tiles: nullable(number) })),
+  }));
 
   const expected = new Set(data.districts.districts.filter((d) => !d.protected).map((d) => d.id)), seen = new Set();
   each(data.placements, "placements", (p, f) => {

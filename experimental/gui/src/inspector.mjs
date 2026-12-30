@@ -1,4 +1,5 @@
 // Results panel: idle, working, each kind of failure, and the plan itself.
+import { destinationText } from "./destinations.mjs";
 import { el } from "./dom.mjs";
 import { formatRate } from "./rational.mjs";
 import { itemName } from "./request.mjs";
@@ -39,6 +40,7 @@ function districtDetail(d, terrain, cliffConsent) {
     el("p", {}, d.footprint
       ? `Estimated footprint ${d.footprint.width} × ${d.footprint.height} tiles, top left at ${d.footprint.x}, ${d.footprint.y}. Includes growth space.`
       : d.estimate ? `Estimated size ${d.estimate[0]} × ${d.estimate[1]} tiles. Not on the map.` : "Existing site."),
+    d.why && el("p", { className: "dim" }, `Why here: ${d.why}`),
     counts && [
       el("h3", {}, "Clearing"),
       el("p", {}, `${counts.tree} tree cell${counts.tree === 1 ? "" : "s"} · ${counts.rock} rock box${counts.rock === 1 ? "" : "es"} · ${counts.cliff} cliff box${counts.cliff === 1 ? "" : "es"}`),
@@ -73,6 +75,13 @@ function planView(plan, { selected, stale, onSelect, terrain, cliffConsent }) {
       el("div", { className: `bar ${t.share < 1 ? "under" : ""}` }, el("i", { style: `width:${Math.floor(t.share * 100)}%` })),
     ]),
     el("p", { className: "dim" }, "Achievable of requested, if every district is built."),
+
+    v.destinations.length > 0 && [el("h2", {}, "Destinations"), v.destinations.map((d) => {
+      const { title, lines } = destinationText(d);
+      return el("div", { className: `destination ${d.basis}`, "data-item": d.item },
+        el("div", {}, el("strong", {}, itemName(d.item)), el("span", { className: "num" }, title)),
+        lines.map((line) => el("p", { className: "dim" }, line)));
+    })],
 
     el("h2", {}, `Districts${missing ? `, ${missing} without a site` : ""}`),
     split && v.districts.length > 0 && el("p", { className: "dim", style: "margin-bottom: 6px" }, "Footprints are sized for the requested rates, not the achievable ones."),

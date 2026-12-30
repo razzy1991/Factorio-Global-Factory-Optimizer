@@ -44,7 +44,11 @@ export const defaultForm = () => ({
   installed: {}, committed: {}, caps: {},
   raw: { "iron-ore": "900", "copper-ore": "400" },
   allowCliffRemoval: false,
+  destinations: {},     // product -> {x, y}. Kept when a row changes, so changing it back restores the mark.
 });
+
+export const activeDestinations = ({ targets, destinations }) =>
+  Object.fromEntries(targets.filter((t) => destinations[t.item]).map((t) => [t.item, destinations[t.item]]));
 
 const NOT_A_RATE = "Enter a number or fraction, such as 60, 7.5 or 15/2";
 const filled = (map) => Object.entries(map).filter(([, value]) => value.trim() !== "");

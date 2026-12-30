@@ -1,8 +1,9 @@
 // Draws everything on one canvas. Terrain, resources and structures are prepared once as images.
+import { PIN_HEIGHT, pinTip } from "./destinations.mjs";
 import { CHUNK, PALETTE } from "./raster.mjs";
 import { gridStep, visibleBounds, worldToScreen } from "./viewport.mjs";
 
-const PROPOSED = "#55c7e0", SELECTED = "#f0932b", DETAIL_SCALE = 6;
+const PIN = "#ee7fd5", PROPOSED = "#55c7e0", SELECTED = "#f0932b", DETAIL_SCALE = 6;
 const FONT = '12px "Segoe UI", system-ui, sans-serif';
 
 const HALVINGS = 4;
@@ -133,6 +134,48 @@ export function createRenderer(canvas) {
     }
   }
 
+  /** Dashed lines from each producing district to its pin. Estimated trips, not belts. */
+  function drawLegs(view, legs) {
+    ctx.strokeStyle = PIN;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    for (const { site, mark } of legs) {
+      const from = worldToScreen(view, site.x + site.width / 2, site.y + site.height / 2), to = pinTip(view, mark);
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawPins(view, pins) {
+    ctx.font = FONT;
+    const seen = [];
+    for (const { mark, label, ghost } of pins) {
+      const { x, y } = pinTip(view, mark);
+      // Products delivered to one place share a pin, so their names stack.
+      const row = seen.filter((p) => Math.hypot(p.x - x, p.y - y) < 12).length;
+      seen.push({ x, y });
+      ctx.globalAlpha = ghost ? 0.65 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.arc(x, y - PIN_HEIGHT, 8, Math.PI * 0.85, Math.PI * 0.15);
+      ctx.closePath();
+      ctx.fillStyle = PIN;
+      ctx.fill();
+      ctx.strokeStyle = "#17181a";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y - PIN_HEIGHT, 3, 0, Math.PI * 2);
+      ctx.fillStyle = "#17181a";
+      ctx.fill();
+      tag(label, x + 14, y - PIN_HEIGHT - 7 + row * 16, PIN);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   return {
     setMap(next, rasters) {
       map = next;
@@ -143,7 +186,7 @@ export function createRenderer(canvas) {
       canvas.width = Math.round(canvas.clientWidth * ratio);
       canvas.height = Math.round(canvas.clientHeight * ratio);
     },
-    draw({ view, layers, placements, selected }) {
+    draw({ view, layers, placements, selected, pins = [], legs = [] }) {
       const width = canvas.clientWidth, height = canvas.clientHeight, visible = visibleBounds(view, width, height);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -156,8 +199,10 @@ export function createRenderer(canvas) {
       }
       const placed = placements.filter((p) => p.status === "placed");
       if (layers.has("districts")) drawDistricts(view, visible, placed, selected);
+      if (layers.has("districts")) drawLegs(view, legs);
       if (layers.has("grid")) drawGrid(view, width, height, visible);
       if (layers.has("labels")) drawLabels(view, visible, placed, selected);
+      drawPins(view, pins);
     },
   };
 }

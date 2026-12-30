@@ -74,9 +74,11 @@ export function describePlan(plan) {
       return {
         ...d, estimate: d.size, status: site?.status ?? "existing",
         footprint: known ? { x: site.x, y: site.y, width: site.width, height: site.height } : null,
+        why: known ? site.reason ?? null : null,
         reason: known || !site ? null : notes.join(" ") || REASONS[site.status],
       };
     }),
+    destinations: plan.destinations ?? [],
     warnings: [...new Set([...plan.warnings, ...districts.warnings])],
   };
 }

@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Output destinations (V2 step 2) | Claude Code | Working | claude/output-destinations-v01 | Preview options, spatial scoring, GUI map and inspector, benchmarks | Start `2ede1717b46f5a686c22324d5f570d58e816041b` (merged #18). Harry approved this milestone only. Stop for review when done. |
+| Output destinations (V2 step 2) | Claude Code | Review | claude/output-destinations-v01 | Preview options, spatial scoring, GUI map and inspector, benchmarks | Start `2ede1717b46f5a686c22324d5f570d58e816041b` (merged #18). Harry reviews [draft PR #19](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/19) and [results](GFOE_OUTPUT_DESTINATIONS.md). Await separate approval for Step 3a. |
 
 ### Graphical Preview 0.1 backend coordination
 

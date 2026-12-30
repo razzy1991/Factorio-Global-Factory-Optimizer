@@ -10,6 +10,7 @@ from .cases import COPPER, IRON, PORTS, RECEIVER, bounds, cases, fixture, grove
 from .score import beside, center, changes, eligible, inside, score
 
 HAUL, SLACK, SHIFT, HOURS = 1.25, 10, 8, 10
+FIXED = (100, 150)  # receiver for the moving circuit mines, deliberately away from (0,0)
 # Lowest haul found by an offline search that keeps six tiles between new districts and ore.
 # Same footprints and links as the preview. Replace an entry whenever a better layout is found.
 BEST = {
@@ -202,6 +203,25 @@ def stable():
     return dict(padding=small == spot(padded), trees=spot(grove()) == spot(grove(spacing=4)))
 
 
+def translated(dx=0, dy=0, receiver=None):
+    """Circuits on open land with both mines moved. The receiver, if any, stays put."""
+    data = fixture({"electronic-circuit": 300}, [(IRON, -160 + dx, -65 + dy), (COPPER, -160 + dx, 65 + dy)], 2048)
+    if receiver:
+        data["options"]["destinations"] = {"electronic-circuit": dict(x=receiver[0], y=receiver[1])}
+    plan = integrated_plan(data)
+    best = arrange(data, plan, {k: (x + dx, y + dy) for k, (x, y) in BEST["circuits"].items()})
+    return data, plan, score(data, plan)["total"], HAUL * score(data, best)["total"]
+
+
+def marked():
+    """Yield the two cases with a declared receiver again, now telling the planner about it."""
+    for name in ("distributed", "central"):
+        data = next(d for n, d, _ in cases() if n == name)
+        data["options"]["destinations"] = {item: dict(x=x, y=y) for item, (x, y) in RECEIVER.items()}
+        plan = integrated_plan(data)
+        yield name, data, plan, arrange(data, plan, BEST[name]), dict(sinks=RECEIVER)
+
+
 def examples():
     """Fixed layouts with a known verdict. Yield name, checks that must fail, and check() inputs."""
     circuits = {"electronic-circuit": 300}
@@ -277,6 +297,18 @@ def main():
         print(f"{name:12} {status:9} resized {moved['resized']}/{moved['matched']}  largest move {moved['max_tiles']:.2f}"
               f"  {'passes' if moved['max_tiles'] <= SHIFT and not moved['removed'] else 'fails'}")
     print("\nUnaffected by", stable())
+    print("\nCircuits as the mines move, final leg scored separately")
+    for receiver in (None, FIXED):
+        for dx, dy in ((0, 0), (600, 0), (0, 300)):
+            _, plan, chain, limit = translated(dx, dy, receiver)
+            leg = plan["destinations"][0]["haul"]
+            print(f"mines +{dx},+{dy}  receiver {receiver or 'unmarked'}  chain {chain:9,.0f}  limit {limit:9,.0f}"
+                  f"  {'passes' if chain <= limit else 'fails'}  final leg {'-' if leg is None else format(leg, ',.0f')}  "
+                  f"{[(s['id'], s['x'], s['y']) for s in plan['placements']]}")
+    print("\nDeclared receiver also marked for the planner")
+    for name, data, plan, best, known in marked():
+        row, marks, _ = check(data, plan, best, **known)
+        show(name, row, marks, score(data, best, **known)["total"])
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ from experimental.districts.planner import plan_districts
 from . import production
 from .extract import require
 from .preview_map import normalize
-from .spatial import place
+from .spatial import destination_report, marks, place
 
 VERSION = "0.1"
 MAX_BODY = 64 * 1024 * 1024
@@ -22,7 +22,7 @@ LOCAL = r"(?:localhost|127\.0\.0\.1)(?::[0-9]+)?"
 
 def preferences(options):
     areas = {"reserved", "reuse_sites", "expansion_sites"}
-    require(isinstance(options, dict) and options.keys() <= areas | {"allow_cliff_removal"},
+    require(isinstance(options, dict) and options.keys() <= areas | {"allow_cliff_removal", "destinations"},
             "Invalid or unsupported planning options")
     require(type(options.get("allow_cliff_removal", False)) is bool, "Expected boolean allow_cliff_removal")
     for key in areas & options.keys():
@@ -32,6 +32,10 @@ def preferences(options):
             require(isinstance(rect, dict) and rect.keys() == {"x", "y", "width", "height"}
                     and all(type(v) is int for v in rect.values())
                     and min(rect["width"], rect["height"]) > 0, f"Invalid rectangle in {key}")
+    require(isinstance(options.get("destinations", {}), dict), "Expected destinations by product")
+    for item, point in options.get("destinations", {}).items():
+        require(isinstance(point, dict) and point.keys() == {"x", "y"}
+                and all(type(v) is int for v in point.values()), f"Expected whole x and y for {item} destination")
     return options
 
 
@@ -68,11 +72,17 @@ def integrated_plan(data):
                    for row in result["required"]["products"].values())
     require(machines <= 10000, "Plan exceeds the 10000 machine preview limit including reserves")
     world = normalize(data["map"])
+    bounds = world["bounds"]
+    for item, (x, y) in marks(options).items():
+        require(item in result["targets"], f"Destination for {item}, which is not a target")
+        require(bounds["min_x"] <= x < bounds["max_x"] and bounds["min_y"] <= y < bounds["max_y"],
+                f"Destination for {item} is outside the map")
     try:
         raw = adapt(result)
         districts = plan_districts(raw)
         audit(raw, districts)
         placements = place(world, districts, options)
+        destinations = destination_report(districts, placements, marks(options))
     except ValueError as exc:
         # An invalid result after request validation is a server failure.
         raise RuntimeError("Planner failed its internal checks") from exc
@@ -85,6 +95,9 @@ def integrated_plan(data):
     for site in placements:
         if site["status"] != "placed":
             warnings.append(f"{site['id']} is {site['status']}. No eligible footprint was selected.")
+    for row in destinations:
+        if row["basis"] == "none":
+            warnings.append(f"{row['item']} has no located ore or destination. Its position is arbitrary.")
     status = "complete"
     if not result["feasible"]:
         status = "infeasible"
@@ -92,7 +105,8 @@ def integrated_plan(data):
     elif not districts["complete"] or any(s["status"] != "placed" for s in placements):
         status = "partial"
     return dict(version=VERSION, status=status, production=json.loads(json.dumps(result, default=str)),
-                districts=districts, placements=placements, warnings=warnings)
+                districts=districts, placements=placements,
+                destinations=destinations, warnings=warnings)
 
 
 def error(code, message):

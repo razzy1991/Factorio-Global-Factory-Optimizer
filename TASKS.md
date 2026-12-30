@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Correct the 3A handoff after merge | Claude Code | Review | claude/fix-3a-handoff | MASTER.md, TASKS.md and roadmap status only | Harry reviews. Remove this row in the next pull request. No milestone is active. The interface (3B, Codex) needs separate approval, then starts from the [handoff](GFOE_PRODUCTION_ENGINE.md#handoff-to-the-frontend). |
+| Production-driven factory workspace (3B.1) | Codex | Working | codex/production-driven-workspace-v01 | GUI, reference layouts in inspector, tests, CI and docs | Start `f4c3149` (merged #24, #25, #26). Integrate 3A, verify and stop for review. |
 
 ### Graphical Preview 0.1 backend coordination
 

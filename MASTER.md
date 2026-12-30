@@ -216,3 +216,12 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 ## GUI tests in CI (Claude Code) - 2026-12-29 (Review)
 
 [PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). A separate `gui` job in `.github/workflows/tests.yml` runs `node --test` in `experimental/gui/` on Node 22 for every pull request. All 94 tests passed in a fresh LF clone, and adding a product to `recipes.py` there made them fail as intended. Stop for Harry's review.
+
+## Separate checkpoint · Rate Calculator extraction (Review)
+
+[Draft PR #28](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/28) from `f4c3149`. [Implementation reference](docs/RATE_CALCULATOR_EXTRACTION.md) · [Data requirements](docs/rate_calculator_data_requirements.json). Documentation only.
+
+- Production formulas from Rate Calculator 3.4.2 (MIT, raiguard), with units, source lines and GFOE integration points. The maths is taken as the reference and was not audited.
+- The mod reads module, beacon, research and most quality effects already computed from the game. They are listed as gaps, not reconstructed. It embeds no production dataset.
+- 88 fields inventoried. The current exporter writes 18, writes 11 only in part, lacks 38 prototype fields, and 21 are force, built-entity, surface or map state. Runtime names were checked against the local 2.1.23 API docs.
+- Settle before porting: the mod's inserter path divides by stack size twice, and the author's TODO says lab rates are wrong. No tests were run because no code changed. No Factorio check.

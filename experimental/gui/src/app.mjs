@@ -9,6 +9,7 @@ import { renderInspector } from "./inspector.mjs";
 import { formatLayers, LAYERS, parseLayers } from "./layers.mjs";
 import { buildRasters, PALETTE } from "./raster.mjs";
 import { itemName } from "./request.mjs";
+import { checkReplay, emptyDecisions, fixedSites, identities, mapId, patchAt, positionOf, readSave, rotate, same, saveData } from "./planner.mjs";
 import { createRenderer } from "./renderer.mjs";
 import { exportPlan } from "./results.mjs";
 import { fitBounds, knownBounds, panBy, screenToWorld, zoomAt } from "./viewport.mjs";
@@ -28,7 +29,11 @@ const state = {
   importError: null, map: null, plan: null, planned: null, error: null, busy: null, selected: null,
   view: { x: 0, y: 0, scale: 1 }, pointer: null,
   picking: null,          // the product whose destination is being marked
+  decisions: emptyDecisions(), choosing: false, ghost: null,
 };
+const undo = [];
+const selectedSite = () => state.plan?.placements.find((p) => p.id === state.selected);
+const editable = () => state.plan && !state.demoMode && !state.busy && !isStale();
 let job = null;           // the request in progress
 
 const api = () => (state.demoMode ? createApi({ fetch: demoFetch(state.scenario, loadFixture) }) : realApi);
@@ -62,7 +67,9 @@ function stop() {
 }
 
 function clearPlan() {
-  Object.assign(state, { plan: null, planned: null, selected: null });
+  undo.length = 0;
+  Object.assign(state, { plan: null, planned: null, selected: null, decisions: emptyDecisions(), choosing: false, ghost: null });
+  feedback();
 }
 
 function loadMap() {
@@ -79,13 +86,15 @@ function setMap(map) {
 
 async function importFile(file) {
   if (!file) return;
+  if (state.plan && !state.demoMode && !confirm("Replacing the map clears this plan, locks and undo history. Save first to keep them. Continue?")) return;
   if (state.demoMode) setDemo(false);
   stop();
   state.importError = null;
   state.picking = null;
   try {
     if (file.size > MAX_BYTES) throw new ImportError("The file is over the backend's 64 MiB limit.");
-    state.file = { name: file.name, ...parseExport(await file.text()) };
+    const parsed = parseExport(await file.text());
+    state.file = { name: file.name, ...parsed, digest: await mapId(parsed.text) };
   } catch (error) {
     // The previous map stays as it was, because nothing was replaced.
     state.importError = `${file.name}: ${error.message}`;
@@ -95,15 +104,21 @@ async function importFile(file) {
   return loadMap();
 }
 
-function generate() {
-  if (state.busy) { stop(); return update(); }
+function generate(fresh = false) {
+  if (state.busy) { stop(); state.ghost = null; feedback(); return update(); }
   const request = controls.check();
   if (!request || !state.map) return;
   const options = controls.options();
-  clearPlan();
-  return run("plan", (signal) => api().plan({ mapText: state.file.text, request, options, signal }), (plan) => {
-    Object.assign(state, { plan, planned: { request, options } });
-  });
+  const planned = { request, options, form: controls.snapshot() };
+  if (state.demoMode) {
+    clearPlan();
+    return run("plan", (signal) => api().plan({ mapText: state.file.text, request, options, signal }),
+      (plan) => Object.assign(state, { plan, planned }));
+  }
+  const decisions = fresh ? emptyDecisions() : state.decisions;
+  const changed = state.plan && !same(request, state.planned.request);
+  const fixed = !fresh && state.plan ? fixedSites(state.plan, decisions, changed) : {};
+  return propose({ planned, fixed, decisions, message: changed && !fresh ? "Request changed. Existing sites and locks rechecked in place." : "" });
 }
 
 async function checkHealth() {
@@ -138,8 +153,10 @@ async function setDemo(on) {
 
 const controls = createControls($("controls"), { onSubmit: generate, onChange: () => {
   if (state.picking && !controls.hasTarget(state.picking)) return pick(null);
-  updateInspector();
-  draw();
+  state.choosing = false;
+  state.ghost = null;
+  feedback();
+  update();
 }, onPick: pick });
 const picker = el("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: (e) => { importFile(e.target.files[0]); e.target.value = ""; } });
 document.body.append(picker);
@@ -162,7 +179,7 @@ function updateMapPanel() {
 function isStale() {
   if (!state.planned || state.demoMode) return false;
   const now = { request: controls.build().request, options: controls.options() };
-  return JSON.stringify(now) !== JSON.stringify(state.planned);
+  return !same(now.request, state.planned.request) || !same(now.options, state.planned.options);
 }
 
 function updateInspector() {
@@ -175,13 +192,17 @@ function updateInspector() {
 function update() {
   updateMapPanel();
   updateInspector();
+  updateEditor();
+  $("save").disabled = !editable();
+  $("open").disabled = !state.map || state.demoMode || Boolean(state.busy);
+  $("undo").disabled = !undo.length || !editable();
   $("demo-banner").hidden = !showsDemoData({ ...state, summary: state.file?.summary });
   $("demo-mode").checked = state.demoMode;
   $("scenario").hidden = !state.demoMode;
   $("export").disabled = !state.plan;
   $("empty").hidden = Boolean(state.map || state.busy || state.file);
   controls.setMarking({ picking: state.picking, canMark: Boolean(state.map) && !state.demoMode });
-  canvas.classList.toggle("picking", Boolean(state.picking));
+  canvas.classList.toggle("picking", Boolean(state.picking || state.choosing));
   $("picking").hidden = !state.picking;
   if (state.picking) $("picking").replaceChildren(el("span", {}, ""), `Click where ${itemName(state.picking)} should be delivered. Drag to pan, Esc to cancel.`);
   controls.setButton(state.busy === "plan" ? { label: "Cancel", disabled: false, note: "Waiting for the plan." } : {
@@ -192,10 +213,143 @@ function update() {
   draw();
 }
 
+// District editing. Only a successful backend response replaces the current plan.
+
+function feedback(message = "", bad = false) {
+  const note = $("feedback");
+  note.textContent = message;
+  note.hidden = !message;
+  note.classList.toggle("bad", bad);
+}
+
+function remember() {
+  const { plan, planned, decisions, selected } = state;
+  if (plan) undo.push({ plan, planned, decisions, selected });
+  if (undo.length > 30) undo.shift();
+}
+
+function propose({ planned = state.planned, fixed, decisions, previous = state.plan && identities(state.plan),
+  message = "", opening = false }) {
+  const { request, options } = planned;
+  state.picking = null;
+  state.choosing = false;
+  if (!state.ghost?.pending) state.ghost = null;
+  feedback("Checking sites…");
+  return run("plan", async (signal) => {
+    try {
+      const plan = await realApi.plan({ mapText: state.file.text, request,
+        options: { ...options, fixed, ore: decisions.ore }, signal });
+      checkReplay(plan, previous, fixed, decisions);
+      return plan;
+    } catch (error) {
+      if (signal.aborted) return;
+      if (!state.plan && !opening) { feedback(); throw error; }
+      if (state.ghost) state.ghost.pending = false;
+      feedback(`${error.message} ${state.plan ? "Previous plan kept." : "Plan not opened."}`, true);
+    }
+  }, (plan) => {
+    if (!plan) return;
+    remember();
+    if (opening) controls.restore(planned.form);
+    Object.assign(state, { plan, planned, decisions, ghost: null });
+    if (opening || !selectedSite()) state.selected = null;
+    feedback(message);
+  });
+}
+
+function adjust(next) {
+  if (!next || !editable() || state.decisions.locked.includes(next.id)) return;
+  const decisions = structuredClone(state.decisions);
+  if (!decisions.manual.includes(next.id)) decisions.manual.push(next.id);
+  const fixed = fixedSites(state.plan, decisions, true);
+  fixed[next.id] = positionOf(next);
+  state.ghost = { ...next, pending: true };
+  propose({ fixed, decisions, message: `Placed ${next.id} at ${next.x}, ${next.y} · ${next.orientation}°` });
+}
+
+function assign(p, patch) {
+  const decisions = structuredClone(state.decisions);
+  if (patch) decisions.ore[p.id] = patch.anchor;
+  else delete decisions.ore[p.id];
+  propose({ fixed: fixedSites(state.plan, decisions, true), decisions, message: "Source updated. Existing sites held." });
+}
+
+function updateEditor() {
+  const p = selectedSite(), panel = $("editor");
+  panel.hidden = !state.plan || state.demoMode;
+  if (panel.hidden) return;
+  const button = (label, onclick, disabled = false) => el("button", { type: "button", onclick, disabled }, label);
+  const reset = button("New plan", () => {
+    if (confirm("Generate from the current inputs without prior sites, locks or ore choices?")) generate(true);
+  }, Boolean(state.busy));
+  if (isStale()) {
+    panel.replaceChildren(el("p", { className: "stale" }, "Inputs changed. Generate to recheck sites and locks, or start a new plan."),
+      button("Restore inputs", () => { controls.restore(state.planned.form); update(); }, Boolean(state.busy)), reset);
+    return;
+  }
+  if (!p || state.busy || state.picking) {
+    panel.replaceChildren(el("p", {}, state.busy ? "Checking plan…" : "Select a district on the map or in Results. Drag to move it."), reset);
+    return;
+  }
+  const { locked, manual, ore } = state.decisions, held = locked.includes(p.id);
+  const placed = p.status === "placed", patch = p.assigned_patch;
+  const choices = p.patches ?? [];
+  const source = patch ?? choices.find((v) => same(v.anchor, ore[p.id]));
+  const label = (v) => `[${v.anchor.join(", ")}] · ${v.stock === null ? "unknown stock" : v.stock.toLocaleString("en-US") + " ore"}`;
+  const placeAt = (orientation) => button(`Place ${orientation}°`, () => {
+    const size = p.catalog ? p.catalog.core.map((n) => n + 2 * p.catalog.access)
+      : state.plan.districts.districts.find((d) => d.id === p.id).size;
+    const [width, height] = orientation ? [...size].reverse() : size;
+    state.choosing = { id: p.id, orientation, width, height };
+    state.ghost = null;
+    feedback(`Click the center of a ${width} × ${height} site. Esc cancels.`);
+    update();
+  });
+  panel.replaceChildren(...[
+    el("h2", {}, p.id, held ? " · Locked" : manual.includes(p.id) ? " · Manual" : ""),
+    el("p", {}, p.catalog ? `Catalog #${p.catalog.index} · ${p.catalog.core.join(" × ")} + ${p.catalog.access} access per side` : "Estimated footprint",
+      placed ? ` · ${p.width} × ${p.height} · ${p.orientation}°` : ` · ${p.reason}`),
+    placed && button("Rotate 90°", () => adjust(rotate(p)), held),
+    !placed && placeAt(0),
+    !placed && placeAt(90),
+    placed && button(held ? "Unlock" : "Lock", () => {
+      remember();
+      state.choosing = false;
+      state.decisions = { ...state.decisions, locked: held ? locked.filter((id) => id !== p.id) : [...locked, p.id] };
+      state.ghost = null;
+      feedback();
+      update();
+    }),
+    button("Reposition", () => {
+      const decisions = { ...state.decisions, manual: manual.filter((id) => id !== p.id) };
+      const fixed = fixedSites(state.plan, decisions, true);
+      delete fixed[p.id];
+      propose({ fixed, decisions, message: "Automatic site search complete." });
+    }, held),
+    choices.length && el("p", {}, itemName(choices[0].name), ore[p.id] ? " · Manual" : " · Automatic",
+      source ? ` ${label(source)}` : " · No site"),
+    p.stock_warning && el("p", { className: "short" }, p.stock_warning),
+    choices.length && el("select", { "aria-label": "Ore source", onchange: (e) => assign(p, choices[Number(e.target.value)]) },
+      el("option", { value: "-1", selected: !ore[p.id] }, "Automatic source"),
+      choices.map((v, i) => el("option", { value: String(i), selected: same(v.anchor, ore[p.id]) }, label(v)))),
+    choices.length && button(state.choosing === "ore" ? "Cancel" : "Pick ore on map", () => {
+      state.choosing = state.choosing === "ore" ? false : "ore";
+      state.ghost = null;
+      if (state.choosing) fit();
+      feedback(state.choosing ? "Click a circled deposit. Zoom to separate nearby sources. Esc cancels." : "");
+      update();
+    }),
+    reset,
+  ].filter(Boolean));
+}
+
 // Destinations
 
 /** Starts marking a product's destination, or stops with null. */
 function pick(item) {
+  state.choosing = false;
+  state.ghost = null;
+  feedback();
   const before = state.picking;
   state.picking = item;
   state.pointer = null;
@@ -237,6 +391,9 @@ function pinsAndLegs() {
 }
 
 function select(id, reveal = false) {
+  state.choosing = false;
+  state.ghost = null;
+  feedback();
   state.selected = state.selected === id && reveal ? null : id;
   const site = state.plan?.placements.find((p) => p.id === state.selected && p.status === "placed");
   if (site && reveal) {
@@ -246,6 +403,7 @@ function select(id, reveal = false) {
     if (!shown || tiny) state.view = fitBounds({ min_x: site.x, min_y: site.y, max_x: site.x + site.width, max_y: site.y + site.height }, w, h, Math.min(w, h) / 4);
   }
   updateInspector();
+  updateEditor();
   if (!reveal && state.selected) $("inspector").querySelector(`[data-id="${CSS.escape(state.selected)}"]`)?.scrollIntoView({ block: "nearest" });
   draw();
 }
@@ -286,12 +444,28 @@ canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
   const at = position(event);
   drag = { start: at, last: at, moved: false, pin: state.picking ? null : pinAt(controls.destinations(), state.view, at.x, at.y) };
+  if (state.choosing || event.button === 1) drag.pin = null;
+  if (!event.button && !drag.pin && !state.picking && !state.choosing && editable() && state.layers.has("districts")) {
+    const world = screenToWorld(state.view, at.x, at.y);
+    const id = districtAt(state.plan.placements, world.x, world.y);
+    if (id) {
+      select(id);
+      drag.site = selectedSite();
+      drag.locked = state.decisions.locked.includes(id);
+    }
+  }
 });
 canvas.addEventListener("pointermove", (event) => {
   state.pointer = position(event);
   if (drag) {
     drag.moved ||= Math.hypot(state.pointer.x - drag.start.x, state.pointer.y - drag.start.y) > 4;
-    if (drag.moved && drag.pin) {
+    if (drag.moved && drag.site) {
+      if (drag.locked) return feedback("District locked. Unlock it before moving.", true);
+      const x = drag.site.x + Math.round((state.pointer.x - drag.start.x) / state.view.scale);
+      const y = drag.site.y + Math.round((state.pointer.y - drag.start.y) / state.view.scale);
+      state.ghost = { ...drag.site, x, y, pending: true };
+      feedback(`Move to ${x}, ${y} · Release to check`);
+    } else if (drag.moved && drag.pin) {
       drag.mark = aim() ?? drag.mark;
     } else if (drag.moved) {
       canvas.classList.add("dragging");
@@ -303,7 +477,21 @@ canvas.addEventListener("pointermove", (event) => {
 });
 const release = (event) => {
   const done = drag && event.type === "pointerup" ? drag : null;
-  if (done?.mark) {
+  if (drag?.site && !done) {
+    state.ghost = null;
+    feedback();
+  } else if (done?.site && done.moved && !done.locked) {
+    adjust(state.ghost);
+  } else if (done && !done.moved && state.choosing && editable()) {
+    if (state.choosing === "ore") {
+      const p = selectedSite(), patch = patchAt(p.patches, state.view, done.start);
+      if (patch) assign(p, patch);
+      else feedback("Click the center of a circled deposit.", true);
+    } else {
+      const at = screenToWorld(state.view, done.start.x, done.start.y), shape = state.choosing;
+      adjust({ ...shape, x: Math.round(at.x - shape.width / 2), y: Math.round(at.y - shape.height / 2) });
+    }
+  } else if (done?.mark) {
     drag = null;
     controls.setDestination(done.pin, done.mark);
   } else if (done && !done.moved && state.picking) {
@@ -338,7 +526,13 @@ canvas.addEventListener("keydown", (event) => {
 
 addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  if (drag?.pin) { drag = null; draw(); } else if (state.picking) pick(null);
+  if (state.busy) return;
+  if (state.picking) pick(null);
+  drag = null;
+  state.choosing = false;
+  state.ghost = null;
+  feedback();
+  update();
 });
 
 // Page wiring
@@ -370,16 +564,41 @@ $("scenario").addEventListener("change", (event) => {
   Object.assign(state, { scenario: event.target.value, error: null });
   if (state.map) generate(); else update();
 });
-$("demo-mode").addEventListener("change", (event) => setDemo(event.target.checked));
+$("demo-mode").addEventListener("change", (event) => {
+  if (event.target.checked && state.plan && !confirm("Demo mode clears the current plan and locks. Continue?")) return update();
+  setDemo(event.target.checked);
+});
 $("empty-demo").addEventListener("click", () => setDemo(true));
 $("empty-import").addEventListener("click", () => picker.click());
 $("zoom").addEventListener("click", (event) => { if (event.target.dataset.zoom) zoom(Number(event.target.dataset.zoom)); });
 $("fit").addEventListener("click", fit);
-$("export").addEventListener("click", () => {
-  const { filename, data } = exportPlan({ plan: state.plan, ...state.planned, summary: state.file.summary });
+function download({ filename, data }) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
   el("a", { href: url, download: filename }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+$("export").addEventListener("click", () => download(exportPlan({ plan: state.plan, ...state.planned, summary: state.file.summary })));
+$("save").addEventListener("click", () => download({ filename: "factory.gfoe.json", data: saveData(state) }));
+const opener = el("input", { type: "file", accept: ".json", hidden: true, id: "plan-file" });
+document.body.append(opener);
+$("open").addEventListener("click", () => opener.click());
+opener.addEventListener("change", async () => {
+  const file = opener.files[0];
+  opener.value = "";
+  if (!file) return;
+  try {
+    const { fixed, decisions, districts, ...planned } = readSave(JSON.parse(await file.text()), state.file.digest);
+    if (state.plan && !confirm("Replace the current sites and locks with this saved plan? You can undo this.")) return;
+    if (planned.options.allow_cliff_removal && !confirm("This plan allows cliff removal. Allow it for this preview?")) return;
+    if (!same(controls.build().request, planned.request) && !confirm("Production request differs. Restore the saved inputs and recheck all sites and locks?")) return;
+    propose({ planned, fixed, decisions, previous: districts, opening: true, message: "Plan reopened. Saved sites and locks rechecked." });
+  } catch (error) { feedback(error.message, true); }
+});
+$("undo").addEventListener("click", () => {
+  Object.assign(state, undo.pop(), { choosing: false, picking: null, ghost: null, error: null });
+  controls.restore(state.planned.form);
+  feedback("Undid last adjustment.");
+  update();
 });
 $("viewport").addEventListener("dragover", (event) => event.preventDefault());
 $("viewport").addEventListener("drop", (event) => { event.preventDefault(); importFile(event.dataTransfer.files[0]); });

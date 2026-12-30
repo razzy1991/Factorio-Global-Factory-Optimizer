@@ -113,13 +113,14 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawLabels(view, visible, placements, selected) {
+  function drawLabels(view, visible, placements, selected, locked) {
     ctx.font = FONT;
     ctx.textBaseline = "top";
     const used = [];
     for (const p of [...placements].sort((a, b) => (b.id === selected) - (a.id === selected))) {
       if (!overlaps(p, visible)) continue;
-      const [x, y] = place(view, p), lines = [p.id, `est. ${p.width} × ${p.height} · ${p.orientation ?? 0}°`];
+      const [x, y] = place(view, p), lines = [p.id + (locked.includes(p.id) ? " · LOCKED" : ""),
+        `${p.catalog ? "Catalog" : "est."} ${p.width} × ${p.height} · ${p.orientation ?? 0}°`];
       const box = { x: x + 4, y: y + 4, width: Math.max(...lines.map((t) => ctx.measureText(t).width)) + 10, height: 34 };
       // A small footprint would vanish under its own label, so the label goes above it.
       if (p.width * view.scale < box.width + 8 || p.height * view.scale < box.height * 2) Object.assign(box, { x: x - 1, y: y - box.height - 4 });
@@ -132,6 +133,39 @@ export function createRenderer(canvas) {
       ctx.fillStyle = "#c9c8c2";
       ctx.fillText(lines[1], box.x + 5, box.y + 18);
     }
+  }
+
+  function drawSources(view, site, choosing) {
+    const source = site.assigned_patch;
+    if (source && site.status === "placed") {
+      const a = worldToScreen(view, site.x + site.width / 2, site.y + site.height / 2);
+      const b = worldToScreen(view, source.x, source.y);
+      ctx.beginPath();
+      ctx.setLineDash([4, 6]);
+      ctx.strokeStyle = SELECTED;
+      ctx.lineWidth = 2;
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const circle = (patch, current) => {
+      const { x, y } = worldToScreen(view, patch.x, patch.y);
+      ctx.beginPath();
+      ctx.arc(x, y, current ? 13 : 10, 0, Math.PI * 2);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#17181a";
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = current ? SELECTED : "#fff";
+      ctx.stroke();
+      if (current) {
+        ctx.fillStyle = SELECTED;
+        ctx.fillRect(x - 3, y - 3, 6, 6);
+      }
+    };
+    if (choosing === "ore") for (const patch of site.patches) circle(patch, false);
+    if (source) circle(source, true);
   }
 
   /** Dashed lines from each producing district to its pin. Estimated trips, not belts. */
@@ -186,7 +220,7 @@ export function createRenderer(canvas) {
       canvas.width = Math.round(canvas.clientWidth * ratio);
       canvas.height = Math.round(canvas.clientHeight * ratio);
     },
-    draw({ view, layers, placements, selected, pins = [], legs = [] }) {
+    draw({ view, layers, placements, selected, pins = [], legs = [], decisions, ghost, choosing }) {
       const width = canvas.clientWidth, height = canvas.clientHeight, visible = visibleBounds(view, width, height);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -201,8 +235,18 @@ export function createRenderer(canvas) {
       if (layers.has("districts")) drawDistricts(view, visible, placed, selected);
       if (layers.has("districts")) drawLegs(view, legs);
       if (layers.has("grid")) drawGrid(view, width, height, visible);
-      if (layers.has("labels")) drawLabels(view, visible, placed, selected);
+      if (layers.has("labels")) drawLabels(view, visible, placed, selected, decisions.locked);
+      const site = placements.find((p) => p.id === selected);
+      if (site && (choosing || layers.has("districts"))) drawSources(view, site, choosing);
       drawPins(view, pins);
+      if (ghost) {
+        const box = place(view, ghost);
+        ctx.fillStyle = ghost.pending ? "#ffffff30" : "#ff453a55";
+        ctx.strokeStyle = ghost.pending ? "#fff" : "#ff655c";
+        ctx.lineWidth = 3;
+        ctx.fillRect(...box);
+        ctx.strokeRect(...box);
+      }
     },
   };
 }

@@ -95,6 +95,12 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(result["production"]["targets"]["iron-plate"]["requested"],
                          "300000000000000001/10000000000000000")
 
+    def test_illegal_edit_is_an_input_error(self):
+        fixed = {"processing-1": dict(x=0, y=0, orientation=0)}
+        world = dict(bridge(), structures=[dict(x=1, y=1)])
+        data = dict(map=world, production_request=request(), options=dict(fixed=fixed))
+        self.assertIn("protected", self.call("plan", 400, data)["error"]["message"])
+
     def test_invalid_input_and_internal_failure(self):
         for raw in [b"{", b'{"x":NaN}', b'{"a":1,"a":2}', [], {}, dict(bridge(), water_runs=[{}]),
                     dict(bridge(), structures=[dict(box=[3, 2, 1, 0])])]:

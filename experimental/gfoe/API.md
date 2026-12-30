@@ -1,4 +1,4 @@
-# Graphical Preview 0.1 local API
+# Practical Factory Planner 0.1 local API
 
 Shared contract for the backend and frontend. Run from the repository root with
 `python -B -m experimental.gfoe.api` (Python 3.11, optional `--port 8765`).
@@ -72,7 +72,9 @@ type Request = {
   options?: {
     allow_cliff_removal?: boolean, // default false
     reserved?: Rect[], reuse_sites?: Rect[], expansion_sites?: Rect[], // default []
-    destinations?: Record<string,{x:int,y:int}> // target product -> tile inside the map bounds
+    destinations?: Record<string,{x:int,y:int}>, // target product -> tile inside the map bounds
+    fixed?: Record<string,{x:int,y:int,orientation:0|90}>, // district -> required top left
+    ore?: Record<string,[int,int]> // district -> matching ore patch anchor
   }
 }
 type Rate = number|string // nonnegative integer, decimal or "numerator/denominator"
@@ -81,12 +83,14 @@ type ProductionRequest = {
   headroom: Rate, installed: Record<string,Rate>, committed: Record<string,Rate>,
   raw_limits: Record<string,Rate>, machine_caps?: Record<string,int>
 }
+type Patch = {name:string, anchor:[int,int], x:number, y:number, tiles:int, stock:number|null}
 type Placement = {
-  id:string, status:"placed"|"unplaced"|"blocked", footprint_source:"estimate",
+  id:string, status:"placed"|"unplaced"|"blocked", footprint_source:"estimate"|"catalog",
+  catalog?:{index:int, core:[int,int], access:int},
   x:int|null, y:int|null, width:int|null, height:int|null,
-  orientation?:0|90, // degrees from the district estimate, placed sites only
+  orientation?:0|90, // degrees from the canonical footprint, placed sites only
   reason?:string,
-  assigned_patch?:{name:string, anchor:[int,int], x:number, y:number, tiles:int, stock:number|null}
+  patches?:Patch[], assigned_patch?:Patch, stock_warning?:string
 }
 type Destination = {
   item:string, x:int|null, y:int|null,         // null when unmarked
@@ -110,6 +114,23 @@ Site costs use construction 20%, logistics 35%, space 15%, expandability 30%.
 The respective estimates are footprint fraction covered by consented cliffs, distance to linked supply or
 placed districts, distance to the group center and occupied fraction of an
 eight-tile surrounding strip. Only the footprint itself reserves land.
+
+**Interactive edits.** The service is stateless. Send all positions to hold in
+`fixed` on every edit, including locks. The service derives dimensions from
+the new production calculation. It checks these sites before automatic sites
+against the same masks, including access and growth, and rejects an invalid
+edit in full with HTTP 400. Unmatched IDs and incorrect ore anchors are also
+input errors. `ore` restricts the source for that district during both search
+and final assignment. `patches` still lists all matching deposits. A manual
+selection may override the one-minute stock screen. It never changes raw limits.
+
+**Footprints.** The original district estimates and production audit remain
+unchanged. The placement uses the [audited in/out dimensions](../../GFOE_SPATIAL_AUDIT.md#physical-size-check)
+for exact single-bank stone-furnace belt matches without reserved modules.
+Catalog 0 has a 55 × 11 core for 900 iron or copper plates/min. Catalog 4
+has a 55 × 18 core for 180 steel/min from 900 ore/min. Add four access tiles
+per side, then turn the entire rectangle. These are dimensional matches only.
+The steel match uses the size audit, without claiming the plate bank's integration checks.
 
 **Destinations.** Each entry of `options.destinations` must name a current target.
 Its rate × straight-line distance joins the logistics cost like any other leg.
@@ -148,6 +169,9 @@ per orientation for up to 32 one-tile steps, including diagonals. For an
 unmarked bank without a located customer, the center must be within ten tiles
 of the minimum legal distance to the selected supply across orientations in the chosen tier.
 A player-marked reuse site takes precedence over that distance rule.
+If placement fails, retry with missing districts first and then with the
+original order reversed, skipping duplicate orders. Keep the result with
+the most placed sites, preferring the earlier result on ties.
 One second pass uses the preliminary locations of all linked districts.
 It is kept only if all placed districts and their preferred tiers are retained
 and located haul falls.
@@ -165,7 +189,7 @@ supply between patches or route through centralized unloading hubs.
   proposed district. All four geometry values are integers for placed sites and
   **all four are null** for unplaced (no site selected) or blocked (no eligible
   land or footprint exceeds bounds). Estimates include growth space. A 90°
-  turn swaps the width and height of the entire estimate. The canonical district
+  turn swaps the width and height of the entire footprint. The canonical district
   size stays fixed. Earlier previews and demo plans omit orientation (0°). No route,
   construction-ready layout or sustained delivery is verified.
 

@@ -2,6 +2,10 @@
 
 ## Current · Free clearing (Step 1 review)
 
+## Separate checkpoint · Game Intelligence Foundation (merged)
+
+[PR #16](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/16) · [Exporter and verification](GAME_INTELLIGENCE.md). Factorio 2.1.23 exported 217 base and 662 Space Age recipes. All 12 planner recipes and six machine speeds matched. No planner integration.
+
 [Draft PR #18](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/18) from `141577940f0dc83615e7ef7786f866dad890072a` (merged #17). [Benchmarks, screenshots and limitations](GFOE_FREE_CLEARING.md). Tested `224a9ea`. Forest haul fell from 121,950.83 to 32,853.08 item-tiles/min. Both stability pairs pass. Live inspector showed 60 tree cells and zero after bare map replacement. Python 103 passed, 14 skipped for private inputs. Node 95 passed. No Factorio verification.
 
 Haul passes 7/12, combined 3/12. Four proximity and five growth failures remain. Keep the protected padding failure until Step 5. Stop for Harry's review. Step 2 needs separate approval in a fresh session.

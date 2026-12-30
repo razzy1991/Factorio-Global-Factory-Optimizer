@@ -1,5 +1,7 @@
 # Experimental factory planning architecture
 
+> **Superseded by [GFOE architecture V2](GFOE_ARCHITECTURE_V2.md).** Retained for the experimental replay.
+
 Keep production, placement and logistics calculations separate. Let one planner compare complete proposals and check their shared constraints. The [experiment](GFOE_RESEARCH_REPORT.md) shows why the first district must sometimes move before either district can supply the requested output.
 
 ## Data and authority

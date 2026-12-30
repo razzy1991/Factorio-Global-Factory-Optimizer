@@ -1,6 +1,12 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · Factory engineering research (Review)
+## Current · Factory architecture V2 (Review)
+
+[Draft PR #17](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/17) from `b300358e7d99626e77928fa9ebd9d79774e2ec6d` (merged #15). [Design](GFOE_ARCHITECTURE_V2.md) · [12 proposed haul references](GFOE_ARCHITECTURE_V2.md#proposed-references-for-harry) · [Roadmap and first milestone](GFOE_OVERHAUL_ROADMAP.md). Keep production and replace irreversible site choice with bounded local search. Haul ratios are advisory pending individual approval.
+
+Design only. Python 101 passed, 14 skipped for missing private inputs. GUI 94 passed. No application changes or Factorio verification. Stop for Harry's review before free clearing.
+
+## Previous checkpoint - 2026-12-29 · Factory engineering research (merged)
 
 [Draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15) from `8ed3e34` (merged #14). Codex wrote the research and benchmarks. Claude reviewed them and, at Harry's request, fixed the [review findings](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15#issuecomment-8203793063). [Spatial audit](GFOE_SPATIAL_AUDIT.md) · [Player research](FACTORIO_ENGINEERING_RESEARCH.md) · [Benchmarks and pass marks](GFOE_ENGINEERING_BENCHMARKS.md). Replay with `python -B -m experimental.gfoe.engineering.run`, `.probe` or `.gates`.
 

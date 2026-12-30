@@ -1,5 +1,7 @@
 # GFOE priorities after the experiment
 
+> **Superseded by the [GFOE overhaul roadmap](GFOE_OVERHAUL_ROADMAP.md).** Retained for the original experiment.
+
 Stop at this research milestone for review. The following steps are proposals.
 
 1. **Validate the assumed interfaces.** Check one selected iron and copper pair against actual station output, smelter input, power, coal and downstream assembly space. Identify blocked paths and measure sustained transfer on a disposable test setup with separate authorization. The largest uncertainty is whether a scored proposal can deliver its modeled rate.

@@ -1,5 +1,7 @@
 # One local GFOE application
 
+> **Superseded by [GFOE architecture V2](GFOE_ARCHITECTURE_V2.md).** Retained for the v0.3 design history.
+
 **Design proposal for review.** GFOE owns one versioned factory plan. The specialist engines answer questions about that plan and return proposals or evidence. The player decides what to preserve or approve. The save and its captures remain authoritative for what exists.
 
 [Evidence and alternatives](GFOE_V0.3_RESEARCH.md) · [v0.3 implementation boundary](GFOE_V0.3_IMPLEMENTATION_PLAN.md)

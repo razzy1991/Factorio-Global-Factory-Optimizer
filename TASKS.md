@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Spatial production layout integration (3B.2) | Codex | Working | codex/spatial-production-layout-integration | Spatial planner, GUI, tests and handoff | Baseline `3f0f1ce` (merged #24–28). Verify synthetic placement and fallback. |
+| Spatial production layout integration (3B.2) | Codex | Review | codex/spatial-production-layout-integration | Spatial planner, GUI, tests and handoff | Baseline `3f0f1ce` (merged #24–28). Harry reviews [draft #29](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/29) and [synthetic checks](experimental/gui/README.md#verify-3b2). Stop here. |
 
 ### Graphical Preview 0.1 backend coordination
 

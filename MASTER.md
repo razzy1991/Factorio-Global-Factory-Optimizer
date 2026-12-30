@@ -1,6 +1,16 @@
 ﻿# GFOE - Current handoff
 
-## Current · Production-driven factory workspace (Milestone 3B.1 in review)
+## Current · Spatial production layout integration (3B.2 in review)
+
+[Draft PR #29](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/29) from `3f0f1ce` (merged #24–28). Code checked at `eecc11c`. [Replay](experimental/gui/README.md#verify-3b2) · [Layout accounting](experimental/gfoe/PRODUCTION_LAYOUTS.md).
+
+- The synthetic 1,800 iron plate and 900 circuit net plan placed all six districts. [Five paired modules](experimental/gui/screenshots/spatial-repeats.png) install 1,350 circuits/min nominal, with 450 surplus and 900 achievable after cable. [Machine mismatch](experimental/gui/screenshots/spatial-fallback.png) retained estimated rows. Screenshots predate the header bump. One local engine call each took 135 ms before and 143 ms after, excluding map file loading and GUI.
+- Whole repeats, growth, access and ports turn together. Checked banks retain priority. Saved format 0.2 is unchanged. A changed locked footprint rejects replay. Unsupported recipes stay outside production and export. No in-game, routing or sustained throughput verification.
+- Clean archive plus pinned bank catalog. 180 planner/district, 135 GUI, 8 Windows launcher and 10 game-data tests passed. The game-data module alone was retried with local jsonschema. 14 private-map tests skipped.
+
+Stop for review. Use a fresh session for 3C only after separate approval.
+
+## Previous checkpoint · Production-driven factory workspace (3B.1 merged)
 
 [Draft PR #27](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/27) from `f4c3149` (merged #24–26). Code verified at `0a25d0a`. [Start](experimental/gui/README.md#run) · [Replay and timings](experimental/gui/README.md#verify-3b1) · [Workspace](experimental/gui/screenshots/workspace.png) · [Held site rejection](experimental/gui/screenshots/workspace-lock.png).
 
@@ -10,7 +20,7 @@
 - External headless Chrome with both live services placed the six reference districts on the sample and both private maps. Synthetic checks exercised edits, lock rejection, recovery, real 0.2 downloads, a synthesized 0.1 save, incomplete and infeasible results. Median HTTP/render times in ms were 497/7 for 6 districts, 2,052/13 for 28 and 3,061/50 for 200. Pan and zoom p95 was 7.0 ms in these runs.
 - No Factorio import, construction, connection or sustained delivery checks. Construction-ready covers pinned bank geometry, ports and wiring. Achievable rates ignore upstream placement failures. Only synthetic screenshots are included.
 
-Stop for independent review. Start [3B.2 spatial catalog integration](GFOE_OVERHAUL_ROADMAP.md) in a fresh session only after separate approval. Manual district management stays in 3C.
+Spatial catalog integration followed in 3B.2 above.
 
 ## Previous checkpoint · Production-Driven Planning Engine (Milestone 3A merged)
 

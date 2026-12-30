@@ -50,7 +50,7 @@ python -B -m experimental.gui.fixtures.planner | Set-Content -Encoding utf8 "$en
 
 ### What the header shows
 
-`M3B.1 · commit · branch`, then the mode and the backend. Hover for the full branch and commit, which come from the running backend. The page rechecks the backend every ten seconds. **Older backend running** means an earlier copy is still open, so stop it and start again.
+`M3B.2 · commit · branch`, then the mode and the backend. Hover for the full branch and commit, which come from the running backend. The page rechecks the backend every ten seconds. **Older backend running** means an earlier copy is still open, so stop it and start again.
 
 ### Browser compatibility
 
@@ -92,7 +92,7 @@ Use **Import string** in Factorio and paste. The native bank is 11 × 55. Turn i
 2. Choose goals from the live catalog. Presets replace the target list and set net rates. Net leaves the requested amount after internal consumption. Gross includes that consumption. Enter items per minute as `60`, `7.5` or `15/2`. **Check item ID** lets the engine explain unsupported products.
 3. Under **Existing supply & capacity**, supply is finished output. Idle capacity (installed minus committed) still needs ingredients. The machine cap limits new machines. **Machines & growth** sets crafting, smelting and headroom. **Ore limits & terrain** leaves ore unconstrained until you enter limits.
 4. Optional: choose **Mark on map** under a target, then click where you want it delivered. Use **Move** or drag the pin to change it, and **Clear** to remove it. Unmarked products are built by their ore supply, and the delivery trip is not counted.
-5. **Generate factory**. Check **Overview** for target status, gaps, new capacity and unmodeled needs. Select a site on the map or open **Districts** to see every instance. **Schematic references** opens the [separate gallery](screenshots/workspace-reference.png). No example is fitted to the selected site, placed or exported.
+5. **Generate factory**. Check **Overview** for target status, gaps, new capacity and unmodeled needs. Select a site on the map or open **Districts** to see every instance. **Schematic references** opens the [separate gallery](screenshots/workspace-reference.png). Compatible modules are fitted automatically before placement. Browsing references never changes the plan.
 6. Drag a proposed district and release to check the site. **Rotate 90°** swaps width and height around the center, rounding by at most half a tile. A white outline is pending. A [red outline and reason](screenshots/planner-rejected.png) show a rejected edit. The original plan stays active. Press Esc to clear the outline. For a missing district, choose **Place 0°** or **Place 90°**, then click the proposed center.
 7. **Lock** prevents dragging, rotating or automatic movement. **Replan factory** rechecks locks and manual sites while automatic sites can move. Lowering a goal may [reject a held district](screenshots/workspace-lock.png). Release the named site explicitly or restore the old inputs. Releasing also clears that district's manual position and ore override when indicated. Replan again to apply the change. **Unlock** allows edits again. **Reposition** explicitly returns that site to automatic search, holding other placed sites in place.
 8. Select a smelter. The orange circle and dashed line identify its assigned source. Choose **Pick ore on map** and click a circled deposit, or use the list. Manual choices survive replanning. Changing ore holds existing sites. Use **Automatic source** to clear an override. Stock below a minute of demand or unknown stock triggers a warning. A deposit may be inaccessible.
@@ -147,11 +147,22 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 | `src/identity.mjs` | Milestone, commit and connection status |
 | `src/demo.mjs`, `fixtures/` | Fixed demo mode and separate synthetic planner map generator |
 
+## Verify 3B.2
+
+With the live services and Playwright setup below, run
+`node experimental/gui/verify-workspace.cjs --spatial --screenshots`.
+Select the circuit district in Entity view and zoom to see
+[five paired modules](screenshots/spatial-repeats.png) with blue inputs and gold
+outputs. Switch crafting to assembling machine 3 and replan to see the
+[estimated footprint and mismatch](screenshots/spatial-fallback.png).
+These captures preceded the 3B.2 header update. Sessions remain 0.2. Opening a
+locked 0.2 site that changes size rejects the replay and keeps the previous plan.
+
 ## Verify 3B.1
 
 Start the [launcher](#run) from the repository root. Leave Demo mode off.
 
-1. **Try sample map → Generate factory** with net 1,800 iron plates and 900 electronic circuits per minute. Expect [six sites](screenshots/workspace.png), including three iron districts, 2,700 gross iron, 1,350 copper and 2,700 cable. The circuit district has a missing layout. Check the separate schematic reference and switch to the processing unit. The plan and exported report stay unchanged.
+1. **Try sample map → Generate factory** with net 1,800 iron plates and 900 electronic circuits per minute. Expect [six sites](screenshots/workspace.png), including three iron districts, 2,700 gross iron, 1,350 copper and 2,700 cable. The circuit district now uses the repeated schematic. Check the separate schematic reference and switch to the processing unit. The plan and exported report stay unchanged.
 2. **Fit** the whole map. Drag `iron-plate-3` from the lower left bank onto clear land with its center near (−74, 62). Rotate it 90°, undo, redo and [lock it](screenshots/workspace-bank.png). Save. Raise iron to 2,700 and replan. The held placement stays fixed. Lower to 900 and replan. Expect [HTTP 400 naming that district](screenshots/workspace-lock.png). Explicitly unlock it and clear its site choices, then replan. Reload the sample and reopen the save to recover the rotated lock.
 3. With a fresh sample, choose **Gross / min**, iron 2,700, circuits 900, iron supply 600, copper installed 450 and committed 150. Expect 600 supply and 300 idle used. On a fresh net reference, set the iron ore limit to 1,800 and circuit machine cap to 5. Expect [422 with shortages](screenshots/workspace-short.png).
 4. On a fresh reference, **Check item ID** with `plastic-bar`. Expect partial even with every site placed. Remove both supported targets and replan for 422 with no sites. For a [crowded partial plan](screenshots/workspace-partial.png), import the map from the partial fixture and use its goals. The script below exercises both cases, plus a synthesized 0.1 file with an old `processing-1` lock and a real 0.2 download and restore.

@@ -124,7 +124,7 @@ Use occupied footprint area as the cliff denominator. Measure the collar after a
 | **200** | 32,853 | **98,756** | 65,706 | 31,953 | 375,652 | 179,052 |
 | 250, 300 or 400 | 32,853 | 98,756 | 65,706 | 31,953 | 375,652 | 179,052 |
 
-Rounded item-tiles/min on selected cases from the 12-map sweep. At 200, `protected` increases **5.73%**. Science shifts five tiles south and the copper bank's top left jumps from (32,−118) to (−119,−106). This crosses the proposed 95,612 ceiling. Shorter scales recover it but hurt `separate` and `stock`. Start at 200 after steps 1–4, retain the previous layout among trials, and retest all scales. Discard variants losing a hard pass. Compare worst per-map haul regression then median paired change, including growth. Inspect any remaining loss on `protected` before adoption. Never tune by map name or hide a loss in a sum across workloads.
+Rounded item-tiles/min on selected cases from the 12-map sweep. At 200, `protected` increases **5.73%**. Science shifts five tiles south and the copper bank's top left jumps from (32,−118) to (−119,−106). This crosses the approved 95,612 ceiling. Shorter scales recover it but hurt `separate` and `stock`. Start at 200 after steps 1–4, retain the previous layout among trials, and retest all scales. Discard variants losing a hard pass. Compare worst per-map haul regression then median paired change, including growth. Inspect any remaining loss on `protected` before adoption. Never tune by map name or hide a loss in a sum across workloads.
 
 ## Acceptance and reference layouts
 
@@ -136,8 +136,8 @@ Harry's review governs V2. The [published marks](GFOE_ENGINEERING_BENCHMARKS.md#
 | Reuse | Use `min(required, max(0, installed − committed))` first for eligible declared capacity. Preserve its ingredient demand. Report missing delivery evidence. |
 | Source and land | Require the correct material, anchor and center for the nearest suitable patch at the final site. Reject fully covered or cut-off sources. Check four-connected generated land excluding water between linked endpoints using real member tiles for ore. This is necessary but cannot certify a route through structures. |
 | Customer unknown | Hold other footprints fixed. For an unmarked smelter with no located customer, require ore-center distance ≤ minimum legal center distance + **10 tiles**, using the same suitable sources, footprint and allowed orientations. Check all legal starts as in [beside](experimental/gfoe/engineering/score.py). Keep the explicit player-marked central exception. The old 110% ratio is withdrawn. |
-| Haul | Require **H ≤ 1.25 × approved H** per matched case only. No approval means report only. Missing required endpoints make the comparison unavailable. Count unknown final destinations separately and exclude symmetrically. |
-| Stability | Adding unseen padding, trees or rocks must preserve sites, orientation, patch IDs, output and rank. Only preparation and visualization may change. |
+| Haul | Require **H ≤ 1.25 × approved H** per matched case only. Compare each matching case independently. Any legal layout meeting the ceiling qualifies regardless of coordinates. Report unmatched cases separately. Missing required endpoints make the comparison unavailable. Count unknown final destinations separately and exclude symmetrically. |
+| Stability | Adding unseen padding, trees or rocks must preserve sites, orientation, patch IDs, output and rank. Only preparation and visualization may change. Track the known `protected` padding failure through step 4 and require full invariance at step 5. |
 | Growth | Raise targets and matching raw ceilings by 50% with commitments fixed. Run each map twice, once with the prior unbuilt and once frozen as built. No lost district. Built bodies, orientations and ports stay fixed, **0 tiles**. Each continuing unbuilt center may move **≤8 Euclidean tiles**. Add capacity in spare slots or new IDs. Never disguise movement by renumbering. |
 | Reports | Warn below an adjustable **10 hours**, separately flag unknown stock. Report how many sites fit a full adjacent copy after placement, with competing slots disclosed. Neither a warning nor lack of room fails a layout by itself. |
 
@@ -145,11 +145,11 @@ Compute ore hours as accessible stock divided by `60 × aggregate assigned ore/m
 
 The growth matrix covers all 12 complete cases including `expansion` 90→135, plus `chambers` and the seven unsupported cases. For a partial baseline use a complete legal witness if available. Record infeasible growth or unsupported objectives explicitly, never as stability passes. Exercise added probes and both private captures locally when available. Today's [shift](experimental/gfoe/engineering/gates.py) covers only the 12 unbuilt cases without prior locks. The built test needs a prior overlay.
 
-### Proposed references for Harry
+### Approved haul references
 
-No per-layout approval record was found on main. Propose freezing these **12 pending** [BEST layouts at b300358](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/blob/b300358e7d99626e77928fa9ebd9d79774e2ec6d/experimental/gfoe/engineering/gates.py#L14-L27). No new offline search. Coordinates are top-left world tiles, with six tiles of ore feed clearance in the reference search. Use [cases](experimental/gfoe/engineering/cases.py) and `arrange` for dimensions, links and assignments. P1 and P2 are processing-1 and processing-2. P1 is iron in single-bank cases and copper otherwise. The other district is the named product group.
+Harry approved all **12** [BEST layouts at b300358](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/blob/b300358e7d99626e77928fa9ebd9d79774e2ec6d/experimental/gfoe/engineering/gates.py#L14-L27). No new offline search. Coordinates are top-left world tiles, with six tiles of ore feed clearance in the reference search. Use [cases](experimental/gfoe/engineering/cases.py) and `arrange` for dimensions, links and assignments. P1 and P2 are processing-1 and processing-2. P1 is iron in single-bank cases and copper otherwise. The other district is the named product group.
 
-| Case | P1 | P2 | Other | Reference H | 125% if approved |
+| Case | P1 | P2 | Other | Reference H | 125% ceiling |
 |---|---|---|---|---:|---:|
 | separate | −120,−40 | −420,−40 | — | 54,907 | 68,634 |
 | competing | −20,−40 | −370,−40 | — | 54,907 | 68,634 |
@@ -220,7 +220,7 @@ Keep rail sockets separate from belt ports. For a station belt step one tile out
 
 A proven collision, disconnected component or missing directed return excludes that rail option for those inputs. Retry a different approach, site or permitted belt alternative. An exhausted search or missing service stays unresolved. Keep full-network warnings even when the chosen segment checks out. Compare equal-rate chains including feeder and distribution belts, transfers and shared construction counted once. No theoretical headway or geometry earns delivered rate. A changed fit requires re-audit of joint reservations and dependent flows.
 
-Retain separate construction approval, export and deployment decisions. Only checked new groups with closed internal dependencies, valid remapped IDs and preserved anchors may eventually export. Exclude captured entities and empty spares. Keep external prerequisites visible and preserve Construction v1 through adapters. Fail closed on mismatched release hashes. Any future engine extraction needs parity on locks, transforms, journeys, signals and exports. Deployment requires distinct authorization and verification on an isolated copy.
+Retain separate construction approval, export and deployment decisions. Only checked new groups with closed internal dependencies, valid remapped IDs and preserved anchors may export at step 8c. Exclude captured entities and empty spares. Keep external prerequisites visible and preserve Construction v1 through adapters. Fail closed on mismatched release hashes. Any future engine extraction needs parity on locks, transforms, journeys, signals and exports. Deployment requires distinct authorization and verification on an isolated copy.
 
 ## Review interface by player value
 

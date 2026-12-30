@@ -2,9 +2,9 @@
 
 ## Current · Factory architecture V2 (Review)
 
-[Draft PR #17](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/17) from `b300358e7d99626e77928fa9ebd9d79774e2ec6d` (merged #15). [Design](GFOE_ARCHITECTURE_V2.md) · [12 proposed haul references](GFOE_ARCHITECTURE_V2.md#proposed-references-for-harry) · [Roadmap and first milestone](GFOE_OVERHAUL_ROADMAP.md). Keep production and replace irreversible site choice with bounded local search. Haul ratios are advisory pending individual approval.
+[Draft PR #17](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/17) from `b300358e7d99626e77928fa9ebd9d79774e2ec6d` (merged #15). [Design](GFOE_ARCHITECTURE_V2.md) · [12 approved haul references](GFOE_ARCHITECTURE_V2.md#approved-haul-references) · [Roadmap and first milestone](GFOE_OVERHAUL_ROADMAP.md). Keep production and replace irreversible site choice with bounded local search. Harry approved the search direction, sequence and all 12 benchmarks. Enforce 125% per comparable case. Step 1 needs separate authorization after merge in a fresh Codex session.
 
-Design only. Python 101 passed, 14 skipped for missing private inputs. GUI 94 passed. No application changes or Factorio verification. Stop for Harry's review before free clearing.
+Claude’s simulation found a known padding failure on `protected` until step 5. Step 3b timing targets await calibration. Step 8c covers validated partial blueprint export. Design only. At `6291afa`, Python 101 passed, 14 skipped for missing private inputs. GUI 94 passed. No application changes or Factorio verification. Stop for Harry's review before free clearing.
 
 ## Previous checkpoint - 2026-12-29 · Factory engineering research (merged)
 

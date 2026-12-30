@@ -26,8 +26,8 @@ test("a pin is grabbed by its head or tip, nearest first", () => {
 
 test("only current targets are sent, and a product keeps its mark while its row changes", () => {
   const form = defaultForm();
-  form.destinations = { "automation-science-pack": { x: 1, y: 2 }, inserter: { x: 3, y: 4 } };
-  assert.deepEqual(activeDestinations(form), { "automation-science-pack": { x: 1, y: 2 } });
+  form.destinations = { "iron-plate": { x: 1, y: 2 }, inserter: { x: 3, y: 4 } };
+  assert.deepEqual(activeDestinations(form), { "iron-plate": { x: 1, y: 2 } });
   form.targets.push({ item: "inserter", rate: "5" });
   assert.deepEqual(activeDestinations(form).inserter, { x: 3, y: 4 });
 });

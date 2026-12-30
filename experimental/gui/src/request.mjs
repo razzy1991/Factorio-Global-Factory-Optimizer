@@ -1,6 +1,5 @@
-// The v0.1 recipe catalog and the form that becomes a production request.
-// A test compares the catalog with experimental/gfoe/recipes.py.
-import { compareRates, parseRate, percentToRate, rateText } from "./rational.mjs";
+// Offline demo defaults and v0.1 migration. The live workspace uses /api/catalog.
+import { compareRates, parseRate, percentToRate, rateText, toNumber } from "./rational.mjs";
 
 export const RAW = ["iron-ore", "copper-ore"];
 export const MACHINES = {
@@ -26,26 +25,34 @@ export const RECIPES = {
 export const itemName = (id) => id.replaceAll("-", " ").replace(/^./, (c) => c.toUpperCase());
 
 /** Every item needed to make the targets, including the targets and ore. */
-export function chain(targets) {
+export function chain(targets, recipes = RECIPES) {
   const found = new Set(), todo = [...targets];
   while (todo.length) {
     const item = todo.pop();
     if (found.has(item)) continue;
     found.add(item);
-    todo.push(...(RECIPES[item]?.ingredients ?? []));
+    todo.push(...(recipes[item]?.ingredients ?? []));
   }
   return found;
 }
 
-export const defaultForm = () => ({
-  targets: [{ item: "automation-science-pack", rate: "60" }, { item: "logistic-science-pack", rate: "60" }],
-  machines: { crafting: "assembling-machine-2", smelting: "steel-furnace" },
-  headroom: "25",
-  installed: {}, committed: {}, caps: {},
-  raw: { "iron-ore": "900", "copper-ore": "400" },
-  allowCliffRemoval: false,
-  destinations: {},     // product -> {x, y}. Kept when a row changes, so changing it back restores the mark.
+export const PRESETS = {
+  "Plates + circuits": { "iron-plate": 1800, "electronic-circuit": 900 },
+  "Starter science": { "automation-science-pack": 60, "logistic-science-pack": 60 },
+  "Steel": { "steel-plate": 180 },
+};
+export const targetRows = (rates) => Object.entries(rates).map(([item, rate]) => ({ item, rate: String(rate) }));
+export const defaultForm = (defaults) => ({
+  targets: targetRows(PRESETS["Plates + circuits"]),
+  machines: { ...defaults?.machines ?? { crafting: "assembling-machine-2", smelting: "stone-furnace" } },
+  basis: defaults?.target_basis ?? "net", headroom: String(100 * toNumber(defaults?.headroom ?? 0)),
+  supply: {}, installed: {}, committed: {}, caps: {}, raw: {},
+  allowCliffRemoval: false, destinations: {},
 });
+
+// Allow an explicit off-catalog ID to get the engine's unsupported-product explanation.
+export const productId = (id) => typeof id === "string" && /^[a-z][a-z0-9-]{0,79}$/.test(id)
+  && !["constructor", "advanced-circuit", "processing-unit"].includes(id);
 
 export const activeDestinations = ({ targets, destinations }) =>
   Object.fromEntries(targets.filter((t) => destinations[t.item]).map((t) => [t.item, destinations[t.item]]));
@@ -87,15 +94,15 @@ export function buildRequest(form) {
     else fail(`caps.${item}`, "Enter a whole number of machines");
   }
 
-  const raw = rates(form.raw, "raw"), needed = chain(Object.keys(targets));
-  for (const ore of RAW) if (needed.has(ore) && !(ore in raw)) fail(`raw.${ore}`, "This ore is needed. Enter a limit");
+  const raw = rates(form.raw, "raw"), supply = rates(form.supply, "supply");
 
   if (errors.length) return { request: null, errors };
   const text = (map) => Object.fromEntries(Object.entries(map).map(([item, rate]) => [item, rateText(rate)]));
   return {
     errors,
     request: {
-      targets: text(targets), machines: { ...form.machines }, headroom, installed: text(installed),
+      targets: text(targets), target_basis: form.basis, existing_supply: text(supply),
+      machines: { ...form.machines }, headroom, installed: text(installed),
       committed: text(committed), raw_limits: text(raw), machine_caps: caps,
     },
   };

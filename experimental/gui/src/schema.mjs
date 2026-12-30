@@ -89,10 +89,99 @@ function district(data, f) {
   size(data.size[1], `${f}.size[1]`);
 }
 
+const engine = (v, f) => oneOf(v, ["gfoe-engine/0.1"], f);
+const basis = (v, f) => oneOf(v, ["net", "gross"], f);
+const strings = (v, f) => each(v, f, string);
+
+export function validateCatalog(data) {
+  fields(data, "", {
+    engine, raw: strings, machines: (v, f) => fields(v, f, { crafting: strings, smelting: strings }),
+    defaults: (v, f) => fields(v, f, { target_basis: basis, machines: object, headroom: exact }),
+    products: (v, f) => record(v, f, (r, k) => fields(r, k, { category: string, ingredients: object })),
+    limits: (v, f) => fields(v, f, { machines: size, districts: size }),
+  });
+  if (!Object.keys(data.products).length) fail("products", "cannot be empty");
+  for (const category of ["crafting", "smelting"])
+    oneOf(data.defaults.machines[category], data.machines[category], "defaults.machines." + category);
+  return data;
+}
+
+export function validateReferences(data) {
+  record(data, "references", (row, f) => fields(row, f, {
+    status: (v, k) => oneOf(v, ["schematic"], k), width: size, height: size, reserves: array,
+    entities: (v, k) => each(v, k, (e, p) => fields(e, p, { name: string, x: number, y: number, direction: integer })),
+    steps: (v, k) => record(v, k, (s, p) => fields(s, p, { machines: size, machine: string })),
+  }));
+  return data;
+}
+
+function validateEngine(data) {
+  engine(data.engine, "engine");
+  record(data.targets, "targets", (r, f) => fields(r, f, {
+    basis, requested: exact, net: nullable(exact), gross: nullable(exact), achieved: exact, deficit: exact,
+    status: (v, k) => oneOf(v, ["planned", "short", "incomplete", "unsupported"], k),
+  }));
+  fields(data.requirements, "requirements", {
+    raw: (v, f) => record(v, f, (r, k) => fields(r, k, { required: exact, limit: nullable(exact), deficit: exact })),
+    products: (v, f) => record(v, f, (r, k) => fields(r, k, {
+      net_target: exact, internal_consumption: exact, gross_required: exact, existing_supply_used: exact,
+      idle_capacity_used: exact, new_production: exact, machine: string, required_machines: count,
+      installed_machines: count, installed_capacity: exact, placed_capacity: exact, spare_capacity: exact, districts: strings,
+    })),
+  });
+  array(data.placements, "placements");
+  const pending = new Map(data.placements.map((p) => [p?.id, p]));
+  each(data.instances, "instances", (i, f) => {
+    fields(i, f, { id: string, placement: string, products: (v, k) => record(v, k, (r, p) =>
+      fields(r, p, { output: number, capacity: exact, machines: count, utilization: number })) });
+    fields(i.layout, f + ".layout", { id: nullable(string), size: (v, k) => {
+      if (!Array.isArray(v) || v.length !== 2) fail(k, "expected width and height");
+      each(v, k, size);
+    },
+      readiness: (v, k) => oneOf(v, ["construction-ready", "blueprint-backed", "schematic"], k) });
+    const site = pending.get(i.id);
+    if (site?.status !== i.placement) fail(f, "must match a placement");
+    if (i.placement === "placed" && i.layout.readiness !==
+      (site.layout?.status === "validated" ? "construction-ready" : site.layout?.status))
+      fail(f, "readiness disagrees with preview");
+    pending.delete(i.id);
+  });
+  if (pending.size) fail("instances", "missing a proposed district");
+  const rows = (checks) => (v, f) => each(v, f, (r, k) => fields(r, k, checks));
+  fields(data.gaps, "gaps", {
+    shortfalls: rows({ item: string, kind: string, required: exact, available: exact, deficit: exact, unit: string }),
+    unsupported: rows({ item: string, reason: string, requested: exact }),
+    missing_layouts: rows({ products: strings, districts: strings, reason: string }),
+    unplaced: rows({ district: string, status: string, reason: string }),
+  });
+  rows({ kind: string, item: nullable(string), estimate: exact, unit: string, detail: string })(data.unmodeled, "unmodeled");
+  const targets = Object.values(data.targets);
+  if (targets.some((t) => t.status === "unsupported" ? t.net !== null || t.gross !== null : t.net === null || t.gross === null))
+    fail("targets", "only unsupported products have no net or gross rate");
+  if (targets.filter((t) => t.status === "unsupported").length !== data.gaps.unsupported.length ||
+      data.gaps.unsupported.some((g) => data.targets[g.item]?.status !== "unsupported"))
+    fail("gaps.unsupported", "must match unsupported targets");
+  if (data.placements.filter((p) => p.status !== "placed").length !== data.gaps.unplaced.length ||
+      data.gaps.unplaced.some((g) => !data.placements.some((p) => p.id === g.district && p.status === g.status)))
+    fail("gaps.unplaced", "must match missing placements");
+  if (!targets.length || (data.status === "complete" && targets.some((t) => t.status !== "planned")))
+    fail("targets", "inconsistent with plan status");
+  if (data.production === null && (data.status !== "infeasible" || data.districts !== null || data.placements.length ||
+      !data.gaps.unsupported.length || targets.some((t) => t.status !== "unsupported")))
+    fail("production", "may be null only for all-unsupported requests");
+}
+
 export function validatePlan(data) {
   object(data, "response");
   oneOf(data.version, [VERSION], "version");
   oneOf(data.status, ["complete", "partial", "infeasible"], "status");
+  if (data.engine !== undefined) {
+    validateEngine(data);
+    if (data.production === null) {
+      each(data.warnings, "warnings", string);
+      return data;
+    }
+  }
   production(data.production, "production");
   fields(data.districts, "districts", {
     complete: boolean, districts: (v, k) => each(v, k, district), unmet: (v, k) => record(v, k, number),
@@ -156,6 +245,7 @@ export function validatePlan(data) {
   if (data.status === "infeasible" && data.production.feasible) fail("status", "is infeasible, but production is feasible");
   if (data.status === "complete" && missing) fail("status", `is complete, but ${missing.id} is ${missing.status}`);
   if (data.status === "complete" && !data.districts.complete) fail("status", "is complete, but the district materials do not balance");
-  if (data.status === "partial" && !missing && data.districts.complete) fail("status", "is partial, but nothing is missing");
+  if (data.status === "partial" && !missing && data.districts.complete && !(data.engine && data.gaps.unsupported.length))
+    fail("status", "is partial, but nothing is missing");
   return data;
 }

@@ -10,6 +10,7 @@ import { formatLayers, LAYERS, parseLayers } from "./layers.mjs";
 import { buildRasters, PALETTE } from "./raster.mjs";
 import { itemName } from "./request.mjs";
 import { checkReplay, emptyDecisions, fixedSites, identities, mapId, parseSave, patchAt, positionOf, readSave, rotate, same, saveData, siteSizes } from "./planner.mjs";
+import { rejectedSites, releaseSite } from "./planner.mjs";
 import { createHistory } from "./history.mjs";
 import { connection, identityText } from "./identity.mjs";
 import { createRenderer } from "./renderer.mjs";
@@ -28,6 +29,7 @@ const loadFixture = async (name) => {
 
 const state = {
   demoMode: false, scenario: SCENARIOS[0].id, layers: parseLayers(location.hash),
+  catalog: null, references: null, rejected: [], panel: "overview",
   file: null,             // {name, text, summary} of the imported export
   importError: null, map: null, plan: null, planned: null, error: null, busy: null, selected: null,
   view: { x: 0, y: 0, scale: 1 }, pointer: null,
@@ -47,7 +49,7 @@ const api = () => (state.demoMode ? createApi({ fetch: demoFetch(state.scenario,
 async function run(kind, work, done) {
   job?.abort();
   const mine = job = new AbortController();
-  Object.assign(state, { busy: kind, error: null });
+  Object.assign(state, { busy: kind, error: null, rejected: [] });
   update();
   try {
     const result = await work(mine.signal);
@@ -109,8 +111,9 @@ async function importFile(file) {
 
 function generate(fresh = false) {
   if (state.busy) { stop(); state.ghost = null; feedback(); return update(); }
+  if (!state.map || (!state.demoMode && !state.catalog)) return;
   const request = controls.check();
-  if (!request || !state.map) return;
+  if (!request) return;
   const options = controls.options();
   const planned = { request, options, form: controls.snapshot() };
   if (state.demoMode) {
@@ -119,9 +122,30 @@ function generate(fresh = false) {
       (plan) => Object.assign(state, { plan, planned }));
   }
   const decisions = fresh ? emptyDecisions() : state.decisions;
-  const changed = state.plan && !same(request, state.planned.request);
-  const fixed = !fresh && state.plan ? fixedSites(state.plan, decisions, changed) : {};
-  return propose({ planned, fixed, decisions, message: changed && !fresh ? "Request changed. Existing sites and locks rechecked in place." : "" });
+  const fixed = !fresh && state.plan ? fixedSites(state.plan, decisions) : {};
+  return propose({ planned, fixed, decisions, overview: true });
+}
+
+async function loadCatalog() {
+  try {
+    const catalog = await realApi.catalog(AbortSignal.timeout(8000));
+    if (state.catalog) return;
+    controls.setCatalog(catalog);
+    state.catalog = catalog;
+    $("catalog-error").hidden = true;
+    update();
+  } catch (error) {
+    $("catalog-error").hidden = false;
+    $("catalog-error").replaceChildren("Catalog unavailable. ", error.message,
+      el("button", { type: "button", onclick: loadCatalog }, "Retry catalog"));
+    return;
+  }
+  try {
+    state.references = await realApi.references(AbortSignal.timeout(8000));
+  } catch {
+    state.references = false;
+  }
+  updateInspector();
 }
 
 let healthCheck = 0;
@@ -133,6 +157,7 @@ async function checkHealth() {
     if (mine !== healthCheck) return;
   }
   const node = $("health"), now = connection({ demo: state.demoMode, health, error });
+  if (health && now.state === "ok" && !state.catalog) loadCatalog();
   if (health) {
     const { text, title } = identityText(health);
     Object.assign($("identity"), { textContent: text, title });
@@ -161,6 +186,7 @@ async function setDemo(on) {
 // Panels
 
 const controls = createControls($("controls"), { onSubmit: generate, onChange: () => {
+  state.rejected = [];
   if (state.picking && !controls.hasTarget(state.picking)) return pick(null);
   state.choosing = false;
   state.ghost = null;
@@ -173,8 +199,8 @@ document.body.append(picker);
 function updateMapPanel() {
   const s = state.file?.summary;
   controls.mapPanel.replaceChildren(...[
-    el("h2", {}, "Map"),
-    el("button", { type: "button", onclick: () => picker.click() }, "Import map export"),
+    el("h2", {}, "01   Map"),
+    el("button", { type: "button", onclick: () => picker.click() }, s ? "Change map" : "Import map export"),
     state.importError && el("p", { className: "error", role: "alert" }, state.importError),
     s && el("div", { id: "map-summary" },
       el("p", {}, state.file.name),
@@ -194,6 +220,11 @@ function isStale() {
 function updateInspector() {
   renderInspector($("inspector"), {
     ...state, stale: isStale(), onSelect: (id) => select(id, true),
+    onPanel: (panel) => {
+      state.panel = panel;
+      select(null);
+      $("inspector").scrollTop = 0;
+    },
     onRetry: () => (state.error.during === "map" ? loadMap() : generate()),
   });
 }
@@ -202,8 +233,10 @@ function update() {
   updateMapPanel();
   updateInspector();
   updateEditor();
+  for (const id of ["map-tools", "layers", "zoom", "readout"]) $(id).hidden = !state.map;
+  $("focus-plan").hidden = !state.plan?.placements.some((p) => p.status === "placed");
   $("save").disabled = !editable();
-  $("open").disabled = !state.map || state.demoMode || Boolean(state.busy);
+  $("open").disabled = !state.map || !state.catalog || state.demoMode || Boolean(state.busy);
   $("open").title = state.map ? "" : "Import the map this plan was saved for first";
   $("undo").disabled = !history.canUndo || !editable();
   $("redo").disabled = !history.canRedo || !editable();
@@ -212,14 +245,16 @@ function update() {
   $("scenario").hidden = !state.demoMode;
   $("export").disabled = !state.plan;
   $("empty").hidden = Boolean(state.map || state.busy || state.file);
+  controls.body.inert = !state.catalog && !state.demoMode;
   controls.setMarking({ picking: state.picking, canMark: Boolean(state.map) && !state.demoMode });
   canvas.classList.toggle("picking", Boolean(state.picking || state.choosing));
   $("picking").hidden = !state.picking;
   if (state.picking) $("picking").replaceChildren(el("span", {}, ""), `Click where ${itemName(state.picking)} should be delivered. Drag to pan, Esc to cancel.`);
   controls.setButton(state.busy === "plan" ? { label: "Cancel", disabled: false, note: "Waiting for the plan." } : {
-    label: state.demoMode ? "Show demo plan" : "Generate plan", disabled: !state.map || Boolean(state.busy),
+    label: state.demoMode ? "Show demo plan" : state.plan ? "Replan factory" : "Generate factory",
+    disabled: !state.map || Boolean(state.busy) || (!state.demoMode && !state.catalog),
     note: state.demoMode ? "Demo plans are fixed. The inputs above are checked but do not change them."
-      : state.map ? "" : state.busy ? "Loading the map." : state.file ? "The map has not loaded. See the error on the right." : "Import a map first.",
+      : !state.catalog ? "Waiting for production catalog…" : state.map ? "" : state.busy ? "Loading the map." : state.file ? "Map unavailable." : "Load a map to generate.",
   });
   draw();
 }
@@ -233,7 +268,7 @@ function feedback(message = "", bad = false) {
   note.classList.toggle("bad", bad);
 }
 
-const snapshot = ({ plan, planned, decisions, selected }) => ({ plan, planned, decisions, selected });
+const snapshot = ({ plan, planned, decisions, selected, panel }) => ({ plan, planned, decisions, selected, panel });
 /** Call once per accepted change. A drag reaches this only through its release. */
 function remember(label) {
   if (state.plan) history.record(label, snapshot(state));
@@ -244,13 +279,14 @@ function step(kind) {
   const entry = history[kind](snapshot(state));
   if (!entry) return;
   Object.assign(state, entry.state, { choosing: false, picking: null, ghost: null, error: null });
+  state.rejected = [];
   controls.restore(state.planned.form);
   feedback(`${kind === "undo" ? "Undid" : "Redid"} ${entry.label}.`);
   update();
 }
 
 function propose({ planned = state.planned, fixed, decisions, previous = state.plan && identities(state.plan),
-  message = "", label = "replan", opening = false, sizes }) {
+  message = "", label = "replan", opening = false, sizes, overview = opening }) {
   const { request, options } = planned;
   state.picking = null;
   state.choosing = false;
@@ -260,20 +296,24 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
     try {
       const plan = await realApi.plan({ mapText: state.file.text, request,
         options: { ...options, fixed, ore: decisions.ore }, signal });
+      if (!plan.engine) throw Error("Expected a production engine response. Restart the backend.");
       checkReplay(plan, previous, fixed, decisions, opening ? sizes : siteSizes(state.plan));
       return plan;
     } catch (error) {
       if (signal.aborted) return;
       if (!state.plan && !opening) { feedback(); throw error; }
+      if (!opening && overview) state.rejected = rejectedSites(error.message, state.decisions);
       if (state.ghost) state.ghost.pending = false;
-      feedback(`${error.message} ${state.plan ? "Previous plan kept." : "Plan not opened."}`, true);
+      feedback(`${error.status ? `HTTP ${error.status} · ` : ""}${error.message} ${state.plan ? "Previous plan kept." : "Plan not opened."}`, true);
     }
   }, (plan) => {
     if (!plan) return;
     remember(label);
     if (opening) controls.restore(planned.form);
     Object.assign(state, { plan, planned, decisions, ghost: null });
-    if (opening || !selectedSite()) state.selected = null;
+    if (overview || !selectedSite()) state.selected = null;
+    if (overview) { state.panel = "overview"; $("inspector").scrollTop = 0; }
+    if (overview) fitFactory();
     feedback(message);
   });
 }
@@ -304,19 +344,29 @@ function assign(p, patch) {
 
 function updateEditor() {
   const p = selectedSite(), panel = $("editor");
-  panel.hidden = !state.plan || state.demoMode;
+  panel.hidden = !state.plan || state.demoMode || Boolean(state.busy) || (!p && !isStale() && !state.rejected.length);
   if (panel.hidden) return;
   const button = (label, onclick, disabled = false) => el("button", { type: "button", onclick, disabled }, label);
   const reset = button("New plan", () => {
     if (confirm("Generate from the current inputs without prior sites, locks or ore choices?")) generate(true);
   }, Boolean(state.busy));
-  if (isStale()) {
-    panel.replaceChildren(el("p", { className: "stale" }, "Inputs changed. Generate to recheck sites and locks, or start a new plan."),
-      button("Restore inputs", () => { controls.restore(state.planned.form); update(); }, Boolean(state.busy)), reset);
-    return;
-  }
-  if (!p || state.busy || state.picking) {
-    panel.replaceChildren(el("p", {}, state.busy ? "Checking plan…" : "Select a district on the map or in Results. Drag to move it."), reset);
+  if (isStale() || state.rejected.length) {
+    const actions = state.rejected.map((id) => {
+      const locked = state.decisions.locked.includes(id);
+      const manual = state.decisions.manual.includes(id) || state.decisions.ore[id];
+      const action = locked ? "Unlock" : "Release";
+      return button(`${action} ${id}${manual ? " & clear site choices" : ""}`, () => {
+        remember(`${action} ${id}`);
+        state.decisions = releaseSite(state.decisions, id);
+        state.rejected = state.rejected.filter((other) => other !== id);
+        feedback(`Released ${id}. Replan to apply your targets.`);
+        update();
+      });
+    });
+    panel.replaceChildren(el("p", { className: "stale" }, actions.length
+      ? "Replan rejected. Release the named site or restore your inputs. Other locks stay in place."
+      : "Showing the previous plan. Replan to check changes against held sites."), ...actions,
+      button("Restore inputs", () => { controls.restore(state.planned.form); state.rejected = []; feedback(); update(); }), reset);
     return;
   }
   const { locked, manual, ore } = state.decisions, held = locked.includes(p.id);
@@ -334,6 +384,7 @@ function updateEditor() {
     update();
   });
   panel.replaceChildren(...[
+    el("button", { className: "close", type: "button", "aria-label": "Close district", onclick: () => select(null) }, "×"),
     el("h2", {}, p.id, held ? " · Locked" : manual.includes(p.id) ? " · Manual" : ""),
     p.layout && el("p", {}, statusText[p.layout.status], ` · ${p.layout.entities.length} entities`),
     p.layout?.reserves.length > 0 && el("p", {}, "Dashed bays reserved for expansion"),
@@ -430,6 +481,7 @@ function select(id, reveal = false) {
   state.ghost = null;
   feedback();
   state.selected = state.selected === id && reveal ? null : id;
+  if (state.selected) state.panel = "districts";
   const site = state.plan?.placements.find((p) => p.id === state.selected && p.status === "placed");
   if (site && reveal) {
     const w = canvas.clientWidth, h = canvas.clientHeight, a = screenToWorld(state.view, 0, 0), b = screenToWorld(state.view, w, h);
@@ -439,7 +491,7 @@ function select(id, reveal = false) {
   }
   updateInspector();
   updateEditor();
-  if (!reveal && state.selected) $("inspector").querySelector(`[data-id="${CSS.escape(state.selected)}"]`)?.scrollIntoView({ block: "nearest" });
+  if (state.selected) { $("inspector").scrollTop = 0; $("editor").scrollTop = 0; }
   draw();
 }
 
@@ -465,6 +517,16 @@ function readout() {
   const district = districtAt(state.plan?.placements ?? [], at.x, at.y);
   $("readout").textContent = [`x ${Math.floor(at.x)}, y ${Math.floor(at.y)}`, zoom, district && `Proposed ${district}`,
     ...tileInfo(state.map, at.x, at.y)].filter(Boolean).join("  ·  ");
+}
+
+function fitFactory() {
+  const sites = state.plan.placements.filter((p) => p.status === "placed");
+  if (!sites.length) return fit();
+  state.view = fitBounds({
+    min_x: Math.min(...sites.map((p) => p.x)), min_y: Math.min(...sites.map((p) => p.y)),
+    max_x: Math.max(...sites.map((p) => p.x + p.width)), max_y: Math.max(...sites.map((p) => p.y + p.height)),
+  }, canvas.clientWidth, canvas.clientHeight, Math.min(85, canvas.clientWidth / 6));
+  draw();
 }
 
 function fit() {
@@ -585,7 +647,7 @@ function layerToggles() {
       type: "checkbox", checked: state.layers.has(id), "data-layer": id,
       onchange: (event) => {
         if (event.target.checked) state.layers.add(id); else state.layers.delete(id);
-        history.replaceState(null, "", formatLayers(state.layers));
+        window.history.replaceState(null, "", formatLayers(state.layers));
         draw();
       },
     }), el("i", { className: "swatch", style: SWATCH[id] }), label));
@@ -604,10 +666,15 @@ $("demo-mode").addEventListener("change", (event) => {
   if (event.target.checked && state.plan && !confirm("Demo mode clears the current plan and locks. Continue?")) return update();
   setDemo(event.target.checked);
 });
-$("empty-demo").addEventListener("click", () => setDemo(true));
+$("empty-sample").addEventListener("click", async () => {
+  const sample = JSON.parse(await loadFixture("map-export.json"));
+  delete sample._demo;  // Only the terrain is synthetic. The live engine computes the plan.
+  if (!state.file && !state.busy) importFile(new File([JSON.stringify(sample)], "Synthetic basin.json"));
+});
 $("empty-import").addEventListener("click", () => picker.click());
 $("zoom").addEventListener("click", (event) => { if (event.target.dataset.zoom) zoom(Number(event.target.dataset.zoom)); });
 $("fit").addEventListener("click", fit);
+$("focus-plan").addEventListener("click", fitFactory);
 $("view-mode").addEventListener("change", draw);
 function download({ filename, data }) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
@@ -615,7 +682,7 @@ function download({ filename, data }) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 $("export").addEventListener("click", () => download(exportPlan({ plan: state.plan, ...state.planned, summary: state.file.summary })));
-$("save").addEventListener("click", () => download({ filename: "factory.gfoe.json", data: saveData(state) }));
+$("save").addEventListener("click", () => download({ filename: "factory-v02.gfoe.json", data: saveData(state) }));
 const opener = el("input", { type: "file", accept: ".json", hidden: true, id: "plan-file" });
 document.body.append(opener);
 $("open").addEventListener("click", () => opener.click());
@@ -624,11 +691,13 @@ opener.addEventListener("change", async () => {
   opener.value = "";
   if (!file) return;
   try {
-    const { fixed, decisions, districts, sizes, ...planned } = readSave(parseSave(await file.text()), state.file.digest);
+    const { fixed, decisions, districts, sizes, migration, ...planned } = readSave(parseSave(await file.text()), state.file.digest, state.catalog);
+    if (migration && !confirm(migration)) return;
     if (state.plan && !confirm("Replace the current sites and locks with this saved plan? You can undo this.")) return;
     if (planned.options.allow_cliff_removal && !confirm("This plan allows cliff removal. Allow it for this preview?")) return;
-    if (!same(controls.build().request, planned.request) && !confirm("Production request differs. Restore the saved inputs and recheck all sites and locks?")) return;
-    propose({ planned, fixed, decisions, sizes, previous: districts, opening: true, label: "opened plan", message: "Plan reopened. Saved sites and locks rechecked." });
+    if (!migration && !same(controls.build().request, planned.request) && !confirm("Production request differs. Restore the saved inputs and recheck all sites and locks?")) return;
+    propose({ planned, fixed, decisions, sizes, previous: districts, opening: true, label: "opened plan",
+      message: migration ? "Older inputs restored. Sites regenerated without old locks or ore choices." : "Plan reopened. Saved sites and locks rechecked." });
   } catch (error) { feedback(error.message, true); }
 });
 $("undo").addEventListener("click", () => step("undo"));

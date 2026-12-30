@@ -7,7 +7,7 @@ import { ImportError, parseExport } from "../src/importer.mjs";
 const digest = "ab".repeat(32);
 function saved() {
   const form = defaultForm();
-  form.destinations = { "logistic-science-pack": { x: 3, y: -9 } };
+  form.destinations = { "electronic-circuit": { x: 3, y: -9 } };
   form.headroom = "12.5";
   const site = { id: "processing-1", status: "placed", x: -20, y: 10, width: 33, height: 20, orientation: 90 };
   const plan = { placements: [site], districts: { districts: [{ id: site.id, modules: [{ machine: "stone-furnace", steps: { "iron-plate": {} } }] }] } };
@@ -41,7 +41,27 @@ test("unreadable, foreign and newer files each say what is wrong", () => {
   assert.throws(() => parseSave("[]"), /not a saved GFOE plan/);
   assert.throws(() => parseSave('{"bounds":{},"generated_chunks":[]}'), /map export.*Import map export/);
   assert.throws(() => parseSave('{"format":"gfoe-gui-export/0.1"}'), /report.*Save plan/);
-  assert.throws(() => parseSave('{"format":"gfoe-planner/0.2"}'), /gfoe-planner\/0\.2.*gfoe-planner\/0\.1/);
+  assert.throws(() => parseSave('{"format":"gfoe-planner/0.3"}'), /gfoe-planner\/0\.3.*gfoe-planner\/0\.2/);
+});
+
+test("0.1 retains the map check and goals but explicitly reports old positions, locks and sources", () => {
+  const data = saved();
+  assert.equal(data.format, "gfoe-planner/0.2");
+  data.format = "gfoe-planner/0.1";
+  delete data.form.supply;
+  delete data.form.basis;
+  delete data.production_request.existing_supply;
+  delete data.production_request.target_basis;
+  const original = structuredClone(data);
+  const out = readSave(data, digest);
+  assert.deepEqual(data, original);
+  assert.deepEqual(out.form.targets, data.form.targets);
+  assert.equal(out.request.target_basis, "net");
+  assert.deepEqual(out.options.destinations, data.form.destinations);
+  assert.match(out.migration, /positions .*processing-1.*locks .*processing-1.*ore choices .*processing-1/);
+  assert.deepEqual(out.fixed, {});
+  assert.deepEqual(out.decisions, { locked: [], manual: [], ore: {} });
+  assert.throws(() => readSave(data, "wrong"), /Different map/);
 });
 
 test("a session from another map names that map and is refused", () => {
@@ -52,11 +72,11 @@ test("malformed sessions name the wrong field instead of failing inside the page
   const cases = [
     [(d) => delete d.source, /source/], [(d) => { d.source.sha256 = 5; }, /source\.sha256/],
     [(d) => delete d.form, /form/], [(d) => { d.form.targets = {}; }, /form\.targets/],
-    [(d) => { d.form.targets[0].item = "nuclear-reactor"; }, /form\.targets\[0\]\.item/],
+    [(d) => { d.form.targets[0].item = "bad id"; }, /form\.targets\[0\]\.item/],
     [(d) => { d.form.targets[0].rate = 60; }, /form\.targets\[0\]\.rate/],
     [(d) => { d.form.machines = null; }, /form\.machines/], [(d) => { d.form.machines.smelting = "campfire"; }, /form\.machines\.smelting/],
     [(d) => { d.form.installed = { "iron-plate": 5 }; }, /form\.installed\.iron-plate/], [(d) => delete d.form.raw, /form\.raw/],
-    [(d) => { d.form.destinations["logistic-science-pack"].x = 1.5; }, /form\.destinations\.logistic-science-pack\.x/],
+    [(d) => { d.form.destinations["electronic-circuit"].x = 1.5; }, /form\.destinations\.electronic-circuit\.x/],
     [(d) => delete d.fixed, /fixed/], [(d) => { d.fixed["processing-1"].x = "4"; }, /fixed\.processing-1\.x/],
     [(d) => { d.fixed["processing-1"].orientation = 45; }, /fixed\.processing-1\.orientation/],
     [(d) => delete d.decisions, /decisions/], [(d) => { d.decisions.locked = "processing-1"; }, /decisions\.locked/],
@@ -73,7 +93,7 @@ test("malformed sessions name the wrong field instead of failing inside the page
 
 test("a hand-edited request that no longer matches its form is refused", () => {
   const data = saved();
-  data.production_request.targets["automation-science-pack"] = "500";
+  data.production_request.targets["iron-plate"] = "500";
   assert.throws(() => read(data), /request/);
 });
 

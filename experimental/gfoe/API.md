@@ -14,7 +14,7 @@ these limits return HTTP 400. Unknown planning options are rejected.
 
 ## GET /api/health
 
-HTTP 200 `{"version":"0.1","status":"ok","app":{"milestone":"3A","branch":string|null,"commit":string|null}}`.
+HTTP 200 `{"version":"0.1","status":"ok","app":{"milestone":"3B.1","branch":string|null,"commit":string|null}}`.
 `app` identifies the running process. Git is read once at startup, and either value is
 null when it is unavailable (`branch` also on a detached head). Successful health
 requests are left out of the server log because the page polls them.
@@ -356,6 +356,15 @@ with 1/30 standby drain. Nothing is planned to supply them.
 HTTP 200 with what a target picker needs. `products` (category, ingredients, amount,
 seconds), `raw`, `machines` by category, request `defaults`, `layouts` (id, product,
 rate, machine, machines, core size) and `limits` (machines, districts).
+
+## GET /api/layout-references
+
+HTTP 200 maps product IDs to the twelve unturned
+[`production_layouts.layout` schematics](PRODUCTION_LAYOUTS.md). This read-only
+endpoint lets the inspector draw examples without duplicating Python geometry in
+JavaScript or adding preview-only recipes to `/api/catalog`. Each entry includes
+dimensions, entities, steps, ports and repeat offset. References are independent
+of the map and plan. Planning responses and calculations are unchanged.
 
 ## Errors
 

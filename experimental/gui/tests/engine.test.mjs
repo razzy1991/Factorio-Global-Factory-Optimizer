@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { validatePlan } from "../src/schema.mjs";
 import { createApi } from "../src/api.mjs";
+import { drawEntities } from "../src/entities.mjs";
 import { checkReplay, emptyDecisions, identities, rejectedSites, releaseSite } from "../src/planner.mjs";
 import { buildRequest, defaultForm } from "../src/request.mjs";
 
@@ -85,6 +86,41 @@ test("a rejected replan releases only explicitly selected decisions and keeps th
   assert.deepEqual(rejectedSites("Unmatched districts: iron-plate-10.", held), [ten]);
   assert.deepEqual(releaseSite(held, ten), { locked: [one], manual: [], ore: { [one]: [2, 7] } });
   assert.deepEqual(held.locked, [one, ten]);
+});
+
+test("the whole repeated layout turns with its ports and locked envelope", () => {
+  const plan = load("complete"), site = plan.placements.find((p) => p.schematic);
+  const id = site.id, held = { ...emptyDecisions(), locked: [id] };
+  checkReplay(plan, identities(plan), {}, held, { [id]: [91, 20] });
+  assert.throws(() => checkReplay(plan, identities(plan), {}, held, { [id]: [39, 35] }), /Locked footprint/);
+  assert.equal(site.layout.ports.length, 15);
+  for (const orientation of [0, 90]) {
+    const [w, h] = orientation ? [20, 91] : [91, 20];
+    const points = [], stack = [];
+    let x = 0, y = 0, angle = 0;
+    const ctx = new Proxy({
+      save() { stack.push([x, y, angle]); },
+      restore() { [x, y, angle] = stack.pop(); },
+      translate(u, v) {
+        x += u * Math.cos(angle) - v * Math.sin(angle);
+        y += u * Math.sin(angle) + v * Math.cos(angle);
+      },
+      rotate(a) {
+        angle += a;
+        if (stack.length === 2) points.push([x, y, Math.round(Math.cos(angle)), Math.round(Math.sin(angle))]);
+      },
+    }, { get: (target, key) => target[key] ?? (() => {}) });
+    drawEntities(ctx, { ...site, orientation }, [0, 0, w], 1);
+    assert.equal(points.length, 30 + 15);
+    for (const [x, y] of points) assert.ok(x >= 4 && y >= 4 && x <= w - 4 && y <= h - 4);
+    for (const [i, [x, y, dx, dy]] of points.slice(-15).entries()) {
+      const n = Math.floor(i / 3), out = i % 3 === 2;
+      const u = 4 + 17 * n + (out ? 0 : 15), v = 4.5 + [0, 10, 11][i % 3];
+      assert.ok(Math.abs(x - (orientation ? 20 - v : u)) < 1e-9);
+      assert.ok(Math.abs(y - (orientation ? u : v)) < 1e-9);
+      assert.equal(orientation ? dy : dx, out ? -1 : 1);
+    }
+  }
 });
 
 test("engine examples pass the current plan checks", () => {

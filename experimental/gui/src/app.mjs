@@ -371,6 +371,7 @@ function updateEditor() {
   }
   const { locked, manual, ore } = state.decisions, held = locked.includes(p.id);
   const placed = p.status === "placed", patch = p.assigned_patch;
+  const fallback = state.plan.gaps?.missing_layouts.find((g) => g.districts.includes(p.id));
   const choices = p.patches ?? [];
   const source = patch ?? choices.find((v) => same(v.anchor, ore[p.id]));
   const label = (v) => `[${v.anchor.join(", ")}] · ${v.stock === null ? "unknown stock" : v.stock.toLocaleString("en-US") + " ore"}`;
@@ -388,7 +389,9 @@ function updateEditor() {
     el("h2", {}, p.id, held ? " · Locked" : manual.includes(p.id) ? " · Manual" : ""),
     p.layout && el("p", {}, statusText[p.layout.status], ` · ${p.layout.entities.length} entities`),
     p.layout?.reserves.length > 0 && el("p", {}, "Dashed bays reserved for expansion"),
-    el("p", {}, p.catalog ? `Catalog #${p.catalog.index} · ${p.catalog.core.join(" × ")} + ${p.catalog.access} access per side` : "Estimated footprint",
+    fallback && el("p", {}, fallback.reason),
+    el("p", {}, p.schematic ? `${p.schematic.repeats} catalog modules · ${p.schematic.reserved} reserved`
+      : p.catalog ? `Catalog #${p.catalog.index} · ${p.catalog.core.join(" × ")} + ${p.catalog.access} access per side` : "Estimated footprint",
       placed ? ` · ${p.width} × ${p.height} · ${p.orientation}°` : ` · ${p.reason}`),
     placed && button("Zoom to district", () => {
       state.view = fitBounds({ min_x: p.x, min_y: p.y, max_x: p.x + p.width, max_y: p.y + p.height },

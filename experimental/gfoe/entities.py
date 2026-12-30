@@ -8,6 +8,7 @@ from itertools import islice
 
 from experimental.districts.planner import ACCESS, arrange
 from .integrate import ROOT, check_geometry
+from .production_layouts import repeated
 
 # Catalog origins in the original Factorio coordinate system. Never load a
 # blueprint from a request, saved plan or map.
@@ -89,6 +90,8 @@ def rows(x, y, width, height, machine, recipes, storage):
 
 
 def preview(district, site):
+    if "schematic" in district:
+        return repeated(district["schematic"], ACCESS)
     modules = district["modules"]
     entities, reserves = [], []
     catalog = site.get("catalog")

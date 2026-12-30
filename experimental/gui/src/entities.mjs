@@ -106,5 +106,19 @@ export function drawEntities(ctx, p, [x, y, width], scale) {
     }
     ctx.restore();
   }
+  for (const port of p.layout.ports ?? []) {
+    const [u, v] = port.position, [dx, dy] = port.normal;
+    ctx.save();
+    ctx.translate(u, v);
+    ctx.rotate(Math.atan2(dy, dx));
+    const incoming = port.kind === "in";
+    ctx.fillStyle = incoming ? "#65d8ff" : gold;
+    ctx.beginPath();
+    ctx.moveTo(incoming ? 0 : .95, 0);
+    ctx.lineTo(incoming ? .95 : 0, -.56);
+    ctx.lineTo(incoming ? .95 : 0, .56);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }

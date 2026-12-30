@@ -40,8 +40,8 @@ function districtDetail(d, terrain, cliffConsent) {
   return el("div", { className: "detail" },
     d.catalog && el("p", {}, `Catalog #${d.catalog.index} · ${d.catalog.core.join(" × ")} core + ${d.catalog.access} tiles of access per side. Geometry only.`),
     el("p", {}, d.footprint
-      ? `${d.catalog ? "Catalog" : "Estimated"} footprint ${d.footprint.width} × ${d.footprint.height} tiles, top left at ${d.footprint.x}, ${d.footprint.y}.`
-      : d.catalog ? "No site for this catalog footprint."
+      ? `${d.catalog || d.schematic ? "Catalog" : "Estimated"} footprint ${d.footprint.width} × ${d.footprint.height} tiles, top left at ${d.footprint.x}, ${d.footprint.y}.`
+      : d.catalog || d.schematic ? "No site for this catalog footprint."
       : d.estimate ? `Estimated size ${d.estimate[0]} × ${d.estimate[1]} tiles. Not on the map.` : "Existing site."),
     d.footprint && el("p", {}, d.footprint.orientation === 90 ? "Orientation 90° · Quarter turn" : "Orientation 0°"),
     d.why && el("p", { className: "dim" }, `Why here: ${d.why}`),
@@ -147,11 +147,21 @@ function engineDistricts(plan, { selected, onSelect, decisions, references, map,
     return (p.status === "placed" ? [p.width, p.height] : i.layout.size).join(" × ");
   };
   const detail = active && describePlan(plan).districts.find((d) => d.id === selected);
+  const match = detail?.schematic;
+  const fallback = plan.gaps.missing_layouts.find((g) => g.districts.includes(selected));
   return [
     active && [
       el("h2", {}, itemName(active.layout.readiness), " · items / min"),
-      table(["Product", "Planned", "Capacity"], Object.entries(active.products).map(([id, p]) =>
-        [itemName(id), rate(p.output), rate(p.capacity)])),
+      table(["Product", "Machines", "Requested", "Installed"], Object.entries(active.products).map(([id, p]) =>
+        [itemName(id), String(p.machines), rate(p.output), rate(p.capacity)])),
+      fallback && el("p", {}, fallback.reason),
+      match && [
+        el("h3", {}, `${match.repeats} × ${itemName(match.product)} · ${match.reserved} reserved`),
+        el("p", {}, match.reason, " Blue inputs · gold outputs where belted."),
+        table(["Installed surplus", "Ingredient limit", "Achievable"], [
+          [rate(match.surplus), rate(match.ingredient_limited), rate(match.achievable)]]),
+        el("p", {}, `Module use ${formatRate(100 * match.utilization)}% · last ${formatRate(100 * match.last_utilization)}%`),
+      ],
       referencesView(references, active.products),
       districtDetail(detail, map.terrain, planned.options.allow_cliff_removal),
     ],

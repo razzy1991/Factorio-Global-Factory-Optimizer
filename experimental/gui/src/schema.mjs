@@ -117,6 +117,19 @@ export function validatePlan(data) {
       if (p.catalog.core.length !== 2) fail(f, "expected catalog width and height");
       [w, h] = p.catalog.core.map((n) => { size(n, f); return n + 2 * p.catalog.access; });
     }
+    if (p.layout !== undefined) {
+      if (p.status !== "placed") fail(f, "layout requires a placed district");
+      fields(p.layout, f, { status: (v, k) => oneOf(v, ["schematic", "blueprint-backed", "validated"], k) });
+      if (p.layout.status === "validated" && p.catalog?.index !== 0) fail(f, "expected a plate bank");
+      each(p.layout.entities, f, (e, k) => {
+        fields(e, k, { name: string, x: number, y: number, direction: (v, key) => oneOf(v, [0, 4, 8, 12], key) });
+        if (e.x < 0 || e.y < 0 || e.x >= w || e.y >= h) fail(k, "outside district");
+      });
+      each(p.layout.reserves, f, (r, k) => {
+        fields(r, k, { x: count, y: count, width: size, height: size });
+        if (r.x + r.width > w || r.y + r.height > h) fail(k, "outside district");
+      });
+    }
     const patch = (v, k) => {
       fields(v, k, { name: string, x: number, y: number, anchor: array, stock: nullable(number) });
       if (v.anchor.length !== 2 || !v.anchor.every(Number.isSafeInteger)) fail(k, "invalid patch anchor");

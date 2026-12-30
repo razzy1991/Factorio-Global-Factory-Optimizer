@@ -9,10 +9,11 @@ import { renderInspector } from "./inspector.mjs";
 import { formatLayers, LAYERS, parseLayers } from "./layers.mjs";
 import { buildRasters, PALETTE } from "./raster.mjs";
 import { itemName } from "./request.mjs";
-import { checkReplay, emptyDecisions, fixedSites, identities, mapId, patchAt, positionOf, readSave, rotate, same, saveData } from "./planner.mjs";
+import { checkReplay, emptyDecisions, fixedSites, identities, mapId, patchAt, positionOf, readSave, rotate, same, saveData, siteSizes } from "./planner.mjs";
 import { createRenderer } from "./renderer.mjs";
 import { exportPlan } from "./results.mjs";
 import { fitBounds, knownBounds, panBy, screenToWorld, zoomAt } from "./viewport.mjs";
+import { statusText } from "./entities.mjs";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("map"), renderer = createRenderer(canvas);
@@ -229,7 +230,7 @@ function remember() {
 }
 
 function propose({ planned = state.planned, fixed, decisions, previous = state.plan && identities(state.plan),
-  message = "", opening = false }) {
+  message = "", opening = false, sizes }) {
   const { request, options } = planned;
   state.picking = null;
   state.choosing = false;
@@ -239,7 +240,7 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
     try {
       const plan = await realApi.plan({ mapText: state.file.text, request,
         options: { ...options, fixed, ore: decisions.ore }, signal });
-      checkReplay(plan, previous, fixed, decisions);
+      checkReplay(plan, previous, fixed, decisions, opening ? sizes : siteSizes(state.plan));
       return plan;
     } catch (error) {
       if (signal.aborted) return;
@@ -307,8 +308,15 @@ function updateEditor() {
   });
   panel.replaceChildren(...[
     el("h2", {}, p.id, held ? " · Locked" : manual.includes(p.id) ? " · Manual" : ""),
+    p.layout && el("p", {}, statusText[p.layout.status], ` · ${p.layout.entities.length} entities`),
+    p.layout?.reserves.length > 0 && el("p", {}, "Dashed bays reserved for expansion"),
     el("p", {}, p.catalog ? `Catalog #${p.catalog.index} · ${p.catalog.core.join(" × ")} + ${p.catalog.access} access per side` : "Estimated footprint",
       placed ? ` · ${p.width} × ${p.height} · ${p.orientation}°` : ` · ${p.reason}`),
+    placed && button("Zoom to district", () => {
+      state.view = fitBounds({ min_x: p.x, min_y: p.y, max_x: p.x + p.width, max_y: p.y + p.height },
+        canvas.clientWidth, canvas.clientHeight, 68);
+      draw();
+    }),
     placed && button("Rotate 90°", () => adjust(rotate(p)), held),
     !placed && placeAt(0),
     !placed && placeAt(90),
@@ -416,7 +424,8 @@ function draw() {
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    renderer.draw({ ...state, placements: state.plan?.placements ?? [], ...pinsAndLegs() });
+    renderer.draw({ ...state, entityView: $("view-mode").value === "entity",
+      placements: state.plan?.placements ?? [], ...pinsAndLegs() });
     readout();
   });
 }
@@ -572,6 +581,7 @@ $("empty-demo").addEventListener("click", () => setDemo(true));
 $("empty-import").addEventListener("click", () => picker.click());
 $("zoom").addEventListener("click", (event) => { if (event.target.dataset.zoom) zoom(Number(event.target.dataset.zoom)); });
 $("fit").addEventListener("click", fit);
+$("view-mode").addEventListener("change", draw);
 function download({ filename, data }) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
   el("a", { href: url, download: filename }).click();
@@ -587,11 +597,11 @@ opener.addEventListener("change", async () => {
   opener.value = "";
   if (!file) return;
   try {
-    const { fixed, decisions, districts, ...planned } = readSave(JSON.parse(await file.text()), state.file.digest);
+    const { fixed, decisions, districts, sizes, ...planned } = readSave(JSON.parse(await file.text()), state.file.digest);
     if (state.plan && !confirm("Replace the current sites and locks with this saved plan? You can undo this.")) return;
     if (planned.options.allow_cliff_removal && !confirm("This plan allows cliff removal. Allow it for this preview?")) return;
     if (!same(controls.build().request, planned.request) && !confirm("Production request differs. Restore the saved inputs and recheck all sites and locks?")) return;
-    propose({ planned, fixed, decisions, previous: districts, opening: true, message: "Plan reopened. Saved sites and locks rechecked." });
+    propose({ planned, fixed, decisions, sizes, previous: districts, opening: true, message: "Plan reopened. Saved sites and locks rechecked." });
   } catch (error) { feedback(error.message, true); }
 });
 $("undo").addEventListener("click", () => {

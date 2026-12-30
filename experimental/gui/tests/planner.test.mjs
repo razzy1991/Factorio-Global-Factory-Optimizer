@@ -38,6 +38,9 @@ test("map and request identity, positions, lock, source and destination round tr
   const data = JSON.parse(JSON.stringify(saveData({ plan, file, decisions, planned })));
   const restored = readSave(data, file.digest);
   assert.deepEqual(restored.decisions, decisions);
+  assert.deepEqual(restored.sizes[site.id], [20, 33]);
+  delete data.sizes; // Milestone 1 save
+  assert.equal(readSave(data, file.digest).sizes, undefined);
   assert.deepEqual(restored.options, planned.options);
   assert.deepEqual(restored.fixed[site.id], { x: -20, y: 10, orientation: 0 });
   const changed = await mapId("map B");
@@ -52,6 +55,8 @@ test("a recycled district number, moved lock or wrong ore cannot pass replay", (
   const decisions = { ...emptyDecisions(), locked: [site.id] };
   const fixed = fixedSites(plan, decisions), prior = identities(plan);
   checkReplay(plan, prior, fixed, decisions);
+  const resized = { ...plan, placements: [{ ...site, width: site.width + 1 }] };
+  assert.throws(() => checkReplay(resized, prior, fixed, decisions, { [site.id]: [20, 33] }), /Locked footprint changed/);
   assert.throws(() => checkReplay(plan, {}, fixed, decisions), /Unmatched/);
   assert.throws(() => checkReplay({ ...plan, placements: [rotate(site)] }, prior, fixed, decisions), /preserve/);
   assert.throws(() => checkReplay(plan, prior, fixed, { ...decisions, ore: { [site.id]: [1, 2] } }), /ore/);

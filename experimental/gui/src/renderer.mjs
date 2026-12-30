@@ -1,5 +1,6 @@
 // Draws everything on one canvas. Terrain, resources and structures are prepared once as images.
 import { PIN_HEIGHT, pinTip } from "./destinations.mjs";
+import { drawEntities } from "./entities.mjs";
 import { CHUNK, PALETTE } from "./raster.mjs";
 import { gridStep, visibleBounds, worldToScreen } from "./viewport.mjs";
 
@@ -95,7 +96,7 @@ export function createRenderer(canvas) {
     ctx.fillText(text, x, y);
   }
 
-  function drawDistricts(view, visible, placements, selected) {
+  function drawDistricts(view, visible, placements, selected, entityView) {
     for (const p of placements) {
       if (!overlaps(p, visible)) continue;
       const color = p.id === selected ? SELECTED : PROPOSED, box = place(view, p);
@@ -103,8 +104,10 @@ export function createRenderer(canvas) {
       ctx.fillStyle = color;
       ctx.fillRect(...box);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = hatches[color];
+      const detailed = entityView && p.layout && view.scale >= 1;
+      ctx.fillStyle = detailed ? "#142530ce" : hatches[color];
       ctx.fillRect(...box);
+      if (detailed) drawEntities(ctx, p, box, view.scale);
       ctx.strokeStyle = color;
       ctx.lineWidth = p.id === selected ? 3 : 2;
       ctx.setLineDash([8, 5]);
@@ -120,10 +123,10 @@ export function createRenderer(canvas) {
     for (const p of [...placements].sort((a, b) => (b.id === selected) - (a.id === selected))) {
       if (!overlaps(p, visible)) continue;
       const [x, y] = place(view, p), lines = [p.id + (locked.includes(p.id) ? " · LOCKED" : ""),
-        `${p.catalog ? "Catalog" : "est."} ${p.width} × ${p.height} · ${p.orientation ?? 0}°`];
+        `${p.layout?.status ?? (p.catalog ? "Catalog" : "est.")} ${p.width} × ${p.height} · ${p.orientation ?? 0}°`];
       const box = { x: x + 4, y: y + 4, width: Math.max(...lines.map((t) => ctx.measureText(t).width)) + 10, height: 34 };
       // A small footprint would vanish under its own label, so the label goes above it.
-      if (p.width * view.scale < box.width + 8 || p.height * view.scale < box.height * 2) Object.assign(box, { x: x - 1, y: y - box.height - 4 });
+      if (p.width * view.scale < box.width + 8 || p.height * view.scale < box.height * 2 || (p.layout && view.scale < 10)) Object.assign(box, { x: x - 1, y: y - box.height - 4 });
       if (used.some((u) => overlaps(box, { min_x: u.x, min_y: u.y, max_x: u.x + u.width, max_y: u.y + u.height }))) continue;
       used.push(box);
       ctx.fillStyle = "rgb(12 13 14 / .86)";
@@ -220,7 +223,7 @@ export function createRenderer(canvas) {
       canvas.width = Math.round(canvas.clientWidth * ratio);
       canvas.height = Math.round(canvas.clientHeight * ratio);
     },
-    draw({ view, layers, placements, selected, pins = [], legs = [], decisions, ghost, choosing }) {
+    draw({ view, layers, placements, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true }) {
       const width = canvas.clientWidth, height = canvas.clientHeight, visible = visibleBounds(view, width, height);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -232,7 +235,7 @@ export function createRenderer(canvas) {
         drawStructureDetail(view, visible);
       }
       const placed = placements.filter((p) => p.status === "placed");
-      if (layers.has("districts")) drawDistricts(view, visible, placed, selected);
+      if (layers.has("districts")) drawDistricts(view, visible, placed, selected, entityView);
       if (layers.has("districts")) drawLegs(view, legs);
       if (layers.has("grid")) drawGrid(view, width, height, visible);
       if (layers.has("labels")) drawLabels(view, visible, placed, selected, decisions.locked);
@@ -245,6 +248,7 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = ghost.pending ? "#fff" : "#ff655c";
         ctx.lineWidth = 3;
         ctx.fillRect(...box);
+        if (entityView) drawEntities(ctx, ghost, box, view.scale);
         ctx.strokeRect(...box);
       }
     },

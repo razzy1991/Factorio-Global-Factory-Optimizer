@@ -1,8 +1,16 @@
 ﻿# GFOE - Current handoff
 
-## Current - 2026-12-29 · Ore patch targeting (Review)
+## Current - 2026-12-29 · Factory engineering research (Review)
 
-[Draft PR #14](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/14) from `5b3ff6a`, tested at `8868b7d`. Both 900/min plate cases failed on main and now put both smelters closer to their own ore. Replay with `python -B -m unittest experimental.gfoe.test_preview.OreTests`.
+[Draft PR #15](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15) from `8ed3e34` (merged #14). Codex wrote the research and benchmarks. Claude reviewed them and, at Harry's request, fixed the [review findings](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/15#issuecomment-8203793063). [Spatial audit](GFOE_SPATIAL_AUDIT.md) · [Player research](FACTORIO_ENGINEERING_RESEARCH.md) · [Benchmarks and pass marks](GFOE_ENGINEERING_BENCHMARKS.md). Replay with `python -B -m experimental.gfoe.engineering.run`, `.probe` or `.gates`.
+
+**Approved by Harry.** The [fix order](GFOE_SPATIAL_AUDIT.md#approved-fix-order) and the [pass marks](GFOE_ENGINEERING_BENCHMARKS.md#approved-pass-marks).
+
+Of 20 synthetic cases, 12 give complete previews, one is partial and seven objectives are unsupported. The current planner meets the per-layout pass marks on 3 of the 12, and 5 of 12 move more than eight tiles at +50% demand. No behavior changes or in-game verification. All 115 Python tests, including both private maps, and 94 GUI tests passed locally. Stop for Harry's review.
+
+## Previous checkpoint - 2026-12-29 · Ore patch targeting (merged)
+
+[PR #14](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/14) from `5b3ff6a`, tested at `8868b7d`. Both 900/min plate cases failed on main and now put both smelters closer to their own ore. Replay with `python -B -m unittest experimental.gfoe.test_preview.OreTests`.
 
 At 60/min each automation and logistic science, the first map improved from 187,466.05 to 105,001.88 item-tiles/min (43.99%). Both layouts use the same sum of link rate times Euclidean center distance, using the nearest matching patch for ore and excluding unmapped final targets. The [API notes](experimental/gfoe/API.md) describe provisional assignments and the one-minute stock screen. Mining throughput, delivery and in-game operation remain unverified.
 

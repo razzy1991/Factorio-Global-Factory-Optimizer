@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 from ..api import integrated_plan
 from .cases import PORTS, RECEIVER, cases
-from .score import score
+from .score import reference_sites, score
 
 HISTORY = "5b3ff6a06e024beea9d0779b35213acdadb1f810"
 # Original alternative top-lefts. Keep the exact same estimated buildings and links.
@@ -25,7 +25,7 @@ REFERENCES = {
 
 def reference(name, plan):
     result = deepcopy(plan)
-    for site in result["placements"]:
+    for site in reference_sites(result):
         site["x"], site["y"] = REFERENCES[name][site["id"]]
     return result
 

@@ -1,6 +1,6 @@
 """Deterministic assisted placement of estimated district rectangles."""
 from collections import defaultdict
-from math import dist, fsum
+from math import ceil, dist, fsum, inf
 
 from experimental.districts.planner import WEIGHTS
 
@@ -8,6 +8,9 @@ from .preview_map import extent, masks
 
 BUFFER = 8
 SAMPLE_ROWS = 96
+ORE_SLACK = 10
+REFINE_STEPS = 32
+REFINE_STARTS = 4
 
 
 def fits(rows, width, height):
@@ -25,40 +28,142 @@ def fits(rows, width, height):
     return rows
 
 
-def candidates(free, width, height, options, focus, goals=()):
-    """Sample legal starts, always including rows and columns beside the focus and any marked goals."""
+def legal_starts(free, width, height, options):
+    """Try each preference tier across both orientations before falling back to open land."""
     x0, y0, x1, y1 = free.bounds
-    starts = fits(free.rows, width, height)
-    aims = [aim for aim in (focus, *goals) if aim]
-    # Search every eligible row for a fit before sampling sites to score.
-    for windows in (options.get("reuse_sites", []), options.get("expansion_sites", []), [None]):
-        found = set()
-        for rect in windows:
-            x, y, r, b = extent(rect) if rect else free.bounds
-            left, top = max(x, x0), max(y, y0)
-            right, bottom = min(r, x1) - width, min(b, y1) - height
-            if right < left or bottom < top:
-                continue
-            band = ((1 << (right - left + 1)) - 1) << (left - x0)
-            valid = [j for j in range(top, bottom + 1) if starts[j - y0] & band]
-            if not valid:
-                continue
-            near = [min(valid, key=lambda j: abs(j + height / 2 - aim[1])) for aim in aims] or valid[:1]
-            columns = [(1 << max(0, min(x1 - x0, round(aim[0] - width / 2) - x0))) - 1 for aim in aims] or [0]
-            sample = valid[::max(1, (len(valid) + SAMPLE_ROWS - 1) // SAMPLE_ROWS)]
-            for j in [*sample, *near, valid[-1]]:
-                bits = starts[j - y0] & band
-                inset = bits & (bits >> BUFFER) & (bits << BUFFER)
-                if inset:
-                    found.add((x0 + (inset & -inset).bit_length() - 1, j))
-                    found.add((x0 + inset.bit_length() - 1, j))
-                for side in (part for c in columns for part in (bits & c, bits & ~c)):
-                    if side:
-                        found.add((x0 + (side & -side).bit_length() - 1, j))
-                        found.add((x0 + side.bit_length() - 1, j))
-        if found:
-            return found
-    return set()
+    shapes = [(width, height)]
+    if width != height:
+        shapes.append((height, width))
+    starts = {shape: fits(free.rows, *shape) for shape in shapes}
+    for tier in ("reuse_sites", "expansion_sites", None):
+        windows = options.get(tier, []) if tier else [None]
+        if not windows:
+            continue
+        legal = {}
+        for (w, h), rows in starts.items():
+            allowed = [0] * len(rows)
+            for rect in windows:
+                x, y, r, b = extent(rect) if rect else free.bounds
+                left, top = max(x, x0), max(y, y0)
+                right, bottom = min(r, x1) - w, min(b, y1) - h
+                if right < left or bottom < top:
+                    continue
+                band = ((1 << (right - left + 1)) - 1) << (left - x0)
+                for j in range(top - y0, bottom - y0 + 1):
+                    allowed[j] |= rows[j] & band
+            if any(allowed):
+                legal[w, h] = allowed
+        if legal:
+            return legal, tier
+    return {}, None
+
+
+def nearest(rows, aim):
+    """Nearest legal starts to a fractional top-left. Only two columns per row can win."""
+    a, b = aim
+    width = max(map(int.bit_length, rows))
+    split = (1 << max(0, min(width, ceil(a)))) - 1
+    closest, points = inf, set()
+    for y, bits in enumerate(rows):
+        if not bits or abs(y - b) > closest:
+            continue
+        lo, hi = bits & split, bits & ~split
+        for bit in (lo, hi & -hi):
+            if bit:
+                x = bit.bit_length() - 1
+                distance = dist((x, y), aim)
+                if distance < closest:
+                    closest, points = distance, set()
+                if distance == closest:
+                    points.add((x, y))
+    return closest, points
+
+
+def candidates(rows, aims):
+    """Keep sampled room edges and both sides of each anchor, including narrow gaps."""
+    valid = [j for j, bits in enumerate(rows) if bits]
+    sample = set(valid[::ceil(len(valid) / SAMPLE_ROWS)])
+    sample.add(valid[-1])
+    for _, y in aims:
+        sample.add(min(valid, key=lambda j: abs(j - y)))
+    width = max(map(int.bit_length, rows))
+    columns = [(1 << max(0, min(width, round(x)))) - 1 for x, _ in aims] or [0]
+    found = set()
+    for j in sample:
+        bits = rows[j]
+        inset = bits & (bits >> BUFFER) & (bits << BUFFER)
+        if inset:
+            found.add(((inset & -inset).bit_length() - 1, j))
+            found.add((inset.bit_length() - 1, j))
+        for side in (part for c in columns for part in (bits & c, bits & ~c)):
+            if side:
+                found.add(((side & -side).bit_length() - 1, j))
+                found.add((side.bit_length() - 1, j))
+    return found
+
+
+def select_site(free, clearing, size, options, focus, center, links, ore, unmarked):
+    """Rank legal seeds, then descend locally without releasing another district."""
+    legal, tier = legal_starts(free, *size, options)
+    if not legal:
+        return None
+    x0, y0 = free.bounds[:2]
+    seeds_by_shape = {}
+    closest = inf
+    for (w, h), rows in legal.items():
+        def offset(point):
+            return point[0] - x0 - w / 2, point[1] - y0 - h / 2
+
+        anchors = [offset(p) for p in ore]
+        aims = [offset(p) for p, _ in links]
+        if focus:
+            aims.append(offset(focus))
+        seeds = candidates(rows, aims)
+        for aim in anchors:
+            distance, points = nearest(rows, aim)
+            # An unmarked bank follows the supply cluster already selected by seeds().
+            # A smaller patch can be closer solely because its footprint is smaller.
+            if aim in aims:
+                closest = min(closest, distance)
+            seeds.update(points)
+        for aim in set(aims):
+            if aim not in anchors:
+                seeds.update(nearest(rows, aim)[1])
+        seeds_by_shape[w, h] = seeds, [a for a in anchors if a in aims]
+
+    best = None
+    for (w, h), rows in legal.items():
+        seeds, anchors = seeds_by_shape[w, h]
+        scores = {}
+
+        def rank(point):
+            if point not in scores:
+                x, y = point
+                if (unmarked and tier != "reuse_sites" and anchors
+                        and min(dist(point, a) for a in anchors) > closest + ORE_SLACK):
+                    scores[point] = (inf, y, x)
+                else:
+                    scores[point] = cost((x0 + x, y0 + y), w, h, free, clearing, focus, center, links)
+            return scores[point]
+
+        for start in sorted(seeds, key=rank)[:REFINE_STARTS]:
+            if rank(start)[0] == inf:
+                break
+            point = start
+            for _ in range(REFINE_STEPS):
+                x, y = point
+                nearby = [(i, j) for j in range(max(0, y - 1), min(len(rows), y + 2))
+                          for i in range(max(0, x - 1), x + 2) if rows[j] >> i & 1]
+                step = min(nearby, key=rank)
+                if step == point:
+                    break
+                point = step
+            value, y, x = rank(point)
+            trial = value, int(w != size[0]), y, x, w, h
+            if best is None or trial < best:
+                best = trial
+    _, rotation, y, x, w, h = best
+    return x, y, w, h, rotation * 90
 
 
 def coverage(mask, box):
@@ -235,6 +340,20 @@ def located_haul(result, placements, destinations):
     return total
 
 
+def preferred_sites(placements, options):
+    """A lower-haul replay must also keep each district's preferred tier."""
+    preferred = {}
+    for site in placements:
+        if site["status"] == "placed":
+            x, y, r, b = extent(site)
+            for priority, tier in enumerate(("expansion_sites", "reuse_sites"), 1):
+                for rect in options.get(tier, []):
+                    left, top, right, bottom = extent(rect)
+                    if left <= x and top <= y and r <= right and b <= bottom:
+                        preferred[site["id"]] = priority
+    return preferred
+
+
 def place(world, result, options):
     supplies = {link["item"] for link in result["links"] if link["from"] == "supply"}
     patches = ore_patches(world["resources"], supplies)
@@ -246,7 +365,9 @@ def place(world, result, options):
     positions = {p["id"]: middle_of(p) for p in placements if p["status"] == "placed"}
     if any(link["from"] in positions and link["to"] in positions for link in result["links"]):
         revised = layout(world, result, options, patches, {**start, **positions})
+        priorities = preferred_sites(revised, options)
         if ({p["id"] for p in revised if p["status"] == "placed"} >= positions.keys()
+                and all(priorities.get(key, 0) >= tier for key, tier in preferred_sites(placements, options).items())
                 and located_haul(result, revised, destinations)
                 < located_haul(result, placements, destinations) - 1e-6):
             return revised
@@ -263,12 +384,13 @@ def layout(world, result, options, patches, estimates):
         key, (width, height) = d["id"], d["size"]
         item = dict(id=key, x=None, y=None, width=None, height=None, footprint_source="estimate")
         placements.append(item)
-        if width > x1 - x0 or height > y1 - y0 or not any(free.rows):
+        if (min(width, height) > min(x1 - x0, y1 - y0)
+                or max(width, height) > max(x1 - x0, y1 - y0) or not any(free.rows)):
             item.update(status="blocked", reason="No available land or footprint exceeds map bounds.")
             continue
         # Before the first site there is no group to stay close to.
         center = average([(point, 1) for point in positions.values()], None)
-        targets, inputs, near, goals = [], [], [], []
+        targets, inputs, near = [], [], []
         for link in result["links"]:
             if key in (link["from"], link["to"]):
                 other = link["from"] if key == link["to"] else link["to"]
@@ -284,12 +406,10 @@ def layout(world, result, options, patches, estimates):
                 if point is not None:
                     targets.append((point, link["rate"]))
                     near.append(what)
-                    if other == "target":
-                        goals.append(point)
         near = sorted(dict.fromkeys(near), key=lambda what: "destination" not in what)
         pull = f"Near {' and '.join(filter(None, (', '.join(near[:-1]), near[-1])))}." if near else ""
         reason = pull or "No located ore or destination. Any open site is equal."
-        supplies = []
+        supplies, ore = [], []
         for link in inputs:
             name, rate = link["item"], link["rate"]
             if not patches[name]:
@@ -297,13 +417,14 @@ def layout(world, result, options, patches, estimates):
                 continue
             patch = choose_patch(patches[name], rate, targets, center or estimates[key])
             supplies.append(((patch["x"], patch["y"]), rate))
+            ore.extend((p["x"], p["y"]) for p in patches[name] if shortage(p, rate) == shortage(patch, rate))
         links = targets + supplies
         focus = average(links, center)
-        sites = candidates(free, width, height, options, focus, goals)
-        if not sites:
+        site = select_site(free, clearing, d["size"], options, focus, center, links, ore, not targets)
+        if not site:
             item.update(status="unplaced", reason="No eligible footprint found.")
             continue
-        x, y = min(sites, key=lambda p: cost(p, width, height, free, clearing, focus, center, links))
+        x, y, width, height, orientation = site
         positions[key] = (x + width / 2, y + height / 2)
         # Recheck at the actual site, since protected land or reuse can move it.
         for link in inputs:
@@ -316,6 +437,6 @@ def layout(world, result, options, patches, estimates):
                     reason += " " + pull
                 if patch["stock"] is not None and patch["stock"] < rate:
                     reason += " Stock below one minute of demand."
-        item.update(status="placed", x=x, y=y, width=width, height=height, reason=reason)
+        item.update(status="placed", x=x, y=y, width=width, height=height, orientation=orientation, reason=reason)
         free.paint(extent(item))
     return placements

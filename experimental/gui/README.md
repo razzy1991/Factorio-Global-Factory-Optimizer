@@ -24,6 +24,10 @@ python -B -m experimental.gfoe.api
 
 Open <http://127.0.0.1:8766>. If the backend is not running, only demo mode works. After updating the files, reload with Ctrl+F5.
 
+Map labels and district details show the orientation of the estimate. A 90° turn
+swaps the footprint dimensions, including growth space. A 0° estimate keeps the
+original dimensions. The angle describes the estimated rectangle only.
+
 ## Use
 
 1. **Import map export** and choose the export's `map.json`, or drop it on the map. The bounds and entry counts appear under the button.

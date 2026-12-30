@@ -9,7 +9,7 @@ from .engineering.cases import fixture
 from .extract import LAYERS, MAPS, Mask
 from .integrate import HERE, ROOT
 from .preview_map import normalize
-from .spatial import cost, fits
+from .spatial import cost, fits, nearest
 
 
 def bridge(size=32):
@@ -230,7 +230,8 @@ class PreviewTests(unittest.TestCase):
                 continue
             self.assertTrue(all(type(n) is int for n in geometry))
             x, y, w, h = geometry
-            self.assertEqual(size, [w, h])
+            self.assertIn(site["orientation"], (0, 90))
+            self.assertEqual(size if site["orientation"] == 0 else size[::-1], [w, h])
             self.assertTrue(lo["x"] <= x < x + w <= hi["x"] and lo["y"] <= y < y + h <= hi["y"])
             tiles = {(i, j) for i in range(x, x + w) for j in range(y, y + h)}
             self.assertTrue(tiles.isdisjoint(occupied))
@@ -311,6 +312,13 @@ class PreviewTests(unittest.TestCase):
                 self.assertEqual({k: result["placements"][0][k] for k in expected}, expected)
             self.assertEqual(result["districts"]["machines"]["redevelop"], 0)
 
+    def test_rotated_reuse_precedes_unturned_expansion(self):
+        reuse = rect(0, 0, 19, 17)
+        result = self.checked(bridge(64), reuse_sites=[reuse], expansion_sites=[rect(32, 32)])
+        site, = result["placements"]
+        self.assertEqual(site["orientation"], 90)
+        self.assertEqual({k: site[k] for k in reuse}, reuse)
+
     def test_negative_fractional_geometry_and_stability(self):
         raw = bridge(96)
         raw["bounds"]["left_top"] = dict(x=-31, y=-32)
@@ -327,6 +335,15 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(first["status"], "complete")
         for site in first["placements"]:
             self.assertRegex(site["id"], r"^[a-z]+-[1-9][0-9]*$")
+
+    def test_nearest_legal_start_including_ties(self):
+        rows = [0, 0b10000001, 0, 0b00101000, 0b00010000]
+        legal = [(x, y) for y, bits in enumerate(rows) for x in range(8) if bits >> x & 1]
+        for aim in [(4, 3), (1.25, 2.75), (-3, 4), (10, 0)]:
+            distance, points = nearest(rows, aim)
+            expected = min(math.dist(p, aim) for p in legal)
+            self.assertEqual(distance, expected)
+            self.assertEqual(points, {p for p in legal if math.dist(p, aim) == expected})
 
     def test_bitmask_matches_exhaustive_tile_check(self):
         rng = random.Random(11)

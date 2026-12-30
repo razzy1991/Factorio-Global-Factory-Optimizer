@@ -119,7 +119,7 @@ export function createRenderer(canvas) {
     const used = [];
     for (const p of [...placements].sort((a, b) => (b.id === selected) - (a.id === selected))) {
       if (!overlaps(p, visible)) continue;
-      const [x, y] = place(view, p), lines = [p.id, `est. ${p.width} × ${p.height}`];
+      const [x, y] = place(view, p), lines = [p.id, `est. ${p.width} × ${p.height} · ${p.orientation ?? 0}°`];
       const box = { x: x + 4, y: y + 4, width: Math.max(...lines.map((t) => ctx.measureText(t).width)) + 10, height: 34 };
       // A small footprint would vanish under its own label, so the label goes above it.
       if (p.width * view.scale < box.width + 8 || p.height * view.scale < box.height * 2) Object.assign(box, { x: x - 1, y: y - box.height - 4 });

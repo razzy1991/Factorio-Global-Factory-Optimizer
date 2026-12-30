@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Rate Calculator integration design | Claude Code | Working | claude/rate-calculator-integration-design | docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md, this row and the MASTER.md handoff | Baseline `64d55fe` (merged #27, #28, #29). Architecture and documentation only. Write the design, then stop for Harry's review. |
+| Rate Calculator integration design | Claude Code | Review | claude/rate-calculator-integration-design | docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md, this row and the MASTER.md handoff | Baseline `64d55fe` (merged #27, #28, #29). Architecture and documentation only. Harry reviews the [design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md) and decides on RC1. Stop here. |
 
 ### Graphical Preview 0.1 backend coordination
 

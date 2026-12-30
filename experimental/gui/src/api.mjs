@@ -1,5 +1,5 @@
 // The only file that talks to the backend. Contract: experimental/gfoe/API.md
-import { SchemaError, validateHealth, validateMap, validatePlan } from "./schema.mjs";
+import { SchemaError, validateCatalog, validateHealth, validateMap, validatePlan, validateReferences } from "./schema.mjs";
 
 export const API_BASE = "http://127.0.0.1:8765";
 export const MAX_BYTES = 64 * 1024 * 1024;
@@ -51,13 +51,15 @@ export function createApi({ base = API_BASE, fetch = globalThis.fetch.bind(globa
 
   return {
     base,
+    catalog: async (signal) => read(await call("/api/catalog", undefined, signal), validateCatalog),
+    references: async (signal) => read(await call("/api/layout-references", undefined, signal), validateReferences),
     health: async (signal) => read(await call("/api/health", undefined, signal), validateHealth),
     /** Takes the export's original text, so nothing is changed on the way. */
     map: async (mapText, signal) => read(await call("/api/map", mapText, signal), validateMap),
     plan: async ({ mapText, request, options, signal }) => {
       const body = `{"map":${mapText},"production_request":${JSON.stringify(request)},"options":${JSON.stringify(options)}}`;
       // HTTP 422 carries a full infeasible plan. Without one it is an ordinary error.
-      return read(await call("/api/plan", body, signal), (data, status) => {
+      return read(await call("/api/engine/plan", body, signal), (data, status) => {
         validatePlan(data);
         if (status === 422 && data.status !== "infeasible") throw new SchemaError("status", `is ${data.status}, but the backend answered HTTP 422`);
         return data;

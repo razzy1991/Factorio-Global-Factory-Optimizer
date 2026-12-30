@@ -97,6 +97,9 @@ export function createRenderer(canvas) {
   }
 
   function drawDistricts(view, visible, placements, selected, entityView) {
+    // At overview scales a frame can contain 200 copies of the exact same pinned
+    // plate bank. Paint it once per orientation at this zoom and device resolution.
+    const banks = new Map();
     for (const p of placements) {
       if (!overlaps(p, visible)) continue;
       const color = p.id === selected ? SELECTED : PROPOSED, box = place(view, p);
@@ -107,7 +110,18 @@ export function createRenderer(canvas) {
       const detailed = entityView && p.layout && view.scale >= 1;
       ctx.fillStyle = detailed ? "#142530ce" : hatches[color];
       ctx.fillRect(...box);
-      if (detailed) drawEntities(ctx, p, box, view.scale);
+      if (detailed && p.layout.status === "validated" && p.catalog?.index === 0 && view.scale < 5) {
+        if (!banks.has(p.orientation)) {
+          const image = document.createElement("canvas");
+          image.width = Math.ceil(box[2] * ratio);
+          image.height = Math.ceil(box[3] * ratio);
+          const c = image.getContext("2d");
+          c.scale(image.width / box[2], image.height / box[3]);
+          drawEntities(c, p, [0, 0, box[2]], view.scale);
+          banks.set(p.orientation, image);
+        }
+        ctx.drawImage(banks.get(p.orientation), ...box);
+      } else if (detailed) drawEntities(ctx, p, box, view.scale);
       ctx.strokeStyle = color;
       ctx.lineWidth = p.id === selected ? 3 : 2;
       ctx.setLineDash([8, 5]);

@@ -1,8 +1,9 @@
 // Save decisions, never a trusted map or a trusted placement verdict.
-import { activeDestinations, buildRequest, MACHINES, RECIPES } from "./request.mjs";
+import { activeDestinations, buildRequest, MACHINES, productId, RECIPES } from "./request.mjs";
 import { worldToScreen } from "./viewport.mjs";
 
-export const SAVE_FORMAT = "gfoe-planner/0.1";
+export const SAVE_FORMAT = "gfoe-planner/0.2";
+const LEGACY = "gfoe-planner/0.1";
 export const emptyDecisions = () => ({ locked: [], manual: [], ore: {} });
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const positionOf = ({ x, y, orientation }) => ({ x, y, orientation });
@@ -18,7 +19,7 @@ export function fixedSites(plan, decisions, holdAll = false) {
 }
 
 // A numbered district can change recipes when the request changes.
-export const identities = (plan) => Object.fromEntries(plan.districts.districts.map((d) => [
+export const identities = (plan) => Object.fromEntries((plan.districts?.districts ?? []).map((d) => [
   d.id, d.modules.map((m) => [m.machine, ...Object.keys(m.steps).sort()]),
 ]));
 
@@ -38,6 +39,19 @@ export function checkReplay(plan, previous, fixed, decisions, sizes) {
       : !p.patches?.some((patch) => same(patch.anchor, decisions.ore[id]))))
       throw Error(`Unmatched ore source for ${id}.`);
   }
+}
+
+// Match complete IDs only. A rejection of iron-plate-10 must never free iron-plate-1.
+export function rejectedSites(message, decisions) {
+  const ids = new Set(message.split(/[^a-z0-9-]+/i));
+  return [...new Set([...decisions.locked, ...decisions.manual, ...Object.keys(decisions.ore)])]
+    .filter((id) => ids.has(id));
+}
+
+export function releaseSite(decisions, id) {
+  const ore = { ...decisions.ore };
+  delete ore[id];
+  return { locked: decisions.locked.filter((v) => v !== id), manual: decisions.manual.filter((v) => v !== id), ore };
 }
 
 export function patchAt(patches, view, point) {
@@ -70,7 +84,7 @@ export function parseSave(source) {
   let data;
   try { data = JSON.parse(text); } catch (error) { throw Error(`The file is not valid JSON. ${error.message}`); }
   const format = data?.format;
-  if (format === SAVE_FORMAT) return data;
+  if (format === SAVE_FORMAT || format === LEGACY) return data;
   if (typeof format === "string" && format.startsWith("gfoe-planner/"))
     throw Error(`This plan was saved as ${format}. This version reads ${SAVE_FORMAT}.`);
   if (typeof format === "string" && format.startsWith("gfoe-gui-export/"))
@@ -98,32 +112,40 @@ const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v !== null && typeof v
   ? Object.keys(v).sort().map((k) => [k, sorted(v[k])]) : v);
 const equal = (a, b) => same(sorted(a), sorted(b));
 
-function checkForm(form) {
+function checkForm(form, catalog, legacy) {
   record(form, "form", () => {});
   each(form.targets, "form.targets", (t, f) => {
     object(t, f);
-    if (!Object.hasOwn(RECIPES, t.item)) wrong(`${f}.item`, "is not a known product");
+    if (!productId(t.item) || (legacy && !Object.hasOwn(RECIPES, t.item))) wrong(`${f}.item`, "is not a valid product ID");
     string(t.rate, `${f}.rate`);
   });
   object(form.machines, "form.machines");
-  for (const [k, list] of Object.entries(MACHINES)) if (!list.includes(form.machines[k])) wrong(`form.machines.${k}`, "is not a known machine");
-  for (const key of ["installed", "committed", "caps", "raw"]) record(form[key], `form.${key}`, string);
+  for (const [k, list] of Object.entries(catalog?.machines ?? MACHINES)) if (!list.includes(form.machines[k])) wrong(`form.machines.${k}`, "is not a known machine");
+  if (!["net", "gross"].includes(form.basis)) wrong("form.basis", "must be net or gross");
+  for (const key of ["installed", "committed", "supply", "caps", "raw"]) record(form[key], `form.${key}`, (value, field, id) => {
+    string(value, field);
+    if (catalog && !(key === "raw" ? catalog.raw.includes(id) : Object.hasOwn(catalog.products, id)))
+      wrong(field, "is unavailable in this catalog");
+  });
   string(form.headroom, "form.headroom");
   if (typeof form.allowCliffRemoval !== "boolean") wrong("form.allowCliffRemoval", "must be true or false");
   record(form.destinations, "form.destinations", (p, f) => { object(p, f); integer(p.x, `${f}.x`); integer(p.y, `${f}.y`); });
 }
 
 /** Checks a parsed save against the loaded map. The backend still has to accept every site. */
-export function readSave(data, digest) {
+export function readSave(data, digest, catalog) {
   object(data.source, "source");
   string(data.source.sha256, "source.sha256");
   if (!digest || data.source.sha256 !== digest)
     throw Error(`Different map. This plan was saved for ${data.source.name ?? "another export"}, so no sites or locks were applied. Import that exact export first.`);
-  const { form, fixed, decisions, districts, sizes } = data;
-  checkForm(form);
+  const { fixed, decisions, districts, sizes } = data;
+  const legacy = data.format === LEGACY;
+  const form = legacy ? { ...data.form, basis: "net", supply: {} } : data.form;
+  checkForm(form, catalog, legacy);
   const { request } = buildRequest(form);
   const options = { allow_cliff_removal: form.allowCliffRemoval, destinations: activeDestinations(form) };
-  if (!request || !equal(request, data.production_request) || !equal(options, data.options))
+  const saved = legacy ? { ...data.production_request, target_basis: "net", existing_supply: {} } : data.production_request;
+  if (!request || !equal(request, saved) || !equal(options, data.options))
     throw Error("The saved production request or preferences do not match the saved form. Nothing was changed.");
   record(fixed, "fixed", (p, f) => {
     object(p, f);
@@ -138,5 +160,15 @@ export function readSave(data, digest) {
     if (typeof id !== "string" || !Object.hasOwn(fixed, id)) wrong(f, "has no saved position");
   });
   record(decisions.ore, "decisions.ore", pair);
+  if (!legacy) {
+    object(sizes, "sizes");
+    for (const id of decisions.locked) if (!Object.hasOwn(sizes, id)) wrong("sizes", "missing locked footprint for " + id);
+  }
+  if (legacy) {
+    const migration = `Older plan on this map. Restore production inputs and destinations? District IDs changed. ` +
+      `Cannot restore positions (${Object.keys(fixed).join(", ") || "none"}), locks (${decisions.locked.join(", ") || "none"}) ` +
+      `or ore choices (${Object.keys(decisions.ore).join(", ") || "none"}). The original file stays unchanged.`;
+    return { request, options, form, migration, fixed: {}, decisions: emptyDecisions(), districts: {}, sizes: {} };
+  }
   return { request, options, form, fixed: Object.fromEntries(Object.entries(fixed).map(([id, p]) => [id, positionOf(p)])), decisions, districts, sizes };
 }

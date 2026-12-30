@@ -16,11 +16,12 @@ from . import production
 from .extract import require
 from .engine import catalog, engine_plan
 from .preview_map import normalize
+from .production_layouts import PRODUCTS, layout
 from .planning import (check_machines, check_marks, internal_checks, preferences, production_request,
                        site_warnings, sited)
 
 VERSION = "0.1"
-MILESTONE = "3A"  # Shown by the GUI. src/identity.mjs must match.
+MILESTONE = "3B.1"  # Shown by the GUI. src/identity.mjs must match.
 MAX_BODY = 64 * 1024 * 1024
 LOCAL = r"(?:localhost|127\.0\.0\.1)(?::[0-9]+)?"
 
@@ -76,6 +77,9 @@ def dispatch(method, path, body):
         return 200, dict(version=VERSION, status="ok", app=identity())
     if (method, path) == ("GET", "/api/catalog"):
         return 200, catalog()
+    if (method, path) == ("GET", "/api/layout-references"):
+        # Inspector only. Keep preview-only recipes out of the production catalog.
+        return 200, {item: layout(item) for item in PRODUCTS}
     planners = {"/api/plan": integrated_plan, "/api/engine/plan": engine_plan}
     if method != "POST" or path not in ("/api/map", *planners):
         return 404, error("not_found", "Unknown endpoint")

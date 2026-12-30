@@ -1,6 +1,7 @@
 // Results panel: idle, working, each kind of failure, and the plan itself.
 import { destinationText } from "./destinations.mjs";
 import { el } from "./dom.mjs";
+import { drawEntities } from "./entities.mjs";
 import { formatRate } from "./rational.mjs";
 import { itemName } from "./request.mjs";
 import { clearingCounts, describePlan } from "./results.mjs";
@@ -115,13 +116,143 @@ function planView(plan, { selected, stale, onSelect, terrain, cliffConsent }) {
   ];
 }
 
-export function renderInspector(root, { plan, error, demoMode, busy, selected, stale, onSelect, onRetry, map, planned }) {
+function referencesView(references, products) {
+  if (!references) return el("p", { className: "dim" }, references === false ? "Reference gallery unavailable." : "Loading references…");
+  const ids = Object.keys(references);
+  if (!ids.length) return el("p", { className: "dim" }, "No schematic references available.");
+  const match = Object.keys(products).find((id) => ids.includes(id));
+  const graphic = el("div");
+  function show(id) {
+    const layout = references[id], scale = 560 / layout.width;
+    const canvas = el("canvas", { width: 560, height: Math.ceil(layout.height * scale), "aria-label": itemName(id) + " reference" });
+    drawEntities(canvas.getContext("2d"), { layout }, [0, 0, 560], scale);
+    graphic.replaceChildren(canvas, el("p", { className: "dim" },
+      `${layout.width} × ${layout.height} tiles · ` + Object.entries(layout.steps).map(([product, step]) =>
+        `${step.machines} × ${itemName(step.machine)} for ${itemName(product)}`).join(" · ")));
+  }
+  show(match ?? ids[0]);
+  return el("details", { className: "references" },
+    el("summary", {}, "Schematic references"),
+    el("p", {}, "Gallery only. These examples are never placed, sized to this district or exported."),
+    !match && el("p", { className: "dim" }, "No matching reference. Browse other products below."),
+    el("select", { "aria-label": "Reference product", onchange: (e) => show(e.target.value) },
+      ids.map((id) => el("option", { value: id, selected: id === match }, itemName(id)))), graphic);
+}
+
+function engineDistricts(plan, { selected, onSelect, decisions, references, map, planned }) {
+  const active = plan.instances.find((i) => i.id === selected);
+  const sites = new Map(plan.placements.map((p) => [p.id, p]));
+  const dimensions = (i) => {
+    const p = sites.get(i.id);
+    return (p.status === "placed" ? [p.width, p.height] : i.layout.size).join(" × ");
+  };
+  const detail = active && describePlan(plan).districts.find((d) => d.id === selected);
+  return [
+    active && [
+      el("h2", {}, itemName(active.layout.readiness), " · items / min"),
+      table(["Product", "Planned", "Capacity"], Object.entries(active.products).map(([id, p]) =>
+        [itemName(id), rate(p.output), rate(p.capacity)])),
+      referencesView(references, active.products),
+      districtDetail(detail, map.terrain, planned.options.allow_cliff_removal),
+    ],
+    el("h2", {}, "Districts"),
+    el("p", { className: "dim" }, "Select to inspect. Drag a district on the map to move it."),
+    plan.instances.map((i) => el("button", {
+      className: "district" + (i.placement !== "placed" ? " missing" : ""), "data-id": i.id,
+      "aria-pressed": String(i.id === selected), onclick: () => onSelect(i.id),
+    }, el("strong", {}, i.id), decisions.locked.includes(i.id) && " · Locked",
+    el("span", { className: i.placement === "placed" ? "dim" : "short" },
+      `${itemName(i.placement)} · ${itemName(i.layout.readiness)} · ${dimensions(i)}`))),
+  ];
+}
+
+function engineOverview(plan, onSelect) {
+  const { gaps, requirements, production } = plan;
+  const products = Object.entries(requirements.products);
+  const raw = Object.entries(requirements.raw);
+  return [
+    el("h2", {}, "Targets · items / min"),
+    Object.entries(plan.targets).map(([id, t]) => el("div", { className: "goal" },
+      el("div", { className: "spread" }, el("strong", {}, itemName(id)),
+        el("span", { className: t.status === "planned" ? "good" : "short" }, itemName(t.status))),
+      el("div", { className: "spread" }, el("span", {}, rate(t.requested), " ", t.basis, " requested"),
+        t.net !== null && el("span", {}, rate(t.achieved), " net achievable")),
+      t.basis === "gross" && t.net !== null && el("p", { className: "dim" }, "Net target ", rate(t.net), " · Gross needed ", rate(t.gross)))),
+    gaps.unsupported.map((g) => el("p", { className: "short" }, itemName(g.item), " · ", g.reason)),
+    gaps.shortfalls.map((g) => el("p", { className: "short" }, itemName(g.item), " · ", itemName(g.kind.replaceAll("_", "-")),
+      " short by ", rate(g.deficit), " ", g.unit)),
+    gaps.unplaced.length > 0 && [
+      el("h2", { className: "short" }, `${gaps.unplaced.length} without a site`),
+      el("div", { className: "unplaced" }, gaps.unplaced.map((g) => el("button", {
+        className: "district missing", onclick: () => onSelect(g.district),
+      }, g.district, " · ", g.reason))),
+      el("p", { className: "short" }, "Achievable rates ignore lost output from unplaced districts, including upstream suppliers."),
+    ],
+    production && !production.feasible && el("p", { className: "stale" }, "Sites and capacities below are sized for the requested rates."),
+    products.length > 0 && [
+      el("h2", {}, "Factory capacity · / min"),
+      table(["Product", "Gross", "Installed", "Placed"], products.map(([id, p]) =>
+        [itemName(id), rate(p.gross_required), rate(p.installed_capacity), rate(p.placed_capacity)])),
+      el("p", { className: "dim" }, "Gross includes internal demand. Installed counts new machine capacity. Placed counts only capacity with a proposed site."),
+      el("details", {}, el("summary", {}, "Supply, idle use & new machines"),
+        table(["Product", "Supply", "Idle", "New / min"], products.map(([id, p]) =>
+          [itemName(id), rate(p.existing_supply_used), rate(p.idle_capacity_used), rate(p.new_production)])),
+        table(["Machines", "Needed", "Installed", "Spare/min"], products.map(([id, p]) =>
+          [el("span", { title: itemName(p.machine) }, itemName(id)), p.required_machines, p.installed_machines, rate(p.spare_capacity)]))),
+    ],
+    plan.unmodeled.length > 0 && [
+      el("h2", {}, "Unmodeled needs · estimates"),
+      el("div", { className: "needs" }, plan.unmodeled.map((n) => el("div", { title: n.detail },
+        el("span", { className: "dim" }, itemName(n.kind), n.item && " · " + n.item),
+        el("strong", {}, rate(n.estimate), " ", n.unit)))),
+    ],
+    gaps.missing_layouts.length > 0 && [
+      el("h2", {}, "Missing layouts"),
+      gaps.missing_layouts.map((g) => el("p", {}, `${g.districts.length} schematic · ${g.reason}`)),
+    ],
+    raw.length > 0 && [el("h2", {}, "Ore · / min"), table(["Material", "Needed", "Limit"], raw.map(([id, r]) =>
+      [itemName(id), rate(r.required), r.limit === null ? "Undeclared" : rate(r.limit)]))],
+    plan.destinations?.length > 0 && el("details", {}, el("summary", {}, "Destinations"), plan.destinations.map((d) => {
+      const { title, lines } = destinationText(d);
+      return el("div", { className: "destination " + d.basis }, itemName(d.item), " · ", title, lines.map((line) => el("p", {}, line)));
+    })),
+    el("details", {}, el("summary", {}, "Warnings & assumptions"),
+      el("ul", {}, [...new Set([...plan.warnings, ...plan.districts?.warnings ?? [], ...production?.assumptions ?? [],
+        ...plan.unmodeled.map((n) => n.detail)])].map((s) => el("li", {}, s)))),
+  ];
+}
+
+function engineView(plan, state) {
+  const total = plan.instances.length, placed = total - plan.gaps.unplaced.length;
+  const districts = state.panel === "districts" && total > 0;
+  const readiness = Object.entries(Object.groupBy(plan.instances, (i) => i.layout.readiness))
+    .map(([kind, group]) => group.length + " " + kind).join(" · ");
+  return [
+    el("div", { className: "state " + plan.status, "data-status": plan.status },
+      el("h3", { className: "spread" }, itemName(plan.status),
+        el("span", {}, total ? `${placed} / ${total} placed` : "No new districts")),
+      readiness && el("p", {}, "Layouts · ", readiness),
+      el("p", {}, plan.error?.message ?? "Modeled production · Operation and delivery unverified.")),
+    total > 0 && el("div", { className: "basis tabs" }, ["overview", "districts"].map((panel) =>
+      el("button", { "aria-pressed": String(panel === state.panel), onclick: () => state.onPanel(panel) },
+        panel === "overview" ? "Overview" : "Districts · " + total))),
+    districts ? engineDistricts(plan, state) : engineOverview(plan, state.onSelect),
+  ];
+}
+
+export function renderInspector(root, state) {
+  const { plan, error, demoMode, busy, selected, stale, onSelect, onRetry, map, planned } = state;
   const scroll = root.scrollTop;
   const content = error ? failure(error, demoMode, onRetry)
     : busy ? el("div", { className: "state" }, el("h3", {}, busy === "map" ? "Loading the map…" : "Planning…"))
+      : plan?.engine ? engineView(plan, state)
       : plan ? planView(plan, { selected, stale, onSelect, terrain: map?.terrain,
         cliffConsent: !demoMode && planned?.options.allow_cliff_removal })
-        : [el("h2", {}, "Results"), el("p", { className: "dim" }, "Set targets and limits, then generate a plan. The proposed districts, shortages and warnings appear here.")];
+        : [el("h2", {}, "Factory overview"), el("h3", {}, map ? "Ready to plan" : "Awaiting map"),
+          el("p", { className: "dim" }, "Choose your output goals. The engine calculates ingredients, machines and sites."),
+          el("h2", {}, "Reading the map"),
+          el("p", {}, "Scroll to zoom · Drag to pan"),
+          el("p", { className: "dim" }, "Select a proposed district to see its machines, change its site or lock it before replanning.")];
   root.replaceChildren(...[content].flat(4).filter(Boolean));
   root.scrollTop = scroll;
 }

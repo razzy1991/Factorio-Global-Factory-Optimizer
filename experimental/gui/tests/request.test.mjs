@@ -21,9 +21,9 @@ test("the starting form is a valid request with only planner fields", () => {
   const { request, errors } = buildRequest(defaultForm());
   assert.deepEqual(errors, []);
   assert.deepEqual(Object.keys(request).sort(),
-    ["committed", "headroom", "installed", "machine_caps", "machines", "raw_limits", "targets"]);
-  assert.equal(request.targets["automation-science-pack"], "60");
-  assert.equal(request.headroom, "1/4");
+    ["committed", "existing_supply", "headroom", "installed", "machine_caps", "machines", "raw_limits", "target_basis", "targets"]);
+  assert.deepEqual(request.targets, { "iron-plate": "1800", "electronic-circuit": "900" });
+  assert.equal(request.headroom, "0");
 });
 
 test("the chain reaches shared ingredients and ore", () => {
@@ -57,8 +57,12 @@ test("committed above installed", () => problem({ installed: { inserter: "1/3" }
   "committed.inserter", /more than installed/i));
 test("committed without installed", () => problem({ committed: { inserter: "1" } }, "committed.inserter", /more than installed/i));
 test("a fractional machine cap", () => problem({ caps: { inserter: "1.5" } }, "caps.inserter", /whole/i));
-test("a missing ore limit that the plan needs", () => problem({ raw: { "iron-ore": "10", "copper-ore": "" } },
-  "raw.copper-ore", /needed/i));
+test("needed ore can stay undeclared and existing supply is exact", () => {
+  const { request } = buildRequest(form({ basis: "gross", supply: { "iron-plate": "2.5" } }));
+  assert.deepEqual(request.raw_limits, {});
+  assert.equal(request.target_basis, "gross");
+  assert.deepEqual(request.existing_supply, { "iron-plate": "5/2" });
+});
 test("bad headroom", () => problem({ headroom: "lots" }, "headroom", /percent/i));
 
 test("an ore the plan does not use may stay blank", () => {

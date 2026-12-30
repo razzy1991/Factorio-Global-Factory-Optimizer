@@ -11,6 +11,7 @@
 - No Factorio check. Construction-ready means the pinned bank passed its geometry, port and wiring checks. Everything outside stone-furnace banks is a schematic estimate.
 
 The interface (3B, Codex) needs separate approval.
+
 ## Separate checkpoint · Production layout catalog (merged)
 
 [PR #25 (merged)](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/25) from `ac17368`, verified at `421b104`. [Gallery, checks and deferred integration](experimental/gfoe/PRODUCTION_LAYOUTS.md).

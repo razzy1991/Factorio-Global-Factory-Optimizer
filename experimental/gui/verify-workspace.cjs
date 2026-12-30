@@ -1,0 +1,218 @@
+// Optional live acceptance check. Run from the repository root with both services up.
+// Uses a fresh external Chrome profile and only synthetic maps. See README.md.
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const { readFileSync } = require("node:fs");
+const { chromium } = require("playwright");
+
+async function verify(browser) {
+  const page = await browser.newPage({ viewport: { width: 1540, height: 950 } });
+  page.setDefaultTimeout(12000);
+  const errors = [], dialogs = [];
+  page.on("pageerror", (e) => { errors.push(e.message); console.error(e.message); });
+  page.on("dialog", (d) => { dialogs.push(d.message()); return d.accept(d.type() === "prompt" ? "plastic-bar" : undefined); });
+  const button = (name) => page.getByRole("button", { name, exact: true }).click();
+  const field = (name, value) => page.locator(`[data-field="${name}"]`).fill(String(value));
+  const ready = () => page.waitForSelector("#submit-row button:enabled");
+  const open = async () => {
+    await page.goto("http://127.0.0.1:8766/");
+    await page.waitForSelector("#health[data-state=ok]");
+  };
+  const sample = async () => { await open(); await page.click("#empty-sample"); await ready(); };
+  const shot = async (name) => {
+    if (process.argv.includes("--screenshots")) await page.screenshot({ path: `${__dirname}/screenshots/${name}.png` });
+  };
+  const plan = async (action = () => page.click("#submit-row button"), code = 200) => {
+    const response = page.waitForResponse((r) => r.url().endsWith("/api/engine/plan") && r.request().method() === "POST");
+    await action();
+    const r = await response, result = await r.json();
+    assert.equal(r.status(), code, result.error?.message);
+    await page.waitForSelector("#save:enabled" + (code === 400 ? ", #feedback.bad" : ""));
+    return result;
+  };
+  const file = (data) => ({ name: "test.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+  const save = async (id) => {
+    const pending = page.waitForEvent("download");
+    await page.click(id);
+    return JSON.parse(readFileSync(await (await pending).path()));
+  };
+  const bank = "iron-plate-3";
+  const site = (result) => result.placements.find((p) => p.id === bank);
+  await sample();
+  const ref = await plan();
+  assert.equal(ref.status, "complete");
+  assert.equal(ref.requirements.products["iron-plate"].gross_required, "2700");
+  assert.equal(ref.instances.length, 6);
+  assert.equal(ref.instances.filter((i) => i.id.startsWith("iron-plate-")).length, 3);
+  assert.match(await page.innerText("#inspector"), /schematic/i);
+  console.log("Sample bank", site(ref).layout.status, site(ref).layout.entities.length, "entities");
+  await shot("workspace");
+  await button("Districts · 6");
+  await page.click('[data-id="electronic-circuit-1"]');
+  await page.click(".references summary");
+  await page.waitForSelector(".references canvas");
+  await button("Zoom to district");
+  await shot("workspace-reference");
+  await page.selectOption(".references select", "processing-unit");
+  assert.ok(!JSON.stringify(await save("#export")).includes("processing-unit"));
+  await page.click("#fit");
+  const box = await page.locator("#map").boundingBox();
+  const scale = Math.min((box.width - 48) / 384, (box.height - 48) / 256);
+  const move = (x, y) => page.mouse.move(box.x + box.width / 2 + x * scale, box.y + box.height / 2 + y * scale);
+  const p = site(ref);
+  await move(p.x + p.width / 2, p.y + p.height / 2);
+  const moved = await plan(async () => {
+    await page.mouse.down();
+    await move(-105 + p.width / 2, 52 + p.height / 2);
+    await page.mouse.up();
+  });
+  assert.equal(site(moved).x, -105);
+  const turned = await plan(() => button("Rotate 90°"));
+  assert.equal(site(turned).orientation, 90);
+  await page.click("#undo");
+  assert.match(await page.innerText("#editor"), /63 × 19 · 0°/);
+  await page.click("#redo");
+  await button("Lock");
+  await button("Zoom to district");
+  await shot("workspace-bank");
+  const saved = await save("#save");
+  assert.deepEqual(saved.decisions.locked, [bank]);
+  assert.equal(saved.fixed[bank].orientation, 90);
+  await field("targets.0", 2700);
+  assert.equal(site(await plan()).x, saved.fixed[bank].x);
+  await field("targets.0", 900);
+  await plan(undefined, 400);
+  await page.waitForSelector("#editor button:has-text('Unlock iron-plate-3')");
+  await shot("workspace-lock");
+  await page.click("#editor button:has-text('Unlock iron-plate-3')");
+  assert.equal(site(await plan()), undefined);
+  await sample();
+  const restore = (data) => plan(() => page.setInputFiles("#plan-file", file(data)));
+  await restore(saved);
+  assert.deepEqual(await save("#save"), saved);
+  const old = structuredClone(saved);
+  old.format = "gfoe-planner/0.1";
+  delete old.form.basis;
+  delete old.form.supply;
+  delete old.production_request.target_basis;
+  delete old.production_request.existing_supply;
+  old.districts = { "processing-1": old.districts[bank] };
+  old.fixed = { "processing-1": old.fixed[bank] };
+  old.decisions = { locked: ["processing-1"], manual: [], ore: {} };
+  delete old.sizes;
+  await restore(old);
+  assert.ok(dialogs.some((text) => text.includes("locks (processing-1)")));
+  const migrated = await save("#save");
+  assert.deepEqual(migrated.decisions.locked, []);
+  assert.deepEqual(migrated.form.targets, saved.form.targets);
+  console.log("Reference, gallery, exports, drag, rotate, undo/redo, lock, HTTP 400, unlock, both save versions passed");
+
+  await button("Gross / min");
+  await field("targets.0", 2700);
+  await page.click("#capacity summary");
+  await field("supply.iron-plate", 600);
+  await field("installed.copper-plate", 450);
+  await field("committed.copper-plate", 150);
+  const supply = await plan();
+  assert.equal(supply.requirements.products["iron-plate"].existing_supply_used, "600");
+  assert.equal(supply.requirements.products["copper-plate"].idle_capacity_used, "300");
+  await sample();
+  await page.click("#limits summary");
+  await field("raw.iron-ore", 1800);
+  await page.click("#capacity summary");
+  await field("caps.electronic-circuit", 5);
+  assert.equal((await plan(undefined, 422)).status, "infeasible");
+  await page.click("#capacity summary");
+  await shot("workspace-short");
+  await sample();
+  await button("Check item ID");
+  assert.equal((await plan()).status, "partial");
+  await button("Remove Iron plate");
+  await button("Remove Electronic circuit");
+  assert.equal((await plan(undefined, 422)).production, null);
+  assert.match(await page.innerText("#inspector"), /Unsupported/);
+  const partial = JSON.parse(readFileSync("experimental/gfoe/fixtures/engine/partial.request.json"));
+  await open();
+  await page.setInputFiles("input[type=file]:not(#plan-file)", file(partial.map));
+  await ready();
+  await field("targets.0", 4500);
+  await field("targets.1", 450);
+  await button("Check item ID");
+  await field("targets.2", 60);
+  assert.ok((await plan()).gaps.unplaced.length > 0);
+  await page.waitForSelector(".unplaced button");
+  await shot("workspace-partial");
+  console.log("Gross, supply, idle, infeasible, unsupported, null 422, unplaced passed");
+  assert.deepEqual(errors, []);
+}
+
+// Response body arrival through the second animation frame includes parse, validation,
+// inspector layout and canvas drawing. Frame intervals include the display cadence.
+async function benchmark(browser) {
+  const page = await browser.newPage({ viewport: { width: 1540, height: 950 } });
+  const source = "from experimental.gfoe.bench_engine import ask,REFERENCE; import json; print(json.dumps(ask(REFERENCE,2048,300)['map']))";
+  const buffer = execFileSync("python", ["-B", "-c", source], { maxBuffer: 4000000 });
+  for (const [iron, circuits, count] of [[1800, 900, 6], [9000, 4500, 28], [180000, 0, 200]]) {
+    await page.goto("http://127.0.0.1:8766/");
+    await page.setInputFiles("input[type=file]:not(#plan-file)", { name: "open.json", mimeType: "application/json", buffer });
+    await page.waitForSelector("#submit-row button:enabled");
+    await page.fill('[data-field="targets.0"]', String(iron));
+    if (circuits) await page.fill('[data-field="targets.1"]', String(circuits));
+    else await page.click('[aria-label="Remove Electronic circuit"]');
+    const runs = [];
+    for (let i = 0; i < 3; i++) {
+      const result = await page.evaluate(async () => {
+        performance.clearResourceTimings();
+        const frame = () => new Promise(requestAnimationFrame);
+        const completed = new Promise((resolve) => {
+          const watch = new MutationObserver(() => {
+            if (document.querySelector("[data-status], .failed, #feedback.bad:not([hidden])")) {
+              watch.disconnect();
+              resolve();
+            }
+          });
+          watch.observe(document.querySelector("main"), { childList: true, subtree: true });
+        });
+        document.querySelector("#submit-row button").click();
+        await completed;
+        await frame();
+        await frame();
+        const end = performance.now();
+        const entry = performance.getEntriesByType("resource").find((r) => r.name.endsWith("/api/engine/plan"));
+        return { http: entry.duration, render: end - entry.responseEnd, status: document.querySelector(".state")?.innerText };
+      });
+      assert.ok(result.status.includes(count + " / " + count), result.status);
+      runs.push(result);
+    }
+    const timings = await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      const map = document.getElementById("map");
+      const intervals = async (a, b) => {
+        let last = await frame();
+        const times = [];
+        for (let i = 0; i < 48; i++) {
+          map.dispatchEvent(new KeyboardEvent("keydown", { key: i % 8 < 4 ? a : b }));
+          const now = await frame();
+          times.push(now - last);
+          last = now;
+        }
+        return times.sort((x, y) => x - y);
+      };
+      const pan = await intervals("ArrowRight", "ArrowLeft");
+      const zoom = await intervals("+", "-");
+      return { pan, zoom };
+    });
+    const summary = (times) => [times[23], times[45]].map((v) => v.toFixed(1));
+    console.log(count, "districts. HTTP, render ms", runs.map((r) => [Math.round(r.http), Math.round(r.render)]),
+      "pan p50/p95", summary(timings.pan), "zoom p50/p95", summary(timings.zoom));
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    console.log("Chrome", browser.version());
+    if (process.argv.includes("--bench")) await benchmark(browser);
+    else await verify(browser);
+  } finally { await browser.close(); }
+})().catch((e) => { console.error(e); process.exitCode = 1; });

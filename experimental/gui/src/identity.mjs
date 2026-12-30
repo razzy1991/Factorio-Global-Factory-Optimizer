@@ -1,5 +1,5 @@
 // Which build this is, and what it is connected to.
-export const MILESTONE = "3A";     // a test compares this with experimental/gfoe/api.py
+export const MILESTONE = "3B.1";     // a test compares this with experimental/gfoe/api.py
 
 export function identityText(health) {
   const { branch = null, commit = null } = health?.app ?? {};

@@ -6,7 +6,7 @@ import { validatePlan } from "../src/schema.mjs";
 import { readFileSync } from "node:fs";
 
 const form = defaultForm();
-form.destinations = { "automation-science-pack": { x: -7, y: 4 } };
+form.destinations = { "iron-plate": { x: -7, y: 4 } };
 const planned = { form, request: buildRequest(form).request,
   options: { allow_cliff_removal: false, destinations: form.destinations } };
 const site = { id: "processing-1", status: "placed", x: -20, y: 10, width: 20, height: 33, orientation: 0 };
@@ -39,8 +39,9 @@ test("map and request identity, positions, lock, source and destination round tr
   const restored = readSave(data, file.digest);
   assert.deepEqual(restored.decisions, decisions);
   assert.deepEqual(restored.sizes[site.id], [20, 33]);
-  delete data.sizes; // Milestone 1 save
-  assert.equal(readSave(data, file.digest).sizes, undefined);
+  const damaged = structuredClone(data);
+  delete damaged.sizes;
+  assert.throws(() => readSave(damaged, file.digest), /sizes/);
   assert.deepEqual(restored.options, planned.options);
   assert.deepEqual(restored.fixed[site.id], { x: -20, y: 10, orientation: 0 });
   const changed = await mapId("map B");

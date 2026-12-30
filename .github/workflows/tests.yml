@@ -43,6 +43,7 @@ jobs:
           experimental.districts.test_adapter
           experimental.gfoe.test_preview
           experimental.gfoe.test_entities
+          experimental.gfoe.test_production_layouts
           experimental.gfoe.test_engineering
           experimental.gfoe.test_api
           experimental.gfoe.test_engine

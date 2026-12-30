@@ -1,6 +1,18 @@
 ﻿# GFOE - Current handoff
 
-## Current · Production-Driven Planning Engine (Milestone 3A merged)
+## Current · Production-driven factory workspace (Milestone 3B.1 in review)
+
+[Draft PR #27](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/27) from `f4c3149` (merged #24–26). Code verified at `0a25d0a`. [Start](experimental/gui/README.md#run) · [Replay and timings](experimental/gui/README.md#verify-3b1) · [Workspace](experimental/gui/screenshots/workspace.png) · [Held site rejection](experimental/gui/screenshots/workspace-lock.png).
+
+- Live catalog and engine planning, repeated districts, net/gross goals, supply, idle capacity, gaps, installed and placed capacity. The inspector reads twelve independent schematic examples. No planner or export algorithm changes.
+- Sessions use `gfoe-planner/0.2`. Old IDs cannot safely map to repeated sites. Opening 0.1 checks the map and asks before restoring inputs without old sites, locks or source overrides. Replans hold manual and locked sites and report rejected IDs.
+- Passed 189 planner/district, 134 GUI, 10 game-data and 8 Windows launcher tests. Physical checks used temporary LF copies with verified pinned hashes because the local Smelter release has CRLF. The pinned blueprint catalog was available.
+- External headless Chrome with both live services placed the six reference districts on the sample and both private maps. Synthetic checks exercised edits, lock rejection, recovery, real 0.2 downloads, a synthesized 0.1 save, incomplete and infeasible results. Median HTTP/render times in ms were 497/7 for 6 districts, 2,052/13 for 28 and 3,061/50 for 200. Pan and zoom p95 was 7.0 ms in these runs.
+- No Factorio import, construction, connection or sustained delivery checks. Construction-ready covers pinned bank geometry, ports and wiring. Achievable rates ignore upstream placement failures. Only synthetic screenshots are included.
+
+Stop for independent review. Start [3B.2 spatial catalog integration](GFOE_OVERHAUL_ROADMAP.md) in a fresh session only after separate approval. Manual district management stays in 3C.
+
+## Previous checkpoint · Production-Driven Planning Engine (Milestone 3A merged)
 
 [PR #24 (merged)](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/24) from `ac17368` (merged #23). Code verified at `8d1391b`. [Design, performance, limits and frontend handoff](GFOE_PRODUCTION_ENGINE.md) · [API](experimental/gfoe/API.md#post-apiengineplan).
 
@@ -10,7 +22,7 @@
 - 185 planner and district tests (42 new), 8 launcher tests, 10 game-data tests and 128 GUI tests passed on Harry's PC. A fresh clone without private inputs passed with 16 skips. Engine calls took 0.2 to 0.6 s on typical synthetic maps and 2.8 s at the 200-district limit.
 - No Factorio check. Construction-ready means the pinned bank passed its geometry, port and wiring checks. Everything outside stone-furnace banks is a schematic estimate.
 
-The interface (3B, Codex) needs separate approval.
+The interface followed in 3B.1 above.
 
 ## Separate checkpoint · Production layout catalog (merged)
 

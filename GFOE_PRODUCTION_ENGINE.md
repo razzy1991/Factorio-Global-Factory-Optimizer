@@ -2,7 +2,7 @@
 
 Send production targets and a map. The engine works out everything upstream, how many districts that takes, which catalog layouts fit and where each district goes. It lists whatever it could not do. The full request and response are in the [API contract](experimental/gfoe/API.md#post-apiengineplan).
 
-This is the backend half. The interface that uses it is a [separate milestone](GFOE_OVERHAUL_ROADMAP.md) owned by Codex. Until then the page keeps calling `/api/plan`, which returns the same answers as before.
+The [3B.1 workspace](experimental/gui/README.md) now uses this engine. The legacy `/api/plan` remains available. [Next milestones](GFOE_OVERHAUL_ROADMAP.md).
 
 ## Reference result
 
@@ -70,7 +70,7 @@ These are engine times. They exclude HTTP and drawing. A 100-bank response is ab
 
 ## Handoff to the frontend
 
-For Codex, in the next milestone. Nothing in `experimental/gui` changed except the milestone label and one compatibility test.
+Original 3A handoff, implemented in 3B.1. See [session and API notes](experimental/gui/API.md).
 
 1. Fill the target picker from `GET /api/catalog`: products, machines, defaults, layouts and limits.
 2. Post the current form to `/api/engine/plan`. The body the page builds today is already valid. `target_basis` and `existing_supply` are new and optional.

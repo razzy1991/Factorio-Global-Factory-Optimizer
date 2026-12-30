@@ -1,12 +1,22 @@
 """Tile occupancy and connections for the isolated preview catalog."""
 from collections import Counter
+import json
 import unittest
 
+from .api import dispatch
 from .production_layouts import CIRCUIT, MALL, PRODUCTS, layout
 from .recipes import RECIPES
 
 
 class LayoutTests(unittest.TestCase):
+    def test_inspector_references_are_separate_from_solver_catalog(self):
+        status, refs = dispatch("GET", "/api/layout-references", b"")
+        self.assertEqual(status, 200)
+        self.assertEqual(refs, {item: layout(item) for item in PRODUCTS})
+        json.dumps(refs, allow_nan=False)
+        _, catalog = dispatch("GET", "/api/catalog", b"")
+        self.assertEqual(refs.keys() - catalog["products"].keys(), {"advanced-circuit", "processing-unit"})
+
     def test_metadata(self):
         self.assertNotIn("processing-unit", RECIPES)
         self.assertNotIn("advanced-circuit", RECIPES)

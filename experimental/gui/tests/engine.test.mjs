@@ -1,10 +1,91 @@
-// The production-driven engine answers with everything /api/plan does, so today's validator accepts it.
+// Real 3A fixtures, including unsupported products, limits, locks and repeated districts.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { validatePlan } from "../src/schema.mjs";
+import { createApi } from "../src/api.mjs";
+import { checkReplay, emptyDecisions, identities, rejectedSites, releaseSite } from "../src/planner.mjs";
+import { buildRequest, defaultForm } from "../src/request.mjs";
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../../gfoe/fixtures/engine/${name}.response.json`, import.meta.url), "utf8"));
+
+test("catalog comes from the live GET endpoint, independently of schematic references", async () => {
+  const defaults = { target_basis: "net", machines: { smelting: "stone-furnace", crafting: "assembling-machine-1" }, headroom: "0" };
+  const payload = { engine: "gfoe-engine/0.1", raw: [], defaults, limits: { districts: 200, machines: 10000 },
+    machines: { smelting: ["stone-furnace"], crafting: ["assembling-machine-1"] },
+    products: { widget: { category: "crafting", ingredients: {} } } };
+  const api = createApi({ base: "", fetch: async (url, init) => {
+    assert.equal(url, "/api/catalog");
+    assert.equal(init.method ?? "GET", "GET");
+    return Response.json(payload);
+  } });
+  assert.deepEqual(await api.catalog(), payload);
+  assert.deepEqual(defaultForm((await api.catalog()).defaults).machines, defaults.machines);
+  payload.products = {};
+  await assert.rejects(api.catalog(), /products/);
+});
+
+test("the live client posts engine requests and preserves all four fixture outcomes", async () => {
+  for (const name of ["complete", "existing-supply", "partial", "infeasible"]) {
+    const { map, production_request: request, options = {} } = JSON.parse(readFileSync(
+      new URL(`../../gfoe/fixtures/engine/${name}.request.json`, import.meta.url)));
+    const plan = load(name);
+    const api = createApi({ base: "", fetch: async (url, init) => {
+      assert.equal(url, "/api/engine/plan");
+      assert.deepEqual(JSON.parse(init.body), { map, production_request: request, options });
+      return Response.json(plan, { status: name === "infeasible" ? 422 : 200 });
+    } });
+    const result = await api.plan({ mapText: JSON.stringify(map), request, options });
+    assert.deepEqual(result, plan);
+    if (name === "existing-supply") {
+      const form = { ...defaultForm(), basis: "gross", supply: { "iron-plate": "600" },
+        installed: { "copper-plate": "450" }, committed: { "copper-plate": "150" } };
+      form.targets[0].rate = "2700";
+      assert.deepEqual(buildRequest(form).request.existing_supply, { "iron-plate": "600" });
+      checkReplay(result, identities(result), options.fixed, { ...emptyDecisions(), locked: ["iron-plate-1"] });
+    }
+  }
+});
+
+test("unsupported targets can be the only gap, including the null 422 response", async () => {
+  const data = load("complete"), partial = load("partial");
+  const unsupported = partial.targets["plastic-bar"];
+  data.status = "partial";
+  data.targets["plastic-bar"] = unsupported;
+  data.gaps.unsupported = partial.gaps.unsupported;
+  validatePlan(data);
+  Object.assign(data, { status: "infeasible", production: null, districts: null, targets: { "plastic-bar": unsupported },
+    placements: [], instances: [], destinations: [], requirements: { products: {}, raw: {} }, unmodeled: [],
+    error: { code: "infeasible", message: "None supported" } });
+  data.gaps.missing_layouts = [];
+  const api = createApi({ fetch: async () => Response.json(data, { status: 422 }) });
+  const plan = await api.plan({ mapText: "{}", request: { targets: { "plastic-bar": 60 } } });
+  assert.deepEqual(identities(plan), {});
+  assert.throws(() => checkReplay(plan, {}, {}, { ...emptyDecisions(), locked: ["iron-plate-1"] }), /iron-plate-1/);
+  assert.throws(() => validatePlan({ ...data, status: "complete" }), /targets|production/);
+});
+
+test("malformed rates, statuses, inconsistent readiness and absent instances fail validation", () => {
+  for (const damage of [
+    (d) => { d.requirements.products["iron-plate"].placed_capacity = "?" },
+    (d) => { d.targets["iron-plate"].status = "operating" },
+    (d) => { d.instances[0].layout.readiness = "construction-ready" },
+    (d) => d.instances.pop(),
+    (d) => { d.unmodeled[0].estimate = null },
+  ]) {
+    const plan = load("complete");
+    damage(plan);
+    assert.throws(() => validatePlan(plan));
+  }
+});
+
+test("a rejected replan releases only explicitly selected decisions and keeps the undo snapshot", () => {
+  const one = "iron-plate-1", ten = "iron-plate-10";
+  const held = { locked: [one, ten], manual: [ten], ore: { [one]: [2, 7], [ten]: [4, 0] } };
+  assert.deepEqual(rejectedSites("Unmatched districts: iron-plate-10.", held), [ten]);
+  assert.deepEqual(releaseSite(held, ten), { locked: [one], manual: [], ore: { [one]: [2, 7] } });
+  assert.deepEqual(held.locked, [one, ten]);
+});
 
 test("engine examples pass the current plan checks", () => {
   for (const name of ["complete", "existing-supply", "partial", "infeasible"]) {

@@ -1,8 +1,8 @@
-# GFOE Practical Factory Planner v0.1
+# GFOE · Production-driven factory workspace
 
 A local web page for viewing a Factorio map export, setting production targets and looking at proposed districts. Plain HTML, CSS and JavaScript with no packages and no build step.
 
-![Two synthetic sites with the original stone furnace arrays](screenshots/entity-bank.png)
+![Reference factory on the synthetic basin](screenshots/workspace.png)
 
 Rates are nominal. A catalog label means the core dimensions come from an existing layout. All other footprints are estimates. Construction, routes and sustained delivery remain unverified.
 
@@ -42,7 +42,7 @@ python -B -m experimental.gfoe.api
 
 Open <http://127.0.0.1:8766>. If the backend is not running, only demo mode works. After updating the files, reload with Ctrl+F5.
 
-For an editable example, leave Demo mode off. Generate a synthetic export in PowerShell and import it like a real map.
+For an editable example, choose **Try sample map** with Demo mode off. The live backend plans on synthetic terrain. Alternatively, generate this synthetic export with an extra iron deposit and import it like a real map.
 
 ```powershell
 python -B -m experimental.gui.fixtures.planner | Set-Content -Encoding utf8 "$env:TEMP\synthetic-planner.json"
@@ -50,7 +50,7 @@ python -B -m experimental.gui.fixtures.planner | Set-Content -Encoding utf8 "$en
 
 ### What the header shows
 
-`M3A · commit · branch`, then the mode and the backend. Hover for the full branch and commit, which come from the running backend. The page rechecks the backend every ten seconds. **Older backend running** means an earlier copy is still open, so stop it and start again.
+`M3B.1 · commit · branch`, then the mode and the backend. Hover for the full branch and commit, which come from the running backend. The page rechecks the backend every ten seconds. **Older backend running** means an earlier copy is still open, so stop it and start again.
 
 ### Browser compatibility
 
@@ -58,9 +58,9 @@ Use an ordinary browser such as Chrome. In ChatGPT's internal browser, entity re
 
 ## Entity preview
 
-Generate a plan with Demo mode off. **Entity view** is the default. Select a proposed district and press **Zoom to district**. At map scale the planner simplifies to boxes, then machines. Zoom closer to see inserters, belt arrows, furnace fires, assembler gears, science flasks and purple chests. Dashed internal bays are empty growth space. The header switches to [District view](screenshots/entity-district.png) without changing the plan. The old static demos have no entity geometry.
+Generate a plan with Demo mode off. **Entity view** is the default. Select a proposed district and press **Zoom to district**. At map scale the planner simplifies to boxes, then machines. Zoom closer to see inserters, belt arrows, furnace fires, assembler gears, science flasks and purple chests. Dashed internal bays are empty growth space. The map toolbar switches to [District view](screenshots/entity-district.png) without changing the plan. The old static demos have no entity geometry.
 
-To reproduce the screenshots, import this synthetic open map. Set 3,000/min of each ore and 0% headroom. Use **New plan** to discard prior positions between examples.
+For the older Milestone 2 examples, import this synthetic open map. Set 3,000/min of each ore and 0% headroom. Use **New plan** to discard prior positions between examples.
 
 ```powershell
 python -B -c "from experimental.gfoe.test_preview import bridge; import json; print(json.dumps(bridge(192)))" | Set-Content -Encoding utf8 "$env:TEMP\open-land.json"
@@ -73,7 +73,7 @@ python -B -c "from experimental.gfoe.test_preview import bridge; import json; pr
 | [Science](screenshots/entity-science.png) | Automation and logistic science packs 60 each |
 | [Construction mall](screenshots/entity-mall.png) | Inserters 60, transport belts 60 and assembling machine 1 at 30 |
 
-**Schematic** rows follow calculated machine counts. Belts, direct transfers and chest connections are illustrative. **Blueprint-backed** layouts use original catalog entities, without independent approval of the arrangement. **Validated** applies only to a single independently geometry-checked plate bank. Site preparation, utility connections, in-game construction and sustained production still need testing.
+**Schematic** rows follow calculated machine counts. Belts, direct transfers and chest connections are illustrative. **Blueprint-backed** layouts use original catalog entities, without independent approval of the arrangement. **Validated** on the map corresponds to **construction-ready** in the engine and applies only to the pinned plate bank after geometry, belt port and pole wiring checks. Site preparation, utility connections, in-game construction and sustained production still need testing.
 
 ### Try one plate bank in Factorio
 
@@ -89,15 +89,16 @@ Use **Import string** in Factorio and paste. The native bank is 11 × 55. Turn i
 ## Use
 
 1. **Import map export** and choose the export's `map.json`, or drop it on the map. The bounds and entry counts appear under the button.
-2. Set targets, machines, ore limits and headroom. Rates can be `60`, `7.5` or `15/2`.
-3. Open **Installed and committed capacity** to declare idle capacity or cap new machines.
+2. Choose goals from the live catalog. Presets replace the target list and set net rates. Net leaves the requested amount after internal consumption. Gross includes that consumption. Enter items per minute as `60`, `7.5` or `15/2`. **Check item ID** lets the engine explain unsupported products.
+3. Under **Existing supply & capacity**, supply is finished output. Idle capacity (installed minus committed) still needs ingredients. The machine cap limits new machines. **Machines & growth** sets crafting, smelting and headroom. **Ore limits & terrain** leaves ore unconstrained until you enter limits.
 4. Optional: choose **Mark on map** under a target, then click where you want it delivered. Use **Move** or drag the pin to change it, and **Clear** to remove it. Unmarked products are built by their ore supply, and the delivery trip is not counted.
-5. **Generate plan**, then select a district in the list or on the map.
+5. **Generate factory**. Check **Overview** for target status, gaps, new capacity and unmodeled needs. Select a site on the map or open **Districts** to see every instance. **Schematic references** opens the [separate gallery](screenshots/workspace-reference.png). No example is fitted to the selected site, placed or exported.
 6. Drag a proposed district and release to check the site. **Rotate 90°** swaps width and height around the center, rounding by at most half a tile. A white outline is pending. A [red outline and reason](screenshots/planner-rejected.png) show a rejected edit. The original plan stays active. Press Esc to clear the outline. For a missing district, choose **Place 0°** or **Place 90°**, then click the proposed center.
-7. **Lock** prevents dragging, rotating or automatic movement. **Generate plan** rechecks locks and manual sites first. **Unlock** allows edits again. **Reposition** explicitly returns that site to automatic search, holding other placed sites in place.
+7. **Lock** prevents dragging, rotating or automatic movement. **Replan factory** rechecks locks and manual sites while automatic sites can move. Lowering a goal may [reject a held district](screenshots/workspace-lock.png). Release the named site explicitly or restore the old inputs. Releasing also clears that district's manual position and ore override when indicated. Replan again to apply the change. **Unlock** allows edits again. **Reposition** explicitly returns that site to automatic search, holding other placed sites in place.
 8. Select a smelter. The orange circle and dashed line identify its assigned source. Choose **Pick ore on map** and click a circled deposit, or use the list. Manual choices survive replanning. Changing ore holds existing sites. Use **Automatic source** to clear an override. Stock below a minute of demand or unknown stock triggers a warning. A deposit may be inaccessible.
 9. **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y or Ctrl+Shift+Z) step through up to 30 accepted changes in this session, including moves, rotations, locks, source changes and replans. One drag is one step. A new change clears the redo steps. **Save plan** downloads a local `.gfoe.json` with the map name and digest, production inputs, destinations, placements, locks and overrides. **Export report** downloads the full calculation for review. Keep both files private. Neither contains the map.
-10. To [reopen](screenshots/planner-reopened.png), import the original export and choose **Open plan**. The map text must match, even its formatting. Confirm any change of request and renewed cliff consent. The backend recalculates and checks saved positions. An unmatched district, lock, ore source or illegal position leaves the previous plan intact. So does a damaged file or one from another version, and the message names the problem. [Restored example](screenshots/session-restored.jpg). **Restore inputs** reverts form edits. **New plan** explicitly starts over on the current map without placement decisions.
+10. To reopen a 0.2 plan, import the exact original export (or reload the sample) and choose **Open plan**. Confirm any change of request and renewed cliff consent. The backend recalculates and checks all saved sites. Illegal sites, unmatched decisions, damaged or newer files leave the previous plan intact. **Restore inputs** reverts form edits. **New plan** asks before clearing placement decisions.
+11. For [0.1 saves](API.md), the same map check applies. Review the list of positions, locks and ore choices that cannot be migrated safely. Accept to restore production inputs and destinations and generate fresh sites. Saving downloads a separate `factory-v02.gfoe.json`. The original file stays untouched.
 
 Trees and rocks are freely removable. Water, unscanned land, deposits, existing structures and reserves stay protected. Cliffs require consent. No action modifies a Factorio save.
 
@@ -106,6 +107,7 @@ Trees and rocks are freely removable. Water, unscanned land, deposits, existing 
 | Drag empty space, middle-drag, or arrow keys | Pan |
 | Scroll, or `+` and `-` | Zoom |
 | **Fit**, or `0` | Show all scanned land |
+| **Fit factory** | Frame placed districts |
 | Click, or `Enter` for the middle of the view | Place a destination while marking |
 | `Esc` | Stop marking |
 
@@ -119,11 +121,13 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 
 ## What each result means
 
+**Achievable** is a net production calculation under declared limits. **Gross** includes internal demand. **Installed** is the nominal capacity of proposed new machines, including spare capacity. **Placed** counts the subset assigned sites. Neither proves delivery. The engine does not propagate unplaced upstream losses into achievable rates. Check each target's status and the list of missing sites. Fuel, power, mining and logistics estimates need separate planning.
+
 | Result | Meaning |
 |---|---|
 | Complete | Rates are feasible on paper and every new district has a proposed site |
-| Partial | Rates are feasible on paper, but a district has no site or materials do not balance. The reasons are listed |
-| Infeasible | Declared limits are too low. Shortages and achievable rates are listed. Footprints still show the requested rates |
+| Partial | A product is unsupported, a district has no site or materials do not balance |
+| Infeasible | Declared limits prevent the requested rates, or all products are unsupported. Any footprints still show requested rates |
 | Cannot reach the backend | Not running, or not accepting this page |
 | Refused, or failed | HTTP 400 or 500, with the backend's code and message |
 | Does not match the API contract | The first wrong field is named, and nothing from that response is shown |
@@ -133,7 +137,7 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 | Path | Purpose |
 |---|---|
 | `src/api.mjs`, `src/schema.mjs` | Requests, and checks on every response. See [API.md](API.md) |
-| `src/request.mjs`, `src/rational.mjs` | Recipe catalog, form checks and exact rates |
+| `src/request.mjs`, `src/rational.mjs` | Presets, offline defaults, form checks and exact rates |
 | `src/importer.mjs` | Map export checks |
 | `src/destinations.mjs` | Destination pins and their explanations |
 | `src/viewport.mjs`, `src/raster.mjs`, `src/renderer.mjs`, `src/hit.mjs` | Map drawing and picking |
@@ -142,6 +146,38 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 | `src/history.mjs` | Undo and redo |
 | `src/identity.mjs` | Milestone, commit and connection status |
 | `src/demo.mjs`, `fixtures/` | Fixed demo mode and separate synthetic planner map generator |
+
+## Verify 3B.1
+
+Start the [launcher](#run) from the repository root. Leave Demo mode off.
+
+1. **Try sample map → Generate factory** with net 1,800 iron plates and 900 electronic circuits per minute. Expect [six sites](screenshots/workspace.png), including three iron districts, 2,700 gross iron, 1,350 copper and 2,700 cable. The circuit district has a missing layout. Check the separate schematic reference and switch to the processing unit. The plan and exported report stay unchanged.
+2. **Fit** the whole map. Drag `iron-plate-3` from the lower left bank onto clear land with its center near (−74, 62). Rotate it 90°, undo, redo and [lock it](screenshots/workspace-bank.png). Save. Raise iron to 2,700 and replan. The held placement stays fixed. Lower to 900 and replan. Expect [HTTP 400 naming that district](screenshots/workspace-lock.png). Explicitly unlock it and clear its site choices, then replan. Reload the sample and reopen the save to recover the rotated lock.
+3. With a fresh sample, choose **Gross / min**, iron 2,700, circuits 900, iron supply 600, copper installed 450 and committed 150. Expect 600 supply and 300 idle used. On a fresh net reference, set the iron ore limit to 1,800 and circuit machine cap to 5. Expect [422 with shortages](screenshots/workspace-short.png).
+4. On a fresh reference, **Check item ID** with `plastic-bar`. Expect partial even with every site placed. Remove both supported targets and replan for 422 with no sites. For a [crowded partial plan](screenshots/workspace-partial.png), import the map from the partial fixture and use its goals. The script below exercises both cases, plus a synthesized 0.1 file with an old `processing-1` lock and a real 0.2 download and restore.
+
+The optional [live check](verify-workspace.cjs) uses installed Google Chrome in a fresh headless profile. With both services running, Node 22, Python 3.11 and Playwright available to Node, run these commands in a second terminal at the repository root. The first two lines install the test driver outside the repo if needed. No browser library is required by the application.
+
+```powershell
+npm install --prefix "$env:TEMP\gfoe-browser" playwright@1.62.1
+$env:NODE_PATH = "$env:TEMP\gfoe-browser\node_modules"
+node experimental/gui/verify-workspace.cjs
+node experimental/gui/verify-workspace.cjs --bench
+```
+
+Add `--screenshots` to the first Node command to regenerate the six synthetic screenshots. For all four engine fixtures and save guards without Chrome, run `node --test` in `experimental/gui`. From the repository root, run `python -B -m unittest experimental.gfoe.test_production_layouts` for gallery geometry and endpoint isolation.
+
+### Workspace responsiveness
+
+Local Chrome 159.0.8154.113, 1540 × 950 CSS pixels, Python 3.11.1, pinned blueprint catalog available. Each scenario used the same synthetic open 2048² map from `bench_engine.ask(REFERENCE, 2048, 300)`, after map load. All districts placed.
+
+| Net targets / min | Sites | Planning HTTP median (range), ms | Render median (range), ms | Pan p50 / p95, ms | Zoom p50 / p95, ms |
+|---|---:|---:|---:|---:|---:|
+| Iron 1,800 + circuits 900 | 6 | 497 (481–535) | 7 (7–15) | 6.9 / 7.0 | 6.9 / 7.0 |
+| Iron 9,000 + circuits 4,500 | 28 | 2,052 (1,987–2,118) | 13 (12–14) | 6.9 / 7.0 | 6.9 / 7.0 |
+| Iron 180,000 | 200 | 3,061 (3,052–3,120) | 50 (42–51) | 6.9 / 7.0 | 6.9 / 7.0 |
+
+Three live POSTs per case. Resource Timing includes backend work and transfer. Rendering measures from response end to the second animation frame after the result appears, including parsing, validation, DOM updates and map drawing. Pan and zoom each sample 48 keyboard-driven animation frame intervals from Fit factory, four steps out and back. These include frame scheduling and do not measure GPU completion or guarantee interactive performance elsewhere. At 200 districts, zoom p95 was 48.7 ms before reusing the checked bank drawing within a frame. Reuse applies only to the identical validated #0 bank at 1 to under 5 pixels per tile, separately for each orientation. The planner and stored geometry are unchanged.
 
 ## Checks
 
@@ -165,7 +201,7 @@ python -B -m experimental.gui.fixtures.generate
 
 For drawing speed, open <http://127.0.0.1:8766/tests/bench.html> while the GUI is being served and keep the tab in front.
 
-### Measured speed
+### Historical drawing speed (pre-3B.1)
 
 Harry's PC, 2026-12-29, 1440 × 860 window, 144 Hz display.
 
@@ -189,7 +225,7 @@ This does not include the graphics card's own work. The benchmark's frame times 
 - Nothing has been checked in Factorio.
 - The backend's `reserved`, `reuse_sites` and `expansion_sites` options have no controls yet. Cliff removal and destinations do.
 - Destinations are cleared when a map is imported. Marking is off in demo mode.
-- The recipe catalog is a copy of `experimental/gfoe/recipes.py`. A test fails if products or ingredients differ.
+- Live targets use the engine catalog. Offline demo and 0.1 compatibility keep a tested copy of the original recipes.
 - The server reprocesses the map on release. Large maps can take several seconds per edit. Recovery tries at most two extra orders and can leave a partial plan.
-- Exact single-bank footprints cover 900 iron or copper plates/min or 180 steel/min using stone furnaces. Full compatible 48-furnace strips can repeat within the estimated district. Smaller strips use schematic rows. Existing saves reopen with the original footprint rules. New saves also record dimensions so a lock cannot silently change size.
+- The engine decides which plate and steel banks fit. Unmatched layouts remain schematic. [Spatial catalog integration](../../GFOE_OVERHAUL_ROADMAP.md) and manual district creation, duplication and removal need separate approval.
 - CI runs the node tests on pull requests. It does not run the browser benchmark or click through the page.

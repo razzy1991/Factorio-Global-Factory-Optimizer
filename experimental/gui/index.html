@@ -3,21 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GFOE Practical Factory Planner 0.1</title>
+  <title>GFOE · Factory workspace</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="src/app.mjs"></script>
 </head>
 <body>
   <header>
-    <h1>GFOE <span>Practical Factory Planner 0.1</span></h1>
+    <h1><svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" d="M2 28V13l9-5v6l9-5v6h2l2-12h5l1 25z"/><path stroke="#181c21" stroke-width="4" d="M6 22h4m4 0h4m4 0h4"/></svg> GFOE <span>Factory workspace</span></h1>
     <div id="identity"></div>
     <div id="health" role="status"></div>
     <div class="spacer"></div>
-    <select id="view-mode" aria-label="Factory view">
-      <option value="entity">Entity view</option>
-      <option value="district">District view</option>
-    </select>
+    <div id="catalog-error" role="alert" hidden></div>
     <label class="check"><input type="checkbox" id="demo-mode"> Demo mode</label>
     <select id="scenario" aria-label="Demo scenario" hidden></select>
     <button id="undo" title="Ctrl+Z" disabled>Undo</button>
@@ -34,14 +31,22 @@
     <section id="viewport" aria-label="Map">
       <canvas id="map" tabindex="0" aria-label="Factory map. Drag to pan, scroll to zoom, arrow keys and plus or minus also work."></canvas>
       <div id="empty">
-        <h2>No map loaded</h2>
-        <p>Import a Factorio map export, or turn on demo mode to look around with example data.</p>
-        <button type="button" id="empty-import">Import map export</button>
-        <button type="button" id="empty-demo">Open demo</button>
+        <svg viewBox="0 0 100 76" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m5 46 45 24 45-24M5 34l45 24 45-24M5 22 50 1l45 21-45 24z"/><path d="m32 10 44 22M28 34 70 10" stroke-dasharray="3 3"/></g></svg>
+        <h2>Plan your factory</h2>
+        <p>Drop a Factorio map export here or explore a synthetic map with the live engine.</p>
+        <button type="button" class="primary" id="empty-import">Import map export</button>
+        <button type="button" id="empty-sample">Try sample map</button>
       </div>
       <div id="picking" role="status" hidden></div>
       <div id="feedback" role="status" hidden></div>
-      <fieldset id="layers"><legend>Layers</legend></fieldset>
+      <div id="map-tools" hidden>
+        <select id="view-mode" aria-label="Factory view">
+          <option value="entity">Entity view</option>
+          <option value="district">District view</option>
+        </select>
+        <button type="button" id="focus-plan" hidden>Fit factory</button>
+      </div>
+      <details id="layers" hidden><summary>Layers</summary></details>
       <div id="zoom">
         <button type="button" data-zoom="1.5" aria-label="Zoom in">+</button>
         <button type="button" data-zoom="0.6667" aria-label="Zoom out">&minus;</button>

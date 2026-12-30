@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Production layout catalog | Codex | Working | codex/production-layout-catalog-v01 | Isolated schematic catalog, gallery and tests | Start `ac173681995054008eb8cc644f550b9e503d7ed3` (merged #23). Defer planner and GUI integration. |
+| Production layout catalog | Codex | Review | codex/production-layout-catalog-v01 | Isolated schematic catalog, gallery and tests | Start `ac173681995054008eb8cc644f550b9e503d7ed3` (merged #23). Harry reviews [draft PR #25](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/25) and [gallery](experimental/gfoe/PRODUCTION_LAYOUTS.md). Integration deferred. |
 
 ### Graphical Preview 0.1 backend coordination
 

@@ -1,6 +1,14 @@
 ﻿# GFOE - Current handoff
 
-## Current · Application Usability & Planning Workflow (Milestone 2.1 review)
+## Current · Production layout catalog (isolated review)
+
+[Draft PR #25](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/25) from `ac17368`, verified at `421b104`. [Gallery, checks and deferred integration](experimental/gfoe/PRODUCTION_LAYOUTS.md).
+
+- Twelve schematic modules reuse preview rows and add explicit ports, recipe ceilings and repeat offsets. Advanced circuits and processing units are preview-only. Milestone 3A and existing export paths are unchanged.
+- 86 focused Python tests and two GUI entity tests passed. Geometry checked at 0° and 90°. Chrome rendered the synthetic gallery. No map placement, Factorio construction or throughput verification.
+- Stop for Harry’s review. Any integration needs separate approval in a fresh session.
+
+## Previous checkpoint · Application Usability & Planning Workflow (Milestone 2.1 merged)
 
 [Draft PR #23](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/23) from `ad50280` (merged #22). Code verified at `921032a`. [Start and use](experimental/gui/README.md#run) · [Restored session](experimental/gui/screenshots/session-restored.jpg).
 

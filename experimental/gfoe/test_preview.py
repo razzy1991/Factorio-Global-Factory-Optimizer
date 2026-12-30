@@ -241,6 +241,48 @@ class PlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unscanned"):
             self.plan(allow_cliff_removal=True)
 
+    def test_edits_carry_entities_footprint_and_estimates_together(self):
+        def plan(**options):
+            return integrated_plan(dict(map=bridge(192), production_request=request(),
+                                        options=dict(options, destinations={"iron-plate": dict(x=5, y=5)})))
+        before = plan()
+        site = before["placements"][0]
+        for x, y, turn in [(site["x"] + 9, site["y"], 0), (60, 60, 90)]:
+            after = plan(fixed={site["id"]: dict(x=x, y=y, orientation=turn)})
+            moved = after["placements"][0]
+            self.assertEqual((moved["x"], moved["y"], moved["orientation"]), (x, y, turn))
+            size = [site["width"], site["height"]]
+            self.assertEqual([moved["width"], moved["height"]],
+                             size[::-1] if turn != site["orientation"] else size)
+            # Entities are stored unturned, so an edit may not add, drop or shift any.
+            self.assertEqual(moved["layout"], site["layout"])
+            self.assertTrue(moved["layout"]["entities"])
+            width, height = size if site["orientation"] == 0 else size[::-1]
+            self.assertTrue(all(0 <= e["x"] < width and 0 <= e["y"] < height for e in moved["layout"]["entities"]))
+            # The trip estimate is recalculated from the edited center.
+            leg, = after["destinations"][0]["legs"]
+            center = x + moved["width"] / 2, y + moved["height"] / 2
+            self.assertAlmostEqual(leg["tiles"], math.dist(center, (5.5, 5.5)), delta=1)
+            self.assertNotEqual(leg["tiles"], before["destinations"][0]["legs"][0]["tiles"])
+            self.assertEqual(after["production"], before["production"])
+
+    def test_locked_site_survives_replanning_but_stays_subject_to_checks(self):
+        first = ore_plan(targets=SCIENCE)
+        spot = next(p for p in first["placements"] if p["id"] == "processing-1")
+        held = dict(x=spot["x"] + 25, y=spot["y"] + 40, orientation=spot["orientation"])
+        for targets in (SCIENCE, dict(SCIENCE, **{"logistic-science-pack": 45})):
+            after = ore_plan(targets=targets, fixed={"processing-1": held})
+            placed = {p["id"]: p for p in after["placements"]}
+            self.assertEqual({k: placed["processing-1"][k] for k in held}, held)
+            boxes = [p for p in placed.values() if p["status"] == "placed"]
+            self.assertEqual(len(boxes), len(placed))
+            for i, a in enumerate(boxes):
+                for b in boxes[:i]:
+                    self.assertTrue(a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"]
+                                    or a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"])
+        with self.assertRaisesRegex(ValueError, "deposit"):  # a lock gives no exemption
+            ore_plan(targets=SCIENCE, fixed={"processing-1": dict(held, x=-400, y=0)})
+
     def test_overlap_unmatched_and_invalid_geometry(self):
         data = fixture(PLATES, [], 128, fixed=self.fixed)
         self.fixed["processing-2"] = self.fixed["processing-1"]

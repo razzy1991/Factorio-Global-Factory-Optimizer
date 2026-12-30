@@ -8,7 +8,25 @@ Rates are nominal. A catalog label means the core dimensions come from an existi
 
 ## Run
 
-You need Python 3.11 and a current browser. Run both commands from the repository root, each in its own terminal.
+You need Python 3.11 or newer and a current browser. No Python packages. On Windows, from the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Start-GFOE.ps1
+```
+
+[Start-GFOE.ps1](../../Start-GFOE.ps1) checks Python and both ports, starts the backend on 8765 and the page on 8766, waits until both answer and opens your default browser. Keep its window open. **Ctrl+C** there stops both services. If one of them stops, the launcher stops the other and says so.
+
+| Option | Effect |
+|---|---|
+| `-NoBrowser` | Starts both services without opening the browser |
+| `-Check` | Starts both, confirms they answer, stops them and exits. 0 means it worked |
+| `-Python <path>` | Uses that Python |
+
+If a port is taken, the launcher names the program and its process ID and leaves it running. Close that program yourself, then start again.
+
+### Start by hand
+
+Run both commands from the repository root, each in its own terminal.
 
 GUI:
 
@@ -29,6 +47,14 @@ For an editable example, leave Demo mode off. Generate a synthetic export in Pow
 ```powershell
 python -B -m experimental.gui.fixtures.planner | Set-Content -Encoding utf8 "$env:TEMP\synthetic-planner.json"
 ```
+
+### What the header shows
+
+`M2.1 · commit · branch`, then the mode and the backend. Hover for the full branch and commit, which come from the running backend. The page rechecks the backend every ten seconds. **Older backend running** means an earlier copy is still open, so stop it and start again.
+
+### Browser compatibility
+
+Use an ordinary browser such as Chrome. In ChatGPT's internal browser, entity rendering, moving and rotating did not work correctly in Harry's Milestone 2 test, while external Chrome worked. The cause is unverified.
 
 ## Entity preview
 
@@ -70,8 +96,8 @@ Use **Import string** in Factorio and paste. The native bank is 11 × 55. Turn i
 6. Drag a proposed district and release to check the site. **Rotate 90°** swaps width and height around the center, rounding by at most half a tile. A white outline is pending. A [red outline and reason](screenshots/planner-rejected.png) show a rejected edit. The original plan stays active. Press Esc to clear the outline. For a missing district, choose **Place 0°** or **Place 90°**, then click the proposed center.
 7. **Lock** prevents dragging, rotating or automatic movement. **Generate plan** rechecks locks and manual sites first. **Unlock** allows edits again. **Reposition** explicitly returns that site to automatic search, holding other placed sites in place.
 8. Select a smelter. The orange circle and dashed line identify its assigned source. Choose **Pick ore on map** and click a circled deposit, or use the list. Manual choices survive replanning. Changing ore holds existing sites. Use **Automatic source** to clear an override. Stock below a minute of demand or unknown stock triggers a warning. A deposit may be inaccessible.
-9. **Undo** restores up to 30 accepted changes in this session, including rotations, locks, source changes and replans. **Save plan** downloads a local `.gfoe.json` with the map name and digest, production inputs, destinations, placements, locks and overrides. **Export report** downloads the full calculation for review. Keep both files private. Neither contains the map.
-10. To [reopen](screenshots/planner-reopened.png), import the original export and choose **Open plan**. The map text must match, even its formatting. Confirm any change of request and renewed cliff consent. The backend recalculates and checks saved positions. An unmatched district, lock, ore source or illegal position leaves the previous plan intact. **Restore inputs** reverts form edits. **New plan** explicitly starts over on the current map without placement decisions.
+9. **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y or Ctrl+Shift+Z) step through up to 30 accepted changes in this session, including moves, rotations, locks, source changes and replans. One drag is one step. A new change clears the redo steps. **Save plan** downloads a local `.gfoe.json` with the map name and digest, production inputs, destinations, placements, locks and overrides. **Export report** downloads the full calculation for review. Keep both files private. Neither contains the map.
+10. To [reopen](screenshots/planner-reopened.png), import the original export and choose **Open plan**. The map text must match, even its formatting. Confirm any change of request and renewed cliff consent. The backend recalculates and checks saved positions. An unmatched district, lock, ore source or illegal position leaves the previous plan intact. So does a damaged file or one from another version, and the message names the problem. [Restored example](screenshots/session-restored.jpg). **Restore inputs** reverts form edits. **New plan** explicitly starts over on the current map without placement decisions.
 
 Trees and rocks are freely removable. Water, unscanned land, deposits, existing structures and reserves stay protected. Cliffs require consent. No action modifies a Factorio save.
 
@@ -112,7 +138,9 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 | `src/destinations.mjs` | Destination pins and their explanations |
 | `src/viewport.mjs`, `src/raster.mjs`, `src/renderer.mjs`, `src/hit.mjs` | Map drawing and picking |
 | `src/results.mjs`, `src/inspector.mjs`, `src/controls.mjs`, `src/app.mjs` | Results, panels and page wiring |
-| `src/planner.mjs` | Site decisions, map identity and replay checks |
+| `src/planner.mjs` | Site decisions, map identity, saved plan checks and replay checks |
+| `src/history.mjs` | Undo and redo |
+| `src/identity.mjs` | Milestone, commit and connection status |
 | `src/demo.mjs`, `fixtures/` | Fixed demo mode and separate synthetic planner map generator |
 
 ## Checks
@@ -121,6 +149,12 @@ From `experimental/gui`, with Node 22:
 
 ```powershell
 node --test
+```
+
+The launcher tests run from the repository root on Windows, on spare ports:
+
+```powershell
+python -B -m unittest experimental.gfoe.test_launcher
 ```
 
 To rebuild the fixtures from the repository root:
@@ -150,7 +184,8 @@ This does not include the graphics card's own work. The benchmark's frame times 
 
 ## Limitations
 
-- Tested in one Chromium browser on Windows. No touch pinch zoom.
+- Tested in Chromium browsers on Windows. No touch pinch zoom. See [browser compatibility](#browser-compatibility).
+- The launcher is for Windows PowerShell 5.1. Elsewhere, start both services by hand.
 - Nothing has been checked in Factorio.
 - The backend's `reserved`, `reuse_sites` and `expansion_sites` options have no controls yet. Cliff removal and destinations do.
 - Destinations are cleared when a map is imported. Marking is off in demo mode.

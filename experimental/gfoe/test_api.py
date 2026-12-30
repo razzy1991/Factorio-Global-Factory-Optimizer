@@ -1,6 +1,8 @@
 """Exercise the public JSON contract over a real loopback socket."""
 import http.client
 import json
+import subprocess
+import tempfile
 import threading
 import unittest
 from unittest.mock import patch
@@ -48,10 +50,33 @@ class ApiTests(unittest.TestCase):
             conn.close()
 
     def test_health_and_cors(self):
-        self.assertEqual(self.call("health", 200, method="GET"), {"version": "0.1", "status": "ok"})
+        health = self.call("health", 200, method="GET")
+        app = health.pop("app")
+        self.assertEqual(health, {"version": "0.1", "status": "ok"})
+        self.assertEqual(app.keys(), {"milestone", "branch", "commit"})
+        self.assertEqual(app["milestone"], api.MILESTONE)
         self.call("plan", 204, method="OPTIONS")
         self.call("map", 400, bridge(), origin="https://outside.invalid")
         self.call("missing", 404, method="GET")
+
+    def test_identity_reads_git_and_survives_without_it(self):
+        identity = api.identity.__wrapped__  # without the per-process cache
+        with tempfile.TemporaryDirectory() as folder:
+            missing = dict(milestone=api.MILESTONE, branch=None, commit=None)
+            self.assertEqual(identity(folder), missing)
+            git = ["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+            try:
+                subprocess.run([*git, "init", "-q", "-b", "trial/one"], check=True, capture_output=True)
+            except FileNotFoundError:
+                self.skipTest("Git is not installed")
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True, capture_output=True)
+            found = identity(folder)
+            self.assertEqual(found["branch"], "trial/one")
+            self.assertRegex(found["commit"], "^[0-9a-f]{40}$")
+            subprocess.run([*git, "checkout", "-q", "--detach"], check=True, capture_output=True)
+            self.assertEqual(identity(folder), dict(found, branch=None))
+        with patch.object(api.subprocess, "run", side_effect=FileNotFoundError):
+            self.assertEqual(identity("."), missing)
 
     def test_map_contract(self):
         raw = dict(bridge(), water_runs=[dict(x=5, y=1, n=3)], resources=[dict(x=1.5, y=5.5, name="coal")],

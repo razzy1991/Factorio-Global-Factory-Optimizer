@@ -19,6 +19,8 @@ export function parseExport(source) {
     throw new ImportError(`The file is not valid JSON. ${error.message}`);
   }
   need(isObject(raw), "Expected a JSON object at the top level of the export.");
+  need(!String(raw.format).startsWith("gfoe-planner/"),
+    "This is a saved plan, not a map export. Import its map first, then choose Open plan.");
   need(!("targets" in raw && "raw_limits" in raw), "This is a production request, not a map export.");
   need(!Array.isArray(raw.terrain) && raw.bounds?.min_x === undefined,
     "This is a processed map result. Import the original Factorio map export instead.");

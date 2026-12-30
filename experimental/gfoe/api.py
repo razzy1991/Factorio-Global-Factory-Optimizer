@@ -2,9 +2,12 @@
 import argparse
 import json
 import re
+import subprocess
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from experimental.districts.adapter import adapt
 from experimental.districts.audit import audit
@@ -17,8 +20,22 @@ from .preview_map import normalize
 from .spatial import PlacementError, destination_report, marks, place
 
 VERSION = "0.1"
+MILESTONE = "2.1"  # Shown by the GUI. src/identity.mjs must match.
 MAX_BODY = 64 * 1024 * 1024
 LOCAL = r"(?:localhost|127\.0\.0\.1)(?::[0-9]+)?"
+
+
+@lru_cache
+def identity(folder=Path(__file__).parent):
+    """What is running. The first call is kept, so later commits do not relabel this process."""
+    def git(*args):
+        try:
+            run = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return run.stdout.strip() or None if run.returncode == 0 else None
+    return dict(milestone=MILESTONE, branch=git("symbolic-ref", "--short", "-q", "HEAD"),
+                commit=git("rev-parse", "--verify", "-q", "HEAD"))
 
 
 def preferences(options):
@@ -138,7 +155,7 @@ def reject_constant(value):
 
 def dispatch(method, path, body):
     if (method, path) == ("GET", "/api/health"):
-        return 200, dict(version=VERSION, status="ok")
+        return 200, dict(version=VERSION, status="ok", app=identity())
     if method != "POST" or path not in ("/api/map", "/api/plan"):
         return 404, error("not_found", "Unknown endpoint")
     data = json.loads(body.decode("utf-8-sig"), parse_float=Decimal, parse_constant=reject_constant,
@@ -194,6 +211,11 @@ class Handler(BaseHTTPRequestHandler):
             status, payload = 500, error("internal_error", "The preview could not be generated.")
         self.reply(status, payload)
 
+    def log_request(self, code="-", size="-"):
+        # The GUI polls health. Only its failures are worth a line.
+        if not (getattr(self, "path", None) == "/api/health" and code == 200):
+            super().log_request(code, size)
+
     do_GET = do_POST = do_OPTIONS = handle_api
 
 
@@ -202,7 +224,10 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
-        print(f"GFOE preview at http://127.0.0.1:{server.server_port}", flush=True)
+        app = identity()
+        print(f"GFOE preview at http://127.0.0.1:{server.server_port} (milestone {app['milestone']}"
+              f", {app['branch'] or 'no branch'} @ {(app['commit'] or 'unknown')[:7]})",
+              flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

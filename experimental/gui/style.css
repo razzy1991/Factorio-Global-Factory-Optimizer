@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   --bg: #17181a; --panel: #212326; --raised: #2b2e32; --line: #3b3f45; --text: #e4e2dc; --dim: #a3a59f;
-  --accent: #f0932b; --good: #6cc070; --warn: #f0c541; --bad: #f0705e; --info: #55c7e0;
+  --accent: #f0932b; --good: #6cc070; --warn: #f0c541; --bad: #f0705e; --info: #55c7e0; --pin: #ee7fd5;
   font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -55,11 +55,19 @@ th.num { text-align: right; }
 #capacity col.wide { width: 40%; }
 #capacity table { table-layout: fixed; }
 #capacity tr.unused { opacity: .55; }
+.deliver { display: flex; align-items: center; gap: 6px; margin: -1px 0 10px; padding-left: 8px; border-left: 2px solid var(--line); color: var(--dim); }
+.deliver span { flex: 1; }
+.deliver.marked { border-color: var(--pin); color: var(--text); }
+.deliver.picking { border-color: var(--accent); color: var(--accent); }
+button.small { padding: 1px 8px; }
 summary { cursor: pointer; margin: 4px 0; }
 
 #viewport { position: relative; overflow: hidden; background: #0c0d0e; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 #map.dragging { cursor: grabbing; }
+#map.pin { cursor: move; }
+#map.picking { cursor: crosshair; }
+#picking { position: absolute; top: 10px; left: 50px; width: max-content; max-width: calc(100% - 230px); padding: 6px 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: 4px; z-index: 1; }
 #map:focus-visible { outline-offset: -2px; }
 #empty { position: absolute; inset: 0; margin: auto; width: min(340px, 90%); height: max-content; text-align: center; }
 #empty h2 { font-size: 17px; }
@@ -91,6 +99,9 @@ summary { cursor: pointer; margin: 4px 0; }
 .district.existing { border-left-color: #9aa0a6; }
 .district[aria-pressed=true] { border-color: var(--accent); background: #35332d; }
 .district span { display: block; }
+.destination { margin-bottom: 8px; padding-left: 8px; border-left: 2px solid var(--line); }
+.destination.marked { border-color: var(--pin); }
+.destination > div { display: flex; justify-content: space-between; gap: 8px; }
 .detail { margin: -2px 0 8px; padding: 6px 8px; border: 1px solid var(--line); border-top: 0; }
 .detail h3 { font-size: 12px; margin-top: 6px; }
 #inspector ul { padding-left: 16px; }

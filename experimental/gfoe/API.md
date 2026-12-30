@@ -71,7 +71,8 @@ type Request = {
   production_request: ProductionRequest,
   options?: {
     allow_cliff_removal?: boolean, // default false
-    reserved?: Rect[], reuse_sites?: Rect[], expansion_sites?: Rect[] // default []
+    reserved?: Rect[], reuse_sites?: Rect[], expansion_sites?: Rect[], // default []
+    destinations?: Record<string,{x:int,y:int}> // target product -> tile inside the map bounds
   }
 }
 type Rate = number|string // nonnegative integer, decimal or "numerator/denominator"
@@ -86,9 +87,16 @@ type Placement = {
   reason?:string,
   assigned_patch?:{name:string, anchor:[int,int], x:number, y:number, tiles:int, stock:number|null}
 }
+type Destination = {
+  item:string, x:int|null, y:int|null,         // null when unmarked
+  basis:"marked"|"supply"|"none"|"existing",   // what guided the sites
+  legs:{from:string, rate:number, tiles:number|null}[], // tiles null when either end is unknown
+  haul:number|null                             // sum of rate × tiles, null unless every leg is known
+}
 type Plan = {
   version:"0.1", status:"complete"|"partial"|"infeasible",
-  production:Production, districts:DistrictResult, placements:Placement[], warnings:string[]
+  production:Production, districts:DistrictResult, placements:Placement[],
+  destinations:Destination[], warnings:string[]
 }
 ```
 
@@ -101,6 +109,16 @@ Site costs use construction 20%, logistics 35%, space 15%, expandability 30%.
 The respective estimates are footprint fraction covered by consented cliffs, distance to linked supply or
 placed districts, distance to the group center and occupied fraction of an
 eight-tile surrounding strip. Only the footprint itself reserves land.
+
+**Destinations.** Each entry of `options.destinations` must name a current target.
+Its rate × straight-line distance joins the logistics cost like any other leg.
+It never overrides protection, reuse preference or production. Without one, a
+connected group of districts starts from the cheapest cluster of its ores, at their
+rate-weighted center. Equal clusters prefer more known stock, then world order.
+The map origin is never used. `destinations` in the response has one row per target
+with an output link. `supply` means sited by ore and linked districts, `existing`
+means made by declared idle machines whose location is unknown, and `none` means no
+ore is mapped, so a warning says the position is arbitrary.
 
 Trees and rocks never affect eligibility, score or ties. The inspector counts
 normalized tree cells, rock boxes and cliff boxes once each where they overlap
@@ -118,12 +136,12 @@ The preview first minimizes known stock shortfall for one minute of requested
 input. Unknown stock remains eligible. This screen cannot verify extraction
 rates or reserve stock. Declared raw limits still govern production.
 Among those patches the planner compares the sum of link rates times
-Euclidean distances from a proposed rate-weighted center to the ore and
-located districts. Ties favor proximity to the group center, then patch
-coordinates and anchor. For smelter site scoring, divide that sum at the
+Euclidean distances from a proposed rate-weighted center to the ore, marked
+destinations and located districts. Ties favor proximity to the group center, then patch
+coordinates and anchor. For site scoring, divide that sum at the
 candidate by total linked rate and map diagonal. Recheck the source at the
-selected site. A second pass can use preliminary downstream locations when
-a consumer fits later, provided no previously placed district is lost.
+selected site. One second pass uses the preliminary locations of all linked
+districts. It is kept only if no placed district is lost and located haul falls.
 This heuristic leaves production links unchanged. Future plans can split
 supply between patches or route through centralized unloading hubs.
 

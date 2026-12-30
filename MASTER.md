@@ -1,14 +1,25 @@
 ﻿# GFOE - Current handoff
 
-## Current · Free clearing (Step 1 review)
+## Current · Output destinations (Step 2 review)
+
+[Draft PR #19](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/19) from `2ede171` (merged #18). [Results, screenshots and limitations](GFOE_OUTPUT_DESTINATIONS.md). Players mark, move or clear a delivery point per product. Unmarked groups start from their located ore, and the map origin is no longer used.
+
+- Circuits follow mines moved 600 tiles exactly. Chain 80,179 against 333,988 before. **The 59,539 target is missed** until sites are reconsidered together (Step 3).
+- Haul passes 8/12 (was 7), all marks 4/12 (was 3). **Growth fails 7/12 (was 5)**: `circuits`, `science` and `established` are new, `separate` is fixed. Step 3c limits movement.
+- Mapped haul fell 36% on the developed private map and 34% on the lightly built one. No overlaps.
+- Python 128 passed with both private maps, none skipped. Node 101 passed. Checked in a browser against the real backend. No Factorio verification.
+
+Stop for Harry's review. Step 3a needs separate approval.
+
+## Previous checkpoint · Free clearing (merged)
+
+[Draft PR #18](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/18) from `141577940f0dc83615e7ef7786f866dad890072a` (merged #17). [Benchmarks, screenshots and limitations](GFOE_FREE_CLEARING.md). Tested `224a9ea`. Forest haul fell from 121,950.83 to 32,853.08 item-tiles/min. Both stability pairs pass. Live inspector showed 60 tree cells and zero after bare map replacement. Python 103 passed, 14 skipped for private inputs. Node 95 passed. No Factorio verification.
+
+Haul passes 7/12, combined 3/12. Four proximity and five growth failures remain. Keep the protected padding failure until Step 5.
 
 ## Separate checkpoint · Game Intelligence Foundation (merged)
 
 [PR #16](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/16) · [Exporter and verification](GAME_INTELLIGENCE.md). Factorio 2.1.23 exported 217 base and 662 Space Age recipes. All 12 planner recipes and six machine speeds matched. No planner integration.
-
-[Draft PR #18](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/18) from `141577940f0dc83615e7ef7786f866dad890072a` (merged #17). [Benchmarks, screenshots and limitations](GFOE_FREE_CLEARING.md). Tested `224a9ea`. Forest haul fell from 121,950.83 to 32,853.08 item-tiles/min. Both stability pairs pass. Live inspector showed 60 tree cells and zero after bare map replacement. Python 103 passed, 14 skipped for private inputs. Node 95 passed. No Factorio verification.
-
-Haul passes 7/12, combined 3/12. Four proximity and five growth failures remain. Keep the protected padding failure until Step 5. Stop for Harry's review. Step 2 needs separate approval in a fresh session.
 
 ## Previous checkpoint · Factory architecture V2 (merged)
 

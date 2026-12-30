@@ -29,14 +29,17 @@ Open <http://127.0.0.1:8766>. If the backend is not running, only demo mode work
 1. **Import map export** and choose the export's `map.json`, or drop it on the map. The bounds and entry counts appear under the button.
 2. Set targets, machines, ore limits and headroom. Rates can be `60`, `7.5` or `15/2`.
 3. Open **Installed and committed capacity** to declare idle capacity or cap new machines.
-4. **Generate plan**, then select a district in the list or on the map.
-5. **Export JSON** saves the request and the full response, including partial and infeasible plans. The map is left out.
+4. Optional: choose **Mark on map** under a target, then click where you want it delivered. Use **Move** or drag the pin to change it, and **Clear** to remove it. Unmarked products are built by their ore supply, and the delivery trip is not counted.
+5. **Generate plan**, then select a district in the list or on the map.
+6. **Export JSON** saves the request and the full response, including partial and infeasible plans. The map is left out.
 
 | Map control | Action |
 |---|---|
 | Drag, or arrow keys | Pan |
 | Scroll, or `+` and `-` | Zoom |
 | **Fit**, or `0` | Show all scanned land |
+| Click, or `Enter` for the middle of the view | Place a destination while marking |
+| `Esc` | Stop marking |
 
 The six layer switches are saved in the page address.
 
@@ -64,6 +67,7 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 | `src/api.mjs`, `src/schema.mjs` | Requests, and checks on every response. See [API.md](API.md) |
 | `src/request.mjs`, `src/rational.mjs` | Recipe catalog, form checks and exact rates |
 | `src/importer.mjs` | Map export checks |
+| `src/destinations.mjs` | Destination pins and their explanations |
 | `src/viewport.mjs`, `src/raster.mjs`, `src/renderer.mjs`, `src/hit.mjs` | Map drawing and picking |
 | `src/results.mjs`, `src/inspector.mjs`, `src/controls.mjs`, `src/app.mjs` | Results, panels and page wiring |
 | `src/demo.mjs`, `fixtures/` | Demo mode. Every fixture has `"_demo": true` |
@@ -105,7 +109,8 @@ This does not include the graphics card's own work. The benchmark's frame times 
 
 - Tested in one Chromium browser on Windows. No touch pinch zoom.
 - Nothing has been checked in Factorio.
-- The backend's `reserved`, `reuse_sites` and `expansion_sites` options have no controls yet. Only cliff removal does.
+- The backend's `reserved`, `reuse_sites` and `expansion_sites` options have no controls yet. Cliff removal and destinations do.
+- Destinations are cleared when a map is imported. Marking is off in demo mode.
 - The recipe catalog is a copy of `experimental/gfoe/recipes.py`. A test fails if products or ingredients differ.
 - Unplaced districts are listed with reasons, but cannot be drawn because they have no position.
 - CI runs the node tests on pull requests. It does not run the browser benchmark or click through the page.

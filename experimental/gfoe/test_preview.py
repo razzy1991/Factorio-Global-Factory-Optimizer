@@ -5,6 +5,7 @@ import random
 import unittest
 
 from .api import integrated_plan
+from .engineering.cases import fixture
 from .extract import LAYERS, MAPS, Mask
 from .integrate import HERE, ROOT
 from .preview_map import normalize
@@ -103,8 +104,9 @@ class OreTests(unittest.TestCase):
 
     def test_small_near_patch_and_insufficient_declared_supply(self):
         targets = {"iron-plate": 900}
-        self.assertEqual(ore_plan(targets=targets)["placements"][0]["assigned_patch"]["x"], 200)
-        plan = ore_plan(targets=targets, sizes={200: 2}, iron_limit=400)
+        middle = {"iron-plate": dict(x=0, y=0)}
+        self.assertEqual(ore_plan(targets=targets, destinations=middle)["placements"][0]["assigned_patch"]["x"], 200)
+        plan = ore_plan(targets=targets, sizes={200: 2}, iron_limit=400, destinations=middle)
         self.assertEqual(plan["status"], "infeasible")
         iron = plan["placements"][0]
         self.assertEqual(iron["assigned_patch"]["x"], -400)
@@ -127,6 +129,87 @@ class OreTests(unittest.TestCase):
         missing = ore_plan({}, targets)["placements"][0]
         self.assertNotIn("assigned_patch", missing)
         self.assertIn("unverified", missing["reason"])
+
+
+def moved(patches, dx, dy=0):
+    return [(name, x + dx, y + dy) for name, x, y in patches]
+
+
+class DestinationTests(unittest.TestCase):
+    """Synthetic open land. Nothing here may depend on where (0,0) happens to be."""
+    CABLE = [("copper-ore", -300, 40)]
+    CIRCUITS = [("iron-ore", -160, -65), ("copper-ore", -160, 65)]
+
+    def plan(self, targets, patches, size=2048, **options):
+        return integrated_plan(fixture(targets, patches, size, **options))
+
+    def test_unmarked_group_follows_its_mines(self):
+        for targets, patches in [({"electronic-circuit": 300}, self.CIRCUITS), ({"copper-cable": 300}, self.CABLE),
+                                 ({"iron-plate": 900}, [("iron-ore", -100, 0), ("iron-ore", 250, 0)])]:
+            with self.subTest(targets=targets):
+                before = centers(self.plan(targets, patches))
+                after = centers(self.plan(targets, moved(patches, 600)))
+                self.assertEqual(after, {k: (x + 600, y) for k, (x, y) in before.items()})
+
+    def test_a_marked_product_is_made_closer_to_its_destination(self):
+        # Cable takes up twice the belts of its plates, so its assemblers belong at the receiving end.
+        goal = dict(x=400, y=-300)
+        away = centers(self.plan({"copper-cable": 300}, self.CABLE))["manufacturing-1"]
+        near = centers(self.plan({"copper-cable": 300}, self.CABLE, destinations={"copper-cable": goal}))
+        self.assertLess(math.dist(near["manufacturing-1"], (400, -300)), 60)
+        self.assertGreater(math.dist(away, (400, -300)), 500)
+
+    def test_destination_chooses_between_patches(self):
+        patches = [("iron-ore", -400, 0), ("iron-ore", 400, 0)]
+        for x in (-300, 300):
+            plan = self.plan({"iron-plate": 900}, patches, destinations={"iron-plate": dict(x=x, y=0)})
+            self.assertEqual(plan["placements"][0]["assigned_patch"]["x"], math.copysign(400, x))
+
+    def test_report_gives_each_leg_or_the_fallback(self):
+        targets = {"iron-plate": 900, "copper-plate": 900}
+        patches = [("iron-ore", -200, 0), ("copper-ore", 200, 0)]
+        plan = self.plan(targets, patches, destinations={"iron-plate": dict(x=-100, y=50)})
+        rows = {row["item"]: row for row in plan["destinations"]}
+        self.assertEqual(set(rows), set(targets))
+        marked, = rows["iron-plate"]["legs"]
+        distance = math.dist(centers(plan)[marked["from"]], (-100, 50))
+        self.assertEqual((rows["iron-plate"]["x"], rows["iron-plate"]["y"], rows["iron-plate"]["basis"]),
+                         (-100, 50, "marked"))
+        self.assertAlmostEqual(marked["tiles"], distance, places=1)
+        self.assertAlmostEqual(rows["iron-plate"]["haul"], 900 * distance, places=0)
+        copper = rows["copper-plate"]
+        self.assertEqual((copper["x"], copper["y"], copper["basis"], copper["haul"]), (None, None, "supply", None))
+        self.assertIsNone(copper["legs"][0]["tiles"])
+        self.assertFalse([p for p in plan["placements"] if "origin" in p["reason"]])
+
+    def test_without_ore_or_destination_the_plan_says_so(self):
+        plan = self.plan({"iron-plate": 900}, [])
+        self.assertEqual(plan["destinations"][0]["basis"], "none")
+        self.assertEqual(plan["status"], "complete")
+        self.assertTrue([w for w in plan["warnings"] if "no located ore or destination" in w])
+        marked = self.plan({"iron-plate": 900}, [], destinations={"iron-plate": dict(x=300, y=300)})
+        self.assertLess(math.dist(centers(marked)["processing-1"], (300, 300)), 60)
+
+    def test_destination_on_protected_land_overrides_no_protection(self):
+        box = dict(x=80, y=80, width=60, height=60)
+        plan = self.plan({"iron-plate": 900}, [], reserved=[box], destinations={"iron-plate": dict(x=110, y=110)})
+        site, = plan["placements"]
+        self.assertTrue(site["x"] + site["width"] <= 80 or site["x"] >= 140
+                        or site["y"] + site["height"] <= 80 or site["y"] >= 140)
+
+    def test_reason_lists_every_pull_once(self):
+        goals = {item: dict(x=0, y=300) for item in SCIENCE}
+        plan = self.plan(SCIENCE, self.CIRCUITS, destinations=goals)
+        science = next(p for p in plan["placements"] if p["id"] == "science-1")
+        self.assertEqual(science["reason"], "Near the marked automation-science-pack destination, "
+                         "the marked logistic-science-pack destination and the supply of linked districts.")
+
+    def test_production_is_unchanged_by_a_destination(self):
+        plain = self.plan({"electronic-circuit": 300}, self.CIRCUITS)
+        marked = self.plan({"electronic-circuit": 300}, self.CIRCUITS,
+                           destinations={"electronic-circuit": dict(x=500, y=500)})
+        for key in ("production", "districts", "status"):
+            self.assertEqual(plain[key], marked[key])
 
 
 class PreviewTests(unittest.TestCase):

@@ -71,7 +71,8 @@ class ApiTests(unittest.TestCase):
         for data, status in [(example, "complete"),
                              (dict(map=bridge(), production_request=request("electronic-circuit")), "partial")]:
             result = self.call("plan", 200, data)
-            self.assertEqual(set(result), {"version", "status", "production", "districts", "placements", "warnings"})
+            self.assertEqual(set(result), {"version", "status", "production", "districts", "placements",
+                                           "destinations", "warnings"})
             self.assertEqual(result["version"], "0.1")
             self.assertEqual(result["status"], status)
             self.assertTrue(all(isinstance(w, str) for w in result["warnings"]))
@@ -100,6 +101,10 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(self.call("map", 400, raw)["error"]["code"], "invalid_input")
         data = dict(map=bridge(), production_request=request())
         for change in [dict(options={"redevelop": True}), dict(options={"reserved": [dict(x=0)]}),
+                       *(dict(options={"destinations": d}) for d in (
+                           [], {"copper-plate": dict(x=1, y=1)}, {"iron-plate": dict(x=1)},
+                           {"iron-plate": dict(x=1.5, y=1)}, {"iron-plate": dict(x=1, y=1, z=1)},
+                           {"iron-plate": dict(x=33, y=1)}, {"iron-plate": None})),
                        dict(production_request={}), dict(production_request=dict(request(), headroom="1e500")),
                        dict(production_request=dict(request(), targets={"iron-plate": 10**8}))]:
             self.assertEqual(self.call("plan", 400, dict(data, **change))["error"]["code"], "invalid_input")

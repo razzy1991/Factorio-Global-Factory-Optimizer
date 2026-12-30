@@ -98,9 +98,15 @@ never inferred from map entities. The site lists identify clear areas the player
 can reuse or expand into. Full containment wins in order of reuse, expansion,
 new construction. No preference overrides protection. No redevelopment.
 Site costs use construction 20%, logistics 35%, space 15%, expandability 30%.
-The respective estimates are clearing fraction, distance to linked supply or
+The respective estimates are footprint fraction covered by consented cliffs, distance to linked supply or
 placed districts, distance to the group center and occupied fraction of an
 eight-tile surrounding strip. Only the footprint itself reserves land.
+
+Trees and rocks never affect eligibility, score or ties. The inspector counts
+normalized tree cells, rock boxes and cliff boxes once each where they overlap
+the placed footprint (including reserved growth) with positive area. Touching
+edges do not count. A cell can contain several trees. These estimates use
+the imported map and do not add fields to the plan or export.
 
 `reason` is a single line. A placed smelter with mapped supply can also
 return a provisional `assigned_patch`. Same-ore tiles sharing edges form a

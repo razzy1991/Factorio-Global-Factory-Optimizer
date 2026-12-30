@@ -121,7 +121,7 @@ def masks(world, options):
             free.paint(extent(rect), True)
         elif kind == "water" or (kind == "cliff" and not options.get("allow_cliff_removal")):
             free.paint(extent(rect))
-        else:
+        elif kind == "cliff":
             clearing.paint(extent(rect), True)
     for row in world["resources"]:
         x, y = row["x"], row["y"]

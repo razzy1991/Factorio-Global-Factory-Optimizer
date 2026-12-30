@@ -7,6 +7,18 @@ const REASONS = {
   blocked: "No eligible land, or the footprint is larger than the map.",
 };
 
+export function clearingCounts(footprint, terrain) {
+  if (!footprint || !terrain) return null;
+  const { x, y, width, height } = footprint;
+  const counts = { tree: 0, rock: 0, cliff: 0 };
+  for (const r of terrain) {
+    if (!Object.hasOwn(counts, r.kind)) continue;
+    if (Math.max(x, r.x) < Math.min(x + width, r.x + r.width)
+      && Math.max(y, r.y) < Math.min(y + height, r.y + r.height)) counts[r.kind]++;
+  }
+  return counts;
+}
+
 function outcome(plan) {
   const missing = plan.placements.filter((p) => p.status !== "placed").length, all = plan.placements.length;
   const gaps = [missing && `${missing} of ${all} districts have no site.`, !plan.districts.complete && "District materials do not balance."];

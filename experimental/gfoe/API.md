@@ -14,7 +14,7 @@ these limits return HTTP 400. Unknown planning options are rejected.
 
 ## GET /api/health
 
-HTTP 200 `{"version":"0.1","status":"ok","app":{"milestone":"2.1","branch":string|null,"commit":string|null}}`.
+HTTP 200 `{"version":"0.1","status":"ok","app":{"milestone":"3A","branch":string|null,"commit":string|null}}`.
 `app` identifies the running process. Git is read once at startup, and either value is
 null when it is unavailable (`branch` also on a detached head). Successful health
 requests are left out of the server log because the page polls them.
@@ -84,7 +84,8 @@ type Rate = number|string // nonnegative integer, decimal or "numerator/denomina
 type ProductionRequest = {
   targets: Record<string,Rate>, machines: {crafting?:string, smelting?:string},
   headroom: Rate, installed: Record<string,Rate>, committed: Record<string,Rate>,
-  raw_limits: Record<string,Rate>, machine_caps?: Record<string,int>
+  raw_limits: Record<string,Rate>, machine_caps?: Record<string,int>,
+  existing_supply?: Record<string,Rate> // finished output already available, needs no ingredients
 }
 type Patch = {name:string, anchor:[int,int], x:number, y:number, tiles:int, stock:number|null}
 type Placement = {
@@ -264,6 +265,97 @@ Links may reference `supply`, `target` and `existing` besides district IDs.
 Production v0.1 supplies no physical machine counts or site identity for idle
 capacity. See `reused` for credited rates and ingredients. Machine counts in
 district modules include local rounding and can exceed pooled production counts.
+
+## POST /api/engine/plan
+
+The production-driven engine. Takes targets and returns as many districts as they
+need, with layouts, sites and explicit gaps. [Design, limits and handoff](../../GFOE_PRODUCTION_ENGINE.md).
+[Examples](fixtures/engine). Same `map` and `options` as /api/plan, and any
+/api/plan body is accepted. Only `targets` is required in `production_request`.
+
+```ts
+type EngineRequest = {
+  map: object, options?: object, // as in /api/plan. fixed and ore use engine district IDs
+  production_request: {
+    targets: Record<string,Rate>,
+    target_basis?: "net"|"gross",           // default net
+    machines?: {crafting?:string, smelting?:string}, // default assembling-machine-2, stone-furnace
+    headroom?: Rate,                        // default 0
+    existing_supply?: Record<string,Rate>,  // finished products already available
+    installed?: Record<string,Rate>, committed?: Record<string,Rate>, // idle capacity
+    raw_limits?: Record<string,Rate>,       // an undeclared ore has no limit
+    machine_caps?: Record<string,int>
+  }
+}
+type Readiness = "construction-ready"|"blueprint-backed"|"schematic"
+type EnginePlan = Plan & {                  // every /api/plan field, same shapes
+  engine:"gfoe-engine/0.1",
+  targets:Record<string,{
+    basis:"net"|"gross", requested:Exact, net:Exact|null, gross:Exact|null,
+    achieved:Exact, deficit:Exact, status:"planned"|"short"|"incomplete"|"unsupported"
+  }>,
+  requirements:{
+    products:Record<string,{
+      net_target:Exact, internal_consumption:Exact, gross_required:Exact,
+      existing_supply_used:Exact, idle_capacity_used:Exact, new_production:Exact,
+      machine:string, required_machines:int, installed_machines:int,
+      installed_capacity:Exact, spare_capacity:Exact, placed_capacity:Exact, districts:string[]
+    }>,
+    raw:Record<string,{required:Exact, limit:Exact|null, deficit:Exact}>
+  },
+  instances:{                               // one per new district, joined by id
+    id:string, kind:string, placement:"placed"|"unplaced"|"blocked",
+    products:Record<string,{machines:int, output:number, capacity:Exact, utilization:number}>,
+    layout:{id:string|null, readiness:Readiness, size:[int,int]}
+  }[],
+  gaps:{
+    shortfalls:{item:string, kind:"target"|"raw_limit"|"machine_cap", unit:"items/min"|"machines",
+      required:Exact, available:Exact, deficit:Exact}[],
+    unsupported:{item:string, requested:Exact, reason:string}[],
+    missing_layouts:{products:string[], districts:string[], reason:string, fallback:"schematic"}[],
+    unplaced:{district:string, status:"unplaced"|"blocked", reason:string, outputs:Record<string,number>}[]
+  },
+  unmodeled:{kind:"fuel"|"power"|"mining"|"logistics", item:string|null, estimate:Exact,
+    unit:"items/min"|"kW"|"belts", detail:string}[]
+}
+```
+
+**Targets.** A net target is what remains after the plan feeds itself, so 1,800 net
+iron plates beside 900 circuits means 2,700 gross. A gross target is the total,
+including that internal use. If internal use is larger, net is zero and `gross`
+exceeds `requested`. `achieved` and `deficit` are net rates.
+
+**Accounting.** `gross_required` = `net_target` + `internal_consumption` =
+`existing_supply_used` + `idle_capacity_used` + `new_production`. Existing supply is
+spent first and needs no ingredients. Idle capacity (`installed` − `committed`) comes
+next and still draws them. Ore belongs in `raw_limits`, not `existing_supply`.
+`production.required.raw[].limit` repeats the requirement for an undeclared ore.
+Use `requirements.raw[].limit`, which is null.
+
+**Districts.** IDs are the lead product or kind with an ordinal, such as
+`iron-plate-2` or `science-1`, and `districts.districts` gains `catalog` and
+`layout_id` on matched banks. Unlike /api/plan, their `size` is the catalog size.
+At most 200 districts per plan, above which the request returns HTTP 400.
+
+**Readiness.** `construction-ready` is the pinned plate bank that passed the geometry,
+port and wiring checks. `blueprint-backed` reuses catalog positions without those
+checks. `schematic` is an estimate. None was verified in Factorio.
+
+**Status.** HTTP 200 `complete` when every target is planned and every district placed.
+200 `partial` when a target is unsupported or a district has no site. 422 `infeasible`
+when limits prevent the requested rates, with the full plan attached, or when no target
+is supported, with `production` and `districts` null. A target is `short` when limits
+reduce it and `incomplete` when any district in its chain has no site.
+
+**Unmodeled needs.** Estimates for new production only. Fuel assumes 90 kW per working
+stone or steel furnace and 4 MJ coal. Power covers assemblers and electric furnaces,
+with 1/30 standby drain. Nothing is planned to supply them.
+
+## GET /api/catalog
+
+HTTP 200 with what a target picker needs. `products` (category, ingredients, amount,
+seconds), `raw`, `machines` by category, request `defaults`, `layouts` (id, product,
+rate, machine, machines, core size) and `limits` (machines, districts).
 
 ## Errors
 

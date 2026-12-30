@@ -11,7 +11,7 @@ def adapt(result):
     check(result.get("version") == "gfoe-production-plan/0.1", "Expected a v0.1 production plan")
     try:
         required = result["required"]
-        targets, shortages, reused, steps = {}, {}, {}, []
+        targets, shortages, reused, available, steps = {}, {}, {}, {}, []
         for item, row in sorted(result["targets"].items()):
             targets[item] = Fraction(row["requested"])
             deficit = Fraction(row["deficit"])
@@ -23,11 +23,15 @@ def adapt(result):
         for item, row in sorted(required["products"].items()):
             total = Fraction(row["required"])
             new, idle = Fraction(row["operating"]), Fraction(row["surplus_used"])
-            check(total == new + idle and min(new, idle) >= 0, f"Inconsistent output for {item}")
+            supplied = Fraction(row.get("existing_supply_used", 0))
+            made = new + idle
+            check(total == made + supplied and min(new, idle, supplied) >= 0, f"Inconsistent output for {item}")
+            if supplied:
+                available[item] = str(supplied)
             inputs = {k: Fraction(v) for k, v in sorted(row["inputs"].items())}
             if idle:
                 # Rates give neither a count of installed machines nor their map locations.
-                reused[item] = dict(output=str(idle), inputs={k: str(v * idle / total)
+                reused[item] = dict(output=str(idle), inputs={k: str(v * idle / made)
                                                             for k, v in inputs.items()})
             if not new:
                 continue
@@ -46,8 +50,9 @@ def adapt(result):
             steps.append(dict(id=item, recipe=item, category=kind, machine=machine,
                               machine_cap=row["machine_cap"],
                               machine_size=[size, size], machines=new / Fraction(row["per_machine"]),
-                              inputs={k: v * new / total for k, v in inputs.items()}, outputs={item: new}))
+                              inputs={k: v * new / made for k, v in inputs.items()}, outputs={item: new}))
         return dict(format=FORMAT, name=result["version"], targets=targets, steps=steps,
-                    supplies=supplies, reused=reused, shortages=shortages, growth=Fraction(result["headroom"]))
+                    supplies=supplies, reused=reused, shortages=shortages, growth=Fraction(result["headroom"]),
+                    **({"available": available} if available else {}))
     except (KeyError, TypeError, AttributeError, ZeroDivisionError) as error:
         raise ValueError(f"Invalid v0.1 production plan: {error}") from error

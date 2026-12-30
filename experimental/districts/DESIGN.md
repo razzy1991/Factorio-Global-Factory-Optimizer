@@ -130,7 +130,7 @@ The result also lists `links` between districts, `decisions` with scores and rea
 - New production for an existing site gets its own district, because space beside the old site is unknown here.
 - Fluids count as one pipe with no flow limit. Beacons, modules, power, quality and Space Age mechanics are not modeled.
 - Mall products leave by chest in practice, but the interface lists them as one belt each.
-- Nothing limits a district's final size.
+- Nothing limits a district's final size by default. `plan_districts(raw, instances=True)`, used by the [production-driven engine](../../GFOE_PRODUCTION_ENGINE.md), repeats districts instead.
 
 ## Acceptance criteria for v0.2
 

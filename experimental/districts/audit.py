@@ -62,6 +62,8 @@ def audit(raw, result):
             totals[item] = totals.get(item, 0) + Fraction(row["output"])
             for ingredient, rate in row["inputs"].items():
                 totals[ingredient] = totals.get(ingredient, 0) - Fraction(rate)
+    for item, rate in plan.get("available", {}).items():
+        totals[item] = totals.get(item, 0) + Fraction(rate)
     for item in set(totals) | set(plan["targets"]) | set(result["unmet"]):
         short = plan["targets"].get(item, 0) - totals.get(item, 0) - plan["supplies"].get(item, 0)
         check(close(max(0, short), result["unmet"].get(item, 0)), f"Unmet {item} is misreported")

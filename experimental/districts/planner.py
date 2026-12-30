@@ -54,8 +54,8 @@ def even(n):
 
 
 class Planner:
-    def __init__(self, raw, policy):
-        self.plan, self.policy = load(raw), policy
+    def __init__(self, raw, policy, instances=False, beside=()):
+        self.plan, self.policy, self.instances, self.beside = load(raw), policy, instances, beside
         self.steps = {s["id"]: s for s in self.plan["steps"]}
         unknown = set(policy.placement) - set(self.steps)
         check(not unknown, f"Placement for unknown step {', '.join(sorted(unknown))}")
@@ -65,6 +65,8 @@ class Planner:
         for item, row in self.plan.get("reused", {}).items():
             self.idle[item] = Fraction(row["output"])
             self.consumed.update({k: Fraction(v) for k, v in row["inputs"].items()})
+        for item, rate in self.plan.get("available", {}).items():
+            self.idle[item] = self.idle.get(item, 0) + Fraction(rate)
         self.decisions, self.warnings = [], []
 
     # Material accounting
@@ -143,6 +145,24 @@ class Planner:
             dict(extra, step=step, share=share))
         self.left[step["id"]] = max(0.0, self.left[step["id"]] - share)
 
+    def split(self, step, share, limit=None):
+        """Whole districts first, then the rest. Without instances one district takes everything.
+
+        By default a district holds the machines that fill one output belt, or one full module.
+        """
+        if not self.instances:
+            return [share]
+        if limit is None:
+            per = max(step["outputs"][i] for i in self.solid(step["outputs"])) / step["machines"]
+            limit = max(1, min(self.policy.max_slots, math.floor(self.policy.belt / per)))
+        full = Fraction(limit) / step["machines"]
+        whole = max(0, math.ceil(share / full) - 1)
+        return [full] * whole + [share - full * whole]
+
+    def spread(self, step, share):
+        for k, part in enumerate(self.split(step, share), 1):
+            self.put(f"{step['id']}-{k}" if self.instances else step["id"], step["category"], step, part)
+
     def reuse(self):
         """Idle machines at every matching site first, then empty slots. Nothing is ever removed."""
         for source in ("idle", "free_slots"):
@@ -173,13 +193,14 @@ class Planner:
             if kind == "extraction":
                 self.put(s["id"], kind, s, share)
                 continue
-            n = up(s["machines"] * share)
-            bins = load.setdefault(kind, [])
-            k = next((k for k, used in enumerate(bins) if used + n <= self.policy.seed_machines), len(bins))
-            if k == len(bins):
-                bins.append(0)
-            bins[k] += n
-            self.put(f"{kind}-{k + 1}", kind, s, share)
+            for part in self.split(s, share, self.policy.seed_machines):
+                n = up(s["machines"] * part)
+                bins = load.setdefault(kind, [])
+                k = next((k for k, used in enumerate(bins) if used + n <= self.policy.seed_machines), len(bins))
+                if k == len(bins):
+                    bins.append(0)
+                bins[k] += n
+                self.put(f"{kind}-{k + 1}", kind, s, part)
 
     def order(self):
         """Consumers before their suppliers, so each supplier sees where its output is needed."""
@@ -218,6 +239,8 @@ class Planner:
         else:
             scores = self.scores(step, items[0], local, rest)
             choice, reason = min((scores[c], c) for c in ("central", "distributed"))[1], "lowest weighted cost"
+            if id in self.beside:
+                choice, reason = "distributed", "matches a catalog layout"
             if id in self.policy.placement:
                 choice, reason = self.policy.placement[id], "player override"
             # Rounding separately at multiple consumers must not break a pooled production cap.
@@ -226,13 +249,13 @@ class Planner:
                 if sum(up(rate * per_item) for rate in [*local.values(), rest]) > step["machine_cap"]:
                     choice, reason = "central", "machine cap"
         if choice == "central":
-            self.put(id, kind, step, share)
+            self.spread(step, share)
         else:
             whole = step["outputs"][items[0]]
             for home, rate in local.items():
                 self.put(home, None, step, rate / whole)
             if positive(rest):
-                self.put(id, kind, step, rest / whole)
+                self.spread(step, rest / whole)
         ratio = self.ratio(step)
         self.decisions.append({
             "step": id, "choice": choice, "reason": reason,
@@ -475,14 +498,19 @@ def arrange(modules, *, origins=False):
     return box, [(left[index], y) for index, y in offsets]
 
 
-def plan_districts(raw, policy=None):
+def plan_districts(raw, policy=None, *, instances=False, beside=()):
+    """With instances, demand beyond one district adds districts named after their product.
+
+    Steps in beside are made next to their consumers where possible, to match a combined layout.
+    """
     check(isinstance(raw, dict), "Invalid plan")
-    planner = Planner(raw, policy or Policy(growth=raw.get("growth", Policy.growth)))
+    planner = Planner(raw, policy or Policy(growth=raw.get("growth", Policy.growth)), instances, beside)
     result = planner.run()
     if "reused" in planner.plan:
         result.update(reused=planner.plan["reused"], shortages=planner.plan["shortages"])
         result["policy"]["growth"] = float(result["policy"]["growth"])
-        stable_ids(result)
+        if not instances:
+            stable_ids(result)
     return result
 
 

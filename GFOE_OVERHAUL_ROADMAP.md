@@ -2,12 +2,15 @@
 
 ## Active roadmap · prototype first
 
-Harry approved this three-milestone sequence after #20, and later added 2.1. Land a usable planning workflow first. Let gameplay problems determine which [V2 architecture](GFOE_ARCHITECTURE_V2.md) ideas, advanced optimization and larger benchmarks to revisit. Each milestone needs its own implementation approval and review.
+Harry approved this three-milestone sequence after #20, later added 2.1, and then split the production engine (3A) from the interface that uses it (3B). Land a usable planning workflow first. Let gameplay problems determine which [V2 architecture](GFOE_ARCHITECTURE_V2.md) ideas, advanced optimization and larger benchmarks to revisit. Each milestone needs its own implementation approval and review.
 
 1. **Practical Factory Planner v0.1** (merged #21). Edit, rotate and lock districts, choose ore on the map, recover simple placement conflicts and reopen decisions safely. Use existing catalog dimensions for exact matches. [Instructions and checks](experimental/gui/README.md).
 2. **Entity-Based Factory Preview** (merged #22). Show the existing catalog banks and schematic rows. [Export one checked plate bank](experimental/gui/README.md#try-one-plate-bank-in-factorio) for Harry’s first test. Test its actual construction in Factorio **before expanding the module catalog**. Check placement, orientation, access and interfaces against the preview. Record failures and resolve them before adding more layouts.
-   - **2.1 Application Usability & Planning Workflow** (in review). One launcher, app identity and connection status, stricter saved plans, redo. No planner changes. [Instructions](experimental/gui/README.md#run).
-3. **Validated Construction Exports and in-game testing.** Validate each proposed construction group and its dependencies, require player approval and test imports and operation in Factorio. Keep geometry, connectivity and observed sustained delivery separate.
+   - **2.1 Application Usability & Planning Workflow** (merged #23). One launcher, app identity and connection status, stricter saved plans, redo. No planner changes. [Instructions](experimental/gui/README.md#run).
+3. **Production-driven planning.** Targets decide the districts, in two separately approved parts.
+   - **3A Production-Driven Planning Engine** (in review). Net targets to upstream production, repeated districts, catalog layouts, sites and explicit gaps, behind a new endpoint. Backend, fixtures and documentation only. [Design and limits](GFOE_PRODUCTION_ENGINE.md).
+   - **3B Production-driven interface** (Codex, not started, needs its own approval). Move the page to the engine from the [documented handoff](GFOE_PRODUCTION_ENGINE.md#handoff-to-the-frontend). Manual district creation is not part of 3A or 3B.
+4. **Validated Construction Exports and in-game testing.** Validate each proposed construction group and its dependencies, require player approval and test imports and operation in Factorio. Keep geometry, connectivity and observed sustained delivery separate.
 
 ## Historical V2 schedule · reference only
 

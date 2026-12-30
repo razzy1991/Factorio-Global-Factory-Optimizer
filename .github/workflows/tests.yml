@@ -45,6 +45,7 @@ jobs:
           experimental.gfoe.test_entities
           experimental.gfoe.test_engineering
           experimental.gfoe.test_api
+          experimental.gfoe.test_engine
 
   gui:
     runs-on: ubuntu-latest

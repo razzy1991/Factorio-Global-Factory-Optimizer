@@ -2,7 +2,7 @@
 
 **Design for review · [Roadmap](GFOE_OVERHAUL_ROADMAP.md) · [Handoff](MASTER.md)**
 
-Base `b300358e7d99626e77928fa9ebd9d79774e2ec6d` (main after #15). No runtime changes. This replaces the [experimental](GFOE_ARCHITECTURE.md) and [unified](GFOE_UNIFIED_ARCHITECTURE.md) proposals. The [0.1 API](experimental/gfoe/API.md) still describes the running preview.
+Base `b300358e7d99626e77928fa9ebd9d79774e2ec6d` (main after #15). No runtime changes. This replaces the [experimental](GFOE_ARCHITECTURE.md) and [unified](GFOE_UNIFIED_ARCHITECTURE.md) proposals. The [0.1 API](experimental/gfoe/API.md) still describes the running preview. The merged production and district stages also serve the [production-driven engine](GFOE_PRODUCTION_ENGINE.md), which repeats districts as demand requires and keeps search and site choice unchanged.
 
 **Keep the production plan. Let the site chooser reconsider a decision.** Give the player a place to mark demand, start near credible supply when demand has no position, then move a district or a conflicting pair and recheck all affected flows. Protect the working factory throughout. Explain each choice in player terms, such as “The other room fits the furnaces, but only this one fits assembly.”
 

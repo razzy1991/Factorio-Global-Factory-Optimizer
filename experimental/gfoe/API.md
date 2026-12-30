@@ -14,7 +14,10 @@ these limits return HTTP 400. Unknown planning options are rejected.
 
 ## GET /api/health
 
-HTTP 200 `{"version":"0.1","status":"ok"}`.
+HTTP 200 `{"version":"0.1","status":"ok","app":{"milestone":"2.1","branch":string|null,"commit":string|null}}`.
+`app` identifies the running process. Git is read once at startup, and either value is
+null when it is unavailable (`branch` also on a detached head). Successful health
+requests are left out of the server log because the page polls them.
 
 ## POST /api/map
 

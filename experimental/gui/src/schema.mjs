@@ -32,6 +32,7 @@ export function validateHealth(data) {
   object(data, "response");
   oneOf(data.version, [VERSION], "version");
   oneOf(data.status, ["ok"], "status");
+  if (data.app !== undefined) fields(data.app, "app", { milestone: string, branch: nullable(string), commit: nullable(string) });
   return data;
 }
 

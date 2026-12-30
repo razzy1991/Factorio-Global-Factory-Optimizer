@@ -58,3 +58,13 @@ jobs:
       - name: GUI tests
         working-directory: experimental/gui
         run: node --test
+
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -B -m unittest -v experimental.gfoe.test_launcher

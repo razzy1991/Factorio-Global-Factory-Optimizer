@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Entity-Based Factory Preview | Codex | Review | codex/entity-preview-v01 | Layout geometry, preview API, GUI and tests | Start `66bd6597af03d349f91fc82cbf195fecc9d968b4` (merged #21). Harry reviews [draft PR #22](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/22), [synthetic screenshots and plate export](experimental/gui/README.md#entity-preview). Stop before Milestone 3. |
+| Application Usability & Planning Workflow (Milestone 2.1) | Claude Code | Review | claude/planner-usability-v01 | Launcher, health identity, GUI session files and edit history, tests and docs | Start `ad50280d9f26ee301dd52eb3834bee3aada05da2` (merged #22). Harry reviews [draft PR #23](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/23), [launcher and instructions](experimental/gui/README.md#run). Stop before Milestone 3. |
 
 ### Graphical Preview 0.1 backend coordination
 

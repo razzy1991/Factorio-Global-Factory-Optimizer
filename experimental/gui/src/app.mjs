@@ -9,7 +9,9 @@ import { renderInspector } from "./inspector.mjs";
 import { formatLayers, LAYERS, parseLayers } from "./layers.mjs";
 import { buildRasters, PALETTE } from "./raster.mjs";
 import { itemName } from "./request.mjs";
-import { checkReplay, emptyDecisions, fixedSites, identities, mapId, patchAt, positionOf, readSave, rotate, same, saveData, siteSizes } from "./planner.mjs";
+import { checkReplay, emptyDecisions, fixedSites, identities, mapId, parseSave, patchAt, positionOf, readSave, rotate, same, saveData, siteSizes } from "./planner.mjs";
+import { createHistory } from "./history.mjs";
+import { connection, identityText } from "./identity.mjs";
 import { createRenderer } from "./renderer.mjs";
 import { exportPlan } from "./results.mjs";
 import { fitBounds, knownBounds, panBy, screenToWorld, zoomAt } from "./viewport.mjs";
@@ -32,7 +34,7 @@ const state = {
   picking: null,          // the product whose destination is being marked
   decisions: emptyDecisions(), choosing: false, ghost: null,
 };
-const undo = [];
+const history = createHistory();
 const selectedSite = () => state.plan?.placements.find((p) => p.id === state.selected);
 const editable = () => state.plan && !state.demoMode && !state.busy && !isStale();
 let job = null;           // the request in progress
@@ -68,7 +70,7 @@ function stop() {
 }
 
 function clearPlan() {
-  undo.length = 0;
+  history.clear();
   Object.assign(state, { plan: null, planned: null, selected: null, decisions: emptyDecisions(), choosing: false, ghost: null });
   feedback();
 }
@@ -122,17 +124,23 @@ function generate(fresh = false) {
   return propose({ planned, fixed, decisions, message: changed && !fresh ? "Request changed. Existing sites and locks rechecked in place." : "" });
 }
 
+let healthCheck = 0;
 async function checkHealth() {
-  const node = $("health");
-  if (state.demoMode) { node.dataset.state = ""; node.replaceChildren("Demo, backend not used"); return; }
-  let ok = true, text = "Backend connected";
-  try { await realApi.health(); } catch (error) {
-    ok = false;
-    text = error.kind === "unreachable" ? "Backend not reachable" : "Backend answered incorrectly";
+  const mine = ++healthCheck;
+  let health = null, error = null;
+  if (!state.demoMode) {
+    try { health = await realApi.health(AbortSignal.timeout(5000)); } catch (e) { error = e; }
+    if (mine !== healthCheck) return;
   }
-  if (state.demoMode) return;
-  node.dataset.state = ok ? "ok" : "bad";
-  node.replaceChildren(text, ok ? "" : el("button", { type: "button", onclick: checkHealth }, "Retry"));
+  const node = $("health"), now = connection({ demo: state.demoMode, health, error });
+  if (health) {
+    const { text, title } = identityText(health);
+    Object.assign($("identity"), { textContent: text, title });
+  }
+  const text = `${now.mode}, ${now.text}`;
+  if (node.dataset.text === text) return;     // announce changes only
+  Object.assign(node.dataset, { state: now.state, text });
+  node.replaceChildren(text, now.state === "bad" ? el("button", { type: "button", onclick: checkHealth }, "Retry") : "");
 }
 
 async function setDemo(on) {
@@ -196,7 +204,9 @@ function update() {
   updateEditor();
   $("save").disabled = !editable();
   $("open").disabled = !state.map || state.demoMode || Boolean(state.busy);
-  $("undo").disabled = !undo.length || !editable();
+  $("open").title = state.map ? "" : "Import the map this plan was saved for first";
+  $("undo").disabled = !history.canUndo || !editable();
+  $("redo").disabled = !history.canRedo || !editable();
   $("demo-banner").hidden = !showsDemoData({ ...state, summary: state.file?.summary });
   $("demo-mode").checked = state.demoMode;
   $("scenario").hidden = !state.demoMode;
@@ -223,14 +233,24 @@ function feedback(message = "", bad = false) {
   note.classList.toggle("bad", bad);
 }
 
-function remember() {
-  const { plan, planned, decisions, selected } = state;
-  if (plan) undo.push({ plan, planned, decisions, selected });
-  if (undo.length > 30) undo.shift();
+const snapshot = ({ plan, planned, decisions, selected }) => ({ plan, planned, decisions, selected });
+/** Call once per accepted change. A drag reaches this only through its release. */
+function remember(label) {
+  if (state.plan) history.record(label, snapshot(state));
+}
+
+function step(kind) {
+  if (!editable() || drag) return;
+  const entry = history[kind](snapshot(state));
+  if (!entry) return;
+  Object.assign(state, entry.state, { choosing: false, picking: null, ghost: null, error: null });
+  controls.restore(state.planned.form);
+  feedback(`${kind === "undo" ? "Undid" : "Redid"} ${entry.label}.`);
+  update();
 }
 
 function propose({ planned = state.planned, fixed, decisions, previous = state.plan && identities(state.plan),
-  message = "", opening = false, sizes }) {
+  message = "", label = "replan", opening = false, sizes }) {
   const { request, options } = planned;
   state.picking = null;
   state.choosing = false;
@@ -250,7 +270,7 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
     }
   }, (plan) => {
     if (!plan) return;
-    remember();
+    remember(label);
     if (opening) controls.restore(planned.form);
     Object.assign(state, { plan, planned, decisions, ghost: null });
     if (opening || !selectedSite()) state.selected = null;
@@ -260,19 +280,26 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
 
 function adjust(next) {
   if (!next || !editable() || state.decisions.locked.includes(next.id)) return;
+  const before = state.plan.placements.find((p) => p.id === next.id);
+  if (before.status === "placed" && same(positionOf(before), positionOf(next))) {
+    state.ghost = null;     // under one tile, so nothing to check or undo
+    feedback("Position unchanged.");
+    return draw();
+  }
+  const label = `${before.status !== "placed" ? "placement" : before.orientation !== next.orientation ? "rotation" : "move"} of ${next.id}`;
   const decisions = structuredClone(state.decisions);
   if (!decisions.manual.includes(next.id)) decisions.manual.push(next.id);
   const fixed = fixedSites(state.plan, decisions, true);
   fixed[next.id] = positionOf(next);
   state.ghost = { ...next, pending: true };
-  propose({ fixed, decisions, message: `Placed ${next.id} at ${next.x}, ${next.y} · ${next.orientation}°` });
+  propose({ fixed, decisions, label, message: `Placed ${next.id} at ${next.x}, ${next.y} · ${next.orientation}°` });
 }
 
 function assign(p, patch) {
   const decisions = structuredClone(state.decisions);
   if (patch) decisions.ore[p.id] = patch.anchor;
   else delete decisions.ore[p.id];
-  propose({ fixed: fixedSites(state.plan, decisions, true), decisions, message: "Source updated. Existing sites held." });
+  propose({ fixed: fixedSites(state.plan, decisions, true), decisions, label: `ore source of ${p.id}`, message: "Source updated. Existing sites held." });
 }
 
 function updateEditor() {
@@ -321,7 +348,7 @@ function updateEditor() {
     !placed && placeAt(0),
     !placed && placeAt(90),
     placed && button(held ? "Unlock" : "Lock", () => {
-      remember();
+      remember(`${held ? "unlock" : "lock"} of ${p.id}`);
       state.choosing = false;
       state.decisions = { ...state.decisions, locked: held ? locked.filter((id) => id !== p.id) : [...locked, p.id] };
       state.ghost = null;
@@ -332,7 +359,7 @@ function updateEditor() {
       const decisions = { ...state.decisions, manual: manual.filter((id) => id !== p.id) };
       const fixed = fixedSites(state.plan, decisions, true);
       delete fixed[p.id];
-      propose({ fixed, decisions, message: "Automatic site search complete." });
+      propose({ fixed, decisions, label: `reposition of ${p.id}`, message: "Automatic site search complete." });
     }, held),
     choices.length && el("p", {}, itemName(choices[0].name), ore[p.id] ? " · Manual" : " · Automatic",
       source ? ` ${label(source)}` : " · No site"),
@@ -597,24 +624,29 @@ opener.addEventListener("change", async () => {
   opener.value = "";
   if (!file) return;
   try {
-    const { fixed, decisions, districts, sizes, ...planned } = readSave(JSON.parse(await file.text()), state.file.digest);
+    const { fixed, decisions, districts, sizes, ...planned } = readSave(parseSave(await file.text()), state.file.digest);
     if (state.plan && !confirm("Replace the current sites and locks with this saved plan? You can undo this.")) return;
     if (planned.options.allow_cliff_removal && !confirm("This plan allows cliff removal. Allow it for this preview?")) return;
     if (!same(controls.build().request, planned.request) && !confirm("Production request differs. Restore the saved inputs and recheck all sites and locks?")) return;
-    propose({ planned, fixed, decisions, sizes, previous: districts, opening: true, message: "Plan reopened. Saved sites and locks rechecked." });
+    propose({ planned, fixed, decisions, sizes, previous: districts, opening: true, label: "opened plan", message: "Plan reopened. Saved sites and locks rechecked." });
   } catch (error) { feedback(error.message, true); }
 });
-$("undo").addEventListener("click", () => {
-  Object.assign(state, undo.pop(), { choosing: false, picking: null, ghost: null, error: null });
-  controls.restore(state.planned.form);
-  feedback("Undid last adjustment.");
-  update();
+$("undo").addEventListener("click", () => step("undo"));
+$("redo").addEventListener("click", () => step("redo"));
+addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.target.matches?.("input:not([type=checkbox]), select, textarea")) return;
+  const key = event.key.toLowerCase(), kind = key === "y" || (key === "z" && event.shiftKey) ? "redo" : key === "z" ? "undo" : null;
+  if (!kind) return;
+  event.preventDefault();
+  step(kind);
 });
 $("viewport").addEventListener("dragover", (event) => event.preventDefault());
 $("viewport").addEventListener("drop", (event) => { event.preventDefault(); importFile(event.dataTransfer.files[0]); });
 addEventListener("focus", () => { if (!state.demoMode && $("health").dataset.state !== "ok") checkHealth(); });
+setInterval(() => { if (!document.hidden && !state.demoMode && !state.busy) checkHealth(); }, 10_000);
 new ResizeObserver(() => { renderer.resize(); draw(); }).observe(canvas);
 
+Object.assign($("identity"), { textContent: identityText(null).text, title: identityText(null).title });
 layerToggles();
 checkHealth();
 update();

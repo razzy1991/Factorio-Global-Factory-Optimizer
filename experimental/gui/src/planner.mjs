@@ -2,6 +2,7 @@
 import { activeDestinations, buildRequest, MACHINES, RECIPES } from "./request.mjs";
 import { worldToScreen } from "./viewport.mjs";
 
+export const SAVE_FORMAT = "gfoe-planner/0.1";
 export const emptyDecisions = () => ({ locked: [], manual: [], ore: {} });
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const positionOf = ({ x, y, orientation }) => ({ x, y, orientation });
@@ -56,29 +57,86 @@ export async function mapId(text) {
 
 export function saveData({ file, planned, plan, decisions }) {
   return {
-    format: "gfoe-planner/0.1", source: { name: file.name, sha256: file.digest },
+    format: SAVE_FORMAT, source: { name: file.name, sha256: file.digest },
     form: planned.form, production_request: planned.request, options: planned.options,
     districts: identities(plan), sizes: siteSizes(plan), fixed: fixedSites(plan, decisions, true), decisions,
   };
 }
 
+/** Reads the file's text and settles what kind of file it is, before any field is trusted. */
+export function parseSave(source) {
+  const text = source.replace(/^\ufeff/, "");
+  if (!text.trim()) throw Error("The file is empty.");
+  let data;
+  try { data = JSON.parse(text); } catch (error) { throw Error(`The file is not valid JSON. ${error.message}`); }
+  const format = data?.format;
+  if (format === SAVE_FORMAT) return data;
+  if (typeof format === "string" && format.startsWith("gfoe-planner/"))
+    throw Error(`This plan was saved as ${format}. This version reads ${SAVE_FORMAT}.`);
+  if (typeof format === "string" && format.startsWith("gfoe-gui-export/"))
+    throw Error("This is an exported report, which cannot be reopened. Choose a file made with Save plan.");
+  if (data?.generated_chunks !== undefined)
+    throw Error("This is a map export, not a saved plan. Use Import map export.");
+  throw Error("This is not a saved GFOE plan.");
+}
+
+const wrong = (field, message) => { throw Error(`Invalid saved plan: ${field} ${message}. Nothing was changed.`); };
+const object = (v, f) => (v !== null && typeof v === "object" && !Array.isArray(v)) || wrong(f, "must be an object");
+const array = (v, f) => Array.isArray(v) || wrong(f, "must be a list");
+const string = (v, f) => typeof v === "string" || wrong(f, "must be text");
+const integer = (v, f) => Number.isSafeInteger(v) || wrong(f, "must be a whole number");
+const each = (v, f, check) => { array(v, f); v.forEach((x, i) => check(x, `${f}[${i}]`)); };
+const record = (v, f, check) => {
+  object(v, f);
+  if (Object.hasOwn(v, "__proto__")) wrong(f, "has an unsupported key");
+  for (const [k, x] of Object.entries(v)) check(x, `${f}.${k}`, k);
+};
+const pair = (v, f) => { array(v, f); if (v.length !== 2) wrong(f, "must have two numbers"); v.forEach((n) => integer(n, f)); };
+
+// Key order carries no meaning in JSON, and other tools may change it.
+const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v !== null && typeof v === "object"
+  ? Object.keys(v).sort().map((k) => [k, sorted(v[k])]) : v);
+const equal = (a, b) => same(sorted(a), sorted(b));
+
+function checkForm(form) {
+  record(form, "form", () => {});
+  each(form.targets, "form.targets", (t, f) => {
+    object(t, f);
+    if (!Object.hasOwn(RECIPES, t.item)) wrong(`${f}.item`, "is not a known product");
+    string(t.rate, `${f}.rate`);
+  });
+  object(form.machines, "form.machines");
+  for (const [k, list] of Object.entries(MACHINES)) if (!list.includes(form.machines[k])) wrong(`form.machines.${k}`, "is not a known machine");
+  for (const key of ["installed", "committed", "caps", "raw"]) record(form[key], `form.${key}`, string);
+  string(form.headroom, "form.headroom");
+  if (typeof form.allowCliffRemoval !== "boolean") wrong("form.allowCliffRemoval", "must be true or false");
+  record(form.destinations, "form.destinations", (p, f) => { object(p, f); integer(p.x, `${f}.x`); integer(p.y, `${f}.y`); });
+}
+
+/** Checks a parsed save against the loaded map. The backend still has to accept every site. */
 export function readSave(data, digest) {
-  if (data?.format !== "gfoe-planner/0.1") throw Error("Choose a saved GFOE planner file.");
-  if (!digest || data.source?.sha256 !== digest)
-    throw Error("Different map. All saved sites and locks are unmatched. Import the original map first.");
-  const { form, fixed, decisions, districts } = data;
-  const invalid = () => { throw Error("Invalid saved decisions, positions or inputs."); };
-  if (Object.hasOwn(form, "__proto__")) invalid();
-  if (!form.targets.every((t) => Object.hasOwn(RECIPES, t.item) && typeof t.rate === "string")
-      || !Object.entries(MACHINES).every(([k, list]) => list.includes(form.machines[k]))
-      || typeof form.allowCliffRemoval !== "boolean" || typeof form.headroom !== "string") invalid();
+  object(data.source, "source");
+  string(data.source.sha256, "source.sha256");
+  if (!digest || data.source.sha256 !== digest)
+    throw Error(`Different map. This plan was saved for ${data.source.name ?? "another export"}, so no sites or locks were applied. Import that exact export first.`);
+  const { form, fixed, decisions, districts, sizes } = data;
+  checkForm(form);
   const { request } = buildRequest(form);
   const options = { allow_cliff_removal: form.allowCliffRemoval, destinations: activeDestinations(form) };
-  if (!request || !same(request, data.production_request) || !same(options, data.options))
-    throw Error("Saved production request or preferences changed. Sites and locks need review.");
-  for (const value of [fixed, districts, decisions.ore, form.destinations])
-    if (!value || typeof value !== "object" || Array.isArray(value)) invalid();
-  for (const ids of [decisions.locked, decisions.manual])
-    if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || !Object.hasOwn(fixed, id))) invalid();
-  return { request, options, form, fixed, decisions, districts, sizes: data.sizes };
+  if (!request || !equal(request, data.production_request) || !equal(options, data.options))
+    throw Error("The saved production request or preferences do not match the saved form. Nothing was changed.");
+  record(fixed, "fixed", (p, f) => {
+    object(p, f);
+    integer(p.x, `${f}.x`);
+    integer(p.y, `${f}.y`);
+    if (![0, 90].includes(p.orientation)) wrong(`${f}.orientation`, "must be 0 or 90");
+  });
+  record(districts, "districts", array);
+  if (sizes !== undefined) record(sizes, "sizes", (v, f) => { pair(v, f); if (Math.min(...v) < 1) wrong(f, "must be positive"); });
+  object(decisions, "decisions");
+  for (const key of ["locked", "manual"]) each(decisions[key], `decisions.${key}`, (id, f) => {
+    if (typeof id !== "string" || !Object.hasOwn(fixed, id)) wrong(f, "has no saved position");
+  });
+  record(decisions.ore, "decisions.ore", pair);
+  return { request, options, form, fixed: Object.fromEntries(Object.entries(fixed).map(([id, p]) => [id, positionOf(p)])), decisions, districts, sizes };
 }

@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Production-driven factory workspace (3B.1) | Codex | Working | codex/production-driven-workspace-v01 | GUI, reference layouts in inspector, tests, CI and docs | Start `f4c3149` (merged #24, #25, #26). Integrate 3A, verify and stop for review. |
+| Production-driven factory workspace (3B.1) | Codex | Review | codex/production-driven-workspace-v01 | GUI, inspector references, tests, CI and docs | From `f4c3149` (merged #24–26). Independent review of [draft #27](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/27) and [verification](experimental/gui/README.md#verify-3b1). Stop here. 3B.2 needs separate approval. |
 
 ### Graphical Preview 0.1 backend coordination
 

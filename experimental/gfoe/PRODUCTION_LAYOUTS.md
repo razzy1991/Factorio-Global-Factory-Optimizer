@@ -42,13 +42,22 @@ The GUI draws pipes as grey markers. Machine icons are generic for some products
   1,080/min machine ceiling exceeding a single ordinary belt's modeled 900/min.
   Fuel supply, mixed lanes, power, storage saturation and fluid flow are unverified.
 
-## Deferred integration
+## Milestone 3B.1 · inspector only
 
-After Milestone 3A review, a caller could match exact recipe, machine, count,
-supply and envelope before selecting a schematic. Keep the existing bank priority,
-fallback rows, access margins and reserved space. Use local 0° geometry with the
-current GUI transform. Keep preview-only recipes out of production solving and
-export. The focused test module runs explicitly, outside the shared CI list.
+[The workspace](../gui/README.md) fetches the gallery from
+[`/api/layout-references`](API.md#get-apilayout-references). Select a district and
+open **Schematic references**. The inspector starts with a matching product or
+identifies the absence of a match. The gallery has its own canvas. Its data never
+enters the planner, map renderer, session, report or blueprint export.
+Shared CI includes `experimental.gfoe.test_production_layouts`.
+
+## Milestone 3B.2 · spatial catalog integration
+
+The [next milestone](../../GFOE_OVERHAUL_ROADMAP.md) needs separate approval.
+Check recipes, machines, available inputs, ratios, repetition and spare capacity
+before reserving a site. Preserve checked banks and fallback rows. Rotate ports,
+access and reserves with the machines. Keep preview-only recipes outside solving
+and export.
 
 Checks cover static geometry, belt continuity, reach endpoints, ports, rotation and
 recipe arithmetic. No terrain, blueprint import, construction or sustained operation

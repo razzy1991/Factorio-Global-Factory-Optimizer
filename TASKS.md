@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Practical Factory Planner v0.1 | Codex | Working | codex/practical-planner-v01 | Preview placement, GUI, persistence, roadmap and tests | Start `5af83cb7972ce608ae96a7d56be5193b4a282e86` (merged #20). Implement and verify accelerated milestone 1 only. |
+| Practical Factory Planner v0.1 | Codex | Review | codex/practical-planner-v01 | Preview placement, GUI, persistence, roadmap and tests | Start `5af83cb7972ce608ae96a7d56be5193b4a282e86` (merged #20). Harry reviews [draft PR #21](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/21), [instructions](experimental/gui/README.md) and [checks](MASTER.md). Stop before Milestone 2. |
 
 ### Graphical Preview 0.1 backend coordination
 

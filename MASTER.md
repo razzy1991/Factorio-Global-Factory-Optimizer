@@ -1,6 +1,17 @@
 ﻿# GFOE - Current handoff
 
-## Current · Site refinement and rotation (Step 3a review)
+## Current · Practical Factory Planner v0.1 (Milestone 1 review)
+
+[Draft PR #21](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/21) from `5af83cb` (merged #20), verified at `1afa289`. [Start and use the planner](experimental/gui/README.md) · [Selected source](experimental/gui/screenshots/planner-source.png) · [Rejected overlap](experimental/gui/screenshots/planner-rejected.png) · [Reopened lock](experimental/gui/screenshots/planner-reopened.png). The [three-milestone roadmap](GFOE_OVERHAUL_ROADMAP.md) replaces the remaining V2 schedule. Prior steps below retain their historical instructions.
+
+- Recovery improved `chambers` from 1/2 to 2/2. Holding the original greedy site leaves a usable 1/2. At 60/min each automation and logistic science with default GUI settings, the synthetic and developed maps both fit 3/3. These three automatic cases had zero protected conflicts and zero overlaps. Single local planning calls with inputs loaded took 3, 110 and 1,197 ms respectively.
+- Chrome exercised generation, drag, rotation, undo and repeat, overlap rejection, lock and replan, map ore override and replan, unlock, undo, save and reopen on both maps. Saved decisions matched on re-export. Synthetic checks also rejected a different map and incompatible request and verified explicit repositioning. Browser loopback timed out, so the harness served local files and routed API bodies to Python `dispatch`. HTTP tests ran separately.
+- Passed 137 planner and district tests including both private maps, 10 game-data tests and 108 GUI tests. As in #20 the physical checks used a temporary LF copy matching the pinned Smelter release hash. No private artifacts committed.
+- Single matching stone banks use catalog bounds plus four tiles per side. Other layouts remain estimates. Full map rechecks on edits can take seconds. Saved maps must match the original export text. No Factorio construction, routing or delivery verification. Earlier optimization gaps remain outside scope.
+
+Stop for Harry's review. After merge and separate approval, start Milestone 2 in a fresh session with one existing validated plate bank export and early Factorio construction test.
+
+## Previous checkpoint · Site refinement and rotation (Step 3a merged)
 
 [Draft PR #20](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/20) from `6f182ba` (merged #19 and #18), verified at `e55f11a`. [Comparison, screenshots and replay](GFOE_SITE_REFINEMENT.md). The preview now shows 0° or 90° and refines legal sites around ore and linked districts. All Step 3a targets pass. `turned` fits 1/1, sampling gaps are 0% at 256², 1024² and 4096², and all four proximity failures clear.
 

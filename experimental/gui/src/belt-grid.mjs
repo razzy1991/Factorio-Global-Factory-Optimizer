@@ -28,6 +28,7 @@ export function occupancy(map, sites, options = {}) {
         !sites.some((r) => r !== owner && inside(p, r));
     },
     accept(path) { for (const tile of path) taken.add(key(tile)); },
+    reset() { taken.clear(); },
   };
 }
 
@@ -73,23 +74,24 @@ export function findPath(start, end, grid, budget) {
     if (best.has(id) && best.get(id) <= g) return;
     const p = { x, y, dir, g, prev, id, order: order++ };
     if (!grid.free(p)) return;
+    for (let q = prev; q; q = q.prev) if (q.x === x && q.y === y) return;      // never cross itself
     best.set(id, g);
     // Weighted A* (1.2) trades optimality for progress within the search cap.
     p.f = g + 12 * distance(p, end);
     push(heap, p);
   }
   visit(start.x, start.y, start.dir, 0, null);
-  let limit = 24000;
+  let limit = budget.each ?? Infinity;
   while (heap.length) {
-    if (!limit-- || budget.left <= 0) return { reason: "Search limit reached" };
+    if (!limit-- || budget.left <= 0) return { limited: true, reason: "Search limit reached · a path may still exist" };
     budget.left--;
     const p = pop(heap);
     if (best.get(p.id) !== p.g) continue;
-    if (!distance(p, end) && p.dir !== end.dir) {
+    if (!distance(p, end)) {
+      if (p.dir === end.dir) continue;      // running through the goal from its module can never end there
       const middle = [];
       for (let q = p; q; q = q.prev) middle.push({ x: q.x, y: q.y });
       const tiles = [...start.strip, ...middle.reverse(), ...end.strip.slice().reverse()];
-      if (new Set(tiles.map(key)).size !== tiles.length) return { reason: "Path would overlap itself" };
       const path = tiles.map(({ x, y }, i) => {
         const next = tiles[i + 1];
         const dir = next ? steps.findIndex(([dx, dy]) => x + dx === next.x && y + dy === next.y)

@@ -84,7 +84,8 @@ function chainLoads({ site, item, kind, limit, modules }, rate) {
 }
 
 function connect(row, sources, sinks, grid, budget, tier) {
-  const result = { ...row, required: Math.ceil(row.requested / tier), routes: [], nominal: 0, connected: 0 };
+  const result = { ...row, required: Math.ceil(row.requested / tier), routes: [], nominal: 0, connected: 0,
+    limited: false, blocked: false };
   function finish(reason) {
     result.unmet = Math.max(0, row.requested - result.connected);
     result.reason = result.unmet > EPS ? reason : "";
@@ -104,10 +105,11 @@ function connect(row, sources, sinks, grid, budget, tier) {
   let failure;
   for (const { a, b } of pairs) {
     if (!available(a) || !available(b)) continue;
-    if (budget.left <= 0) return finish("Search limit reached");
-    const { path, reason } = findPath(a, b, grid, budget);
+    const { path, reason, limited } = findPath(a, b, grid, budget);
     if (!path) {
-      failure = reason;
+      if (!result.limited) failure = reason;      // an unfinished search outranks a proven dead end
+      result.limited ||= Boolean(limited);
+      result.blocked = true;
       continue;
     }
     const planned = Math.min(row.allocated - result.connected, tier, a.capacity, b.capacity);
@@ -122,15 +124,45 @@ function connect(row, sources, sinks, grid, budget, tier) {
   return finish(failure ?? NEEDS_MERGE);
 }
 
-export function routeBelts(plan, map, options, tier) {
-  const start = performance.now();
+const LIMITS = { total: 240000, each: 60000, orders: 6 };
+const sum = (rows, value) => rows.reduce((n, row) => n + value(row), 0);
+
+/**
+ * Accepted paths block later ones, so try a few fixed link orders and keep the best whole result:
+ * most connected throughput, then fewest entities, then the earlier order. Fixed orders are the
+ * engine's, its reverse and the largest links first. After each, links that found no path move to
+ * the front for a retry. Links waiting for a merge stay put, since no order helps them.
+ * One search budget covers every order.
+ */
+export function routeBelts(plan, map, options, tier, limits = {}) {
+  const start = performance.now(), { total, each, orders } = { ...LIMITS, ...limits };
   const sites = plan.placements.filter((p) => p.status === "placed");
-  const grid = occupancy(map, sites, options), budget = { left: 120000 };
+  const grid = occupancy(map, sites, options), budget = { left: total, each };
   const endpoints = new Map(sites.map((s) => [s.id, ports(s, plan.districts.policy.belt)]));
-  const rows = connections(plan).map((row) =>
-    connect(row, endpoints.get(row.from), endpoints.get(row.to), grid, budget, tier));
-  const routes = rows.flatMap((row) => row.routes);
-  return { rows, routes, count: routes.reduce((n, r) => n + r.path.length, 0), ms: performance.now() - start };
+  const links = connections(plan), tried = new Set();
+  let best;
+  function attempt(order) {
+    const id = order.join();
+    if (tried.has(id) || tried.size >= orders || (best && budget.left <= 0)) return;
+    tried.add(id);
+    grid.reset();
+    for (const list of endpoints.values()) for (const p of list) p.used = false;
+    const rows = [];
+    for (const i of order)
+      rows[i] = connect(links[i], endpoints.get(links[i].from), endpoints.get(links[i].to), grid, budget, tier);
+    const routes = rows.flatMap((row) => row.routes);
+    const result = { rows, routes, connected: sum(rows, (r) => r.connected), count: sum(routes, (r) => r.path.length) };
+    if (!best || result.connected > best.connected + EPS ||
+        (result.connected > best.connected - EPS && result.count < best.count)) best = result;
+    const front = order.filter((i) => rows[i].blocked);
+    attempt([...front, ...order.filter((i) => !front.includes(i))]);
+  }
+  const engine = links.map((_, i) => i);
+  attempt(engine);
+  attempt(engine.toReversed());
+  attempt(engine.toSorted((a, b) => links[b].allocated - links[a].allocated));
+  return { ...best, ms: performance.now() - start,
+    search: { orders: tried.size, visited: total - budget.left, limited: best.rows.some((r) => r.limited) } };
 }
 
 // Accepted plans are immutable snapshots, including moves, rotations and history replay.

@@ -194,3 +194,77 @@ test("accepted moves, rotations, demand edits and tier changes invalidate propos
   plan.placements[0].orientation = 90;
   assert.equal(run(plan).routes[0].path[0].direction, 8);
 });
+
+// Links between small sites. [x, y, dx, dy] is the first tile outside the port and its outward direction.
+function network(...links) {
+  const placements = [], districts = [];
+  const end = (id, kind, item, rate, [x, y, dx, dy]) => {
+    placements.push({ id, status: "placed", width: 9, height: 9, orientation: 0,
+      x: x + (dx > 0 ? -9 : dx < 0 ? 1 : -4), y: y + (dy > 0 ? -9 : dy < 0 ? 1 : -4),
+      layout: { ports: [{ kind, items: [item], medium: "belt", normal: [dx, dy],
+        position: [dx ? (dx > 0 ? 5 : 4) : 4.5, dy ? (dy > 0 ? 5 : 4) : 4.5] }] } });
+    const flow = [{ item, rate, medium: "belt" }];
+    districts.push({ id, inputs: kind === "in" ? flow : [], outputs: kind === "out" ? flow : [] });
+  };
+  links.forEach(({ from, to, rate = 900 }, i) => {
+    end("from" + i, "out", "item" + i, rate, from);
+    end("to" + i, "in", "item" + i, rate, to);
+  });
+  return { placements, districts: { districts, policy: { belt: 900 },
+    links: links.map(({ rate = 900 }, i) => ({ from: "from" + i, to: "to" + i, item: "item" + i, rate })) } };
+}
+const open = (x, y, width, height, ...blocks) =>
+  ({ terrain: [rect(x, y, width, height), ...blocks], resources: [], structures: [] });
+
+test("a link whose approach was taken succeeds after a retry in another order", () => {
+  // The first link runs straight across the second one's only exit.
+  const plan = network({ from: [0, 0, 1, 0], to: [30, 0, -1, 0] }, { from: [15, 0, 0, 1], to: [15, 20, 0, -1] });
+  const map = open(-20, -20, 70, 60);
+  const once = routeBelts(plan, map, {}, 900, { orders: 1 });
+  assert.deepEqual(once.rows.map((r) => r.connected), [900, 0]);
+  assert.match(once.rows[1].reason, /approach blocked/);
+  const { rows, search } = routeBelts(plan, map, {}, 900);
+  assert.deepEqual(rows.map((r) => [r.item, r.connected, r.reason]), [["item0", 900, ""], ["item1", 900, ""]]);
+  assert.ok(search.orders > 1);
+  assert.deepEqual(routeBelts(plan, map, {}, 900).rows, rows);
+});
+
+test("at equal throughput the order with fewest entities wins", () => {
+  // One gap in a lake. The second link needs it more than the first.
+  const map = open(-20, -10, 70, 40, rect(15, -10, 1, 15, "water"), rect(15, 6, 1, 8, "water"),
+    rect(0, 7, 14, 1, "water"), rect(17, 7, 14, 1, "water"));
+  const plan = network({ from: [0, 9, 1, 0], to: [30, 9, -1, 0] }, { from: [0, 5, 1, 0], to: [30, 5, -1, 0] });
+  for (const [i, p] of plan.placements.entries()) {      // thin sites, so both port rows stay clear
+    Object.assign(p, { height: 4, y: i < 2 ? 8 : 2 });
+    p.layout.ports[0].position[1] = i < 2 ? 1.5 : 3.5;
+  }
+  const once = routeBelts(plan, map, {}, 900, { orders: 1 }), best = routeBelts(plan, map, {}, 900);
+  assert.deepEqual([once, best].map((r) => r.rows.map((x) => x.connected)), [[900, 900], [900, 900]]);
+  assert.ok(best.count < once.count, `${best.count} < ${once.count}`);
+  assert.equal(best.rows[1].routes[0].path.length, 39);
+});
+
+test("a path that would cross itself does not end the search", () => {
+  // Straight up the corridor meets the goal the wrong way round. Only the way around the lake enters it.
+  const search = (...more) => findPath({ x: 5, y: 10, dir: 0, strip: [] }, { x: 5, y: 4, dir: 0, strip: [] },
+    occupancy(open(0, 0, 12, 12, rect(6, 3, 1, 9, "water"), rect(2, 3, 3, 6, "water"), ...more), []), { left: 5000 });
+  const { path } = search();
+  assert.equal(new Set(path.map(key)).size, path.length);
+  assert.deepEqual([path[0].y, path.at(-2).y, path.at(-1).y, path.at(-1).direction], [10, 3, 4, 8]);
+  assert.match(search(rect(0, 3, 2, 6, "water")).reason, /No surface path/);
+});
+
+test("the whole search is bounded and says when the limit, not the map, stopped it", () => {
+  const walled = open(-20, -20, 400, 300, rect(20, -8, 1, 17, "water"));
+  const links = Array.from({ length: 6 }, (_, i) => ({ from: [0, 40 * i, 1, 0], to: [300, 40 * i, -1, 0] }));
+  const { rows, search } = routeBelts(network(...links), walled, {}, 900, { total: 500, each: 200 });
+  assert.ok(search.visited <= 500);
+  assert.ok(search.limited);
+  assert.ok(rows.some((r) => r.limited && /Search limit/.test(r.reason)));
+  // Enclosed by water: the search runs dry, so this is geometry.
+  const moat = open(-20, -20, 80, 60, rect(20, -6, 3, 13, "water"), rect(20, -6, 25, 1, "water"), rect(20, 6, 25, 1, "water"));
+  moat.terrain.push(rect(44, -6, 1, 13, "water"));
+  const row = routeBelts(network({ from: [0, 0, 1, 0], to: [28, 0, -1, 0] }), moat, {}, 900).rows[0];
+  assert.deepEqual([row.connected, row.limited], [0, false]);
+  assert.match(row.reason, /No surface path/);
+});

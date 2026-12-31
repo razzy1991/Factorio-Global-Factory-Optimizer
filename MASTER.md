@@ -229,7 +229,7 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 ## Separate checkpoint · RC2 module capacity (Review)
 
-Branch `claude/module-capacity-v01`, baseline `a474969` (merged #31). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+[Draft PR #32](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/32), baseline `a474969` (merged #31). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
 
 - `rates.module_capacity` gives one module's nominal rate, its ingredient-limited rate and the bottleneck. The cable and circuit module is 270 nominal and 180 limited by cable. The minimum is a GFOE rule, not one from Rate Calculator.
 - Schematic matching compares recipe time and machine rate exactly, without the former tolerance. `production_layouts.module_steps` supplies the exact values. Layout responses keep their shape.

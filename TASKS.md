@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| RC2 module capacity | Claude Code | Review | claude/module-capacity-v01 | experimental/gfoe/{rates,test_rates,production_layouts,layouts}.py, this row and the MASTER.md handoff | Baseline `a474969` (merged #31). Results are unchanged. Harry reviews the draft PR and approves RC3 separately. Stop here. |
+| RC2 module capacity | Claude Code | Review | claude/module-capacity-v01 | experimental/gfoe/{rates,test_rates,production_layouts,layouts}.py, this row and the MASTER.md handoff | Baseline `a474969` (merged #31). Results are unchanged. Harry reviews [draft #32](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/32) and approves RC3 separately. Stop here. |
 
 ### Graphical Preview 0.1 backend coordination
 

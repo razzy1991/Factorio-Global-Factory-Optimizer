@@ -344,6 +344,19 @@ of cable- or machine-limited capacity. Numeric items/min are `requested` (new wo
 `installed` (nominal), `surplus` (installed minus requested), `ingredient_limited`
 (internal craft ceiling) and `achievable` (also capped by requested work and
 the production solver's available share). Placement and delivery are separate.
+`ports_required` lists what each belt port of one module must carry:
+
+```ts
+{kind:"in"|"out", item:string, ports:number, planned:number|null, full:number|null,
+ belts:number|null, capacity:number, enough:boolean|null}[]
+```
+
+`ports` counts equal ports per module, which split the item evenly. `planned` is the load per port in
+the busiest module of this plan. `full` is the load with that module at its ingredient limit, and
+`belts` is `full` as ordinary belts of 900/min. `capacity` is 900, or 450 when two items share the belt.
+`enough` compares `planned` with `capacity`. Furnace fuel is listed with null loads because it is not
+planned. These loads never change capacity or achievable output, and they do not verify delivery.
+
 For these sites, `layout.ports` and `layout.repeat_offset` use the gallery shapes
 in local unturned coordinates including access. Rotate the entire preview once.
 Missing matches retain the estimate and report `gaps.missing_layouts`.

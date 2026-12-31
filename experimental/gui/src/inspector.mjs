@@ -4,7 +4,7 @@ import { el } from "./dom.mjs";
 import { drawEntities } from "./entities.mjs";
 import { formatRate } from "./rational.mjs";
 import { itemName } from "./request.mjs";
-import { clearingCounts, describePlan } from "./results.mjs";
+import { clearingCounts, describePlan, portLoads } from "./results.mjs";
 
 const rate = (value) => (value === null ? "" : el("span", { title: `${value} per minute` }, formatRate(value)));
 const table = (heads, rows) => el("table", {},
@@ -147,7 +147,7 @@ function engineDistricts(plan, { selected, onSelect, decisions, references, map,
     return (p.status === "placed" ? [p.width, p.height] : i.layout.size).join(" × ");
   };
   const detail = active && describePlan(plan).districts.find((d) => d.id === selected);
-  const match = detail?.schematic;
+  const match = detail?.schematic, loads = match ? portLoads(match) : [];
   const fallback = plan.gaps.missing_layouts.find((g) => g.districts.includes(selected));
   return [
     active && [
@@ -161,6 +161,12 @@ function engineDistricts(plan, { selected, onSelect, decisions, references, map,
         table(["Installed surplus", "Ingredient limit", "Achievable"], [
           [rate(match.surplus), rate(match.ingredient_limited), rate(match.achievable)]]),
         el("p", {}, `Module use ${formatRate(100 * match.utilization)}% · last ${formatRate(100 * match.last_utilization)}%`),
+        ...(loads.length ? [
+          el("h3", {}, "Belt load per port"),
+          table(["Port", "Planned", "Full use", "Belt limit", ""], loads.map((p) =>
+            [p.label, rate(p.planned), rate(p.full), rate(p.limit), el("span", { className: p.status === "Over the limit" ? "short" : "" }, p.status)])),
+          el("p", { className: "dim" }, "What the busiest module needs at each port. Delivery is not verified. Belts between modules are not planned."),
+        ] : []),
       ],
       referencesView(references, active.products),
       districtDetail(detail, map.terrain, planned.options.allow_cliff_removal),

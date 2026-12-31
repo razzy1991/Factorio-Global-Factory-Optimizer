@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
-from .rates import MachineConfig
+from .rates import MachineConfig, belt_items_per_min
 
 RAW = {"copper-ore", "iron-ore"}
 SPEEDS = {
@@ -10,6 +10,9 @@ SPEEDS = {
                  "assembling-machine-3": Fraction(5, 4)},
     "smelting": {"stone-furnace": 1, "steel-furnace": 2, "electric-furnace": 2},
 }
+
+# Ordinary transport belt, 0.03125 tiles per tick.
+BELT = int(belt_items_per_min(Fraction(1, 32)))
 
 
 @dataclass(frozen=True)

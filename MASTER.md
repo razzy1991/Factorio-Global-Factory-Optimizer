@@ -227,6 +227,18 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 [PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). A separate `gui` job in `.github/workflows/tests.yml` runs `node --test` in `experimental/gui/` on Node 22 for every pull request. All 94 tests passed in a fresh LF clone, and adding a product to `recipes.py` there made them fail as intended. Stop for Harry's review.
 
+## Separate checkpoint · RC3 belt equivalents and port loads (Review)
+
+[Draft PR #33](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/33), stacked on #32. [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+
+- `recipes.BELT` derives 900/min from the ordinary belt's speed, and the engine passes it to the district policy. A test keeps the policy default and research `LINE` equal to it.
+- Matched schematics gain `schematic.ports_required`, and the inspector shows it as **Belt load per port**. Loads are requirements. They never change capacity or achievable output.
+- Difference from the design: each row has a planned and a full-use load. Only the cable strip outruns a belt at full use, 1,080 against 900/min, and district splitting keeps plans at or below 900.
+- Of 160 baseline responses, 142 are identical and 18 differ only by the new field. Three engine examples were regenerated. No existing test expectation changed.
+- All Python modules and 137 GUI tests pass. The inspector was checked in a browser for circuits and cable. Inserters, uneven lanes, fuel and belts between modules are not modeled. Nothing was checked in Factorio.
+
+Stop for Harry's review. RC4 needs separate approval.
+
 ## Separate checkpoint · RC2 module capacity (Review)
 
 [Draft PR #32](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/32), baseline `a474969` (merged #31). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).

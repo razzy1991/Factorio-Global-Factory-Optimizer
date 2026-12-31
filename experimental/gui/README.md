@@ -181,7 +181,7 @@ never spanned, and never cut off from a possible partner.
 ### Results against earlier versions
 
 Synthetic plans with stand-in banks, internal links only. v0.2b and v0.3a ran on the same
-machine with Node 22.22, median of 5 and 7 runs including map occupancy.
+machine with Node 22.24, median of 5 and 7 runs including map occupancy.
 
 | Synthetic plan | Tier | v0.2b connected | v0.3a connected | Requested per min | v0.3a unmet by cause | Splitters | Routing, ms |
 |---|---|---:|---:|---:|---|---:|---:|

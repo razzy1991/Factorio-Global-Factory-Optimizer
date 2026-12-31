@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { connections, currentRoutes, ports, routeBelts } from "../src/belts.mjs";
 import { findPath, key, occupancy, steps } from "../src/belt-grid.mjs";
 
@@ -92,12 +93,81 @@ test("supply and demand are consumed once, including achievable production limit
   assert.match(row.reason, /supply/);
 });
 
-test("only outer repeat is accessible and its partial use caps the load", () => {
+// Site b as a row of repeated modules behind one entry. Loads follow the flow, outermost module first.
+function chained(repeats, planned, { last = 1, requested = 900, kind = "in" } = {}) {
+  const plan = fixture(1, requested), i = kind === "in" ? 1 : 0, site = plan.placements[i];
+  const modules = Array.from({ length: repeats }, (_, n) => kind === "in" ? n : repeats - 1 - n);
+  if (kind === "in") modules.reverse();
+  site.layout.ports[0].modules = modules;
+  site.schematic = { repeats, last_utilization: last,
+    ports_required: [{ item: "plate", kind, ports: 1, planned, capacity: 900 }] };
+  return plan;
+}
+
+test("an unjoined inner module stays unreachable and a partial last module caps its own port", () => {
   const site = fixture().placements[0];
-  site.layout.ports.unshift({ ...site.layout.ports[0], position: [5, 5.5] });
+  site.layout.ports = [{ ...site.layout.ports[0], position: [5, 5.5], modules: [0] },
+    { ...site.layout.ports[0], modules: [1] }];
   site.schematic = { repeats: 2, last_utilization: .5,
     ports_required: [{ item: "plate", kind: "out", ports: 1, planned: 180, capacity: 900 }] };
   assert.deepEqual(ports(site, 900).map((p) => p.capacity), [90]);
+});
+
+test("a chain under, at and over one belt", () => {
+  const under = run(chained(3, 200)), at = run(chained(5, 180)), over = run(chained(5, 270, { requested: 1350 }));
+  assert.deepEqual([under.connected, under.unmet], [600, 300]);
+  assert.deepEqual([at.connected, at.unmet, at.reason], [900, 0, ""]);
+  assert.deepEqual([over.connected, over.unmet], [900, 450]);
+  assert.match(over.reason, /merge/);
+  const [chain] = over.routes[0].chains;
+  assert.deepEqual(chain.modules, [
+    { module: 4, demand: 270, served: 270, load: 900 }, { module: 3, demand: 270, served: 270, load: 630 },
+    { module: 2, demand: 270, served: 270, load: 360 }, { module: 1, demand: 270, served: 90, load: 90 },
+    { module: 0, demand: 270, served: 0, load: 0 }]);
+  assert.equal(chain.limit, 900);
+});
+
+test("a faster route does not raise the belts inside the modules", () => {
+  const row = run(chained(5, 270, { requested: 1350 }), world(), 1800);
+  assert.deepEqual([row.connected, row.routes[0].tier], [900, 1800]);
+  assert.ok(row.routes[0].chains[0].modules.every((m) => m.load <= 900));
+});
+
+test("a partial last module takes less, at whichever end of the chain it sits", () => {
+  const input = run(chained(3, 270, { last: .5 }));
+  assert.equal(input.connected, 675);
+  assert.deepEqual(input.routes[0].chains[0].modules.map((m) => [m.module, m.served]), [[2, 135], [1, 270], [0, 270]]);
+  const output = run(chained(3, 270, { last: .5, kind: "out" }));
+  assert.equal(output.connected, 675);
+  assert.deepEqual(output.routes[0].chains[0].modules.map((m) => [m.module, m.load]), [[2, 135], [1, 405], [0, 675]]);
+});
+
+test("an output chain fills its belt from the far end and leaves the rest unmet", () => {
+  const [chain] = run(chained(4, 300, { requested: 1200, kind: "out" })).routes[0].chains;
+  assert.deepEqual(chain.modules.map((m) => [m.served, m.load]), [[300, 300], [300, 600], [300, 900], [0, 900]]);
+});
+
+test("a second source for a fed chain is unmet, names the merge and is not counted twice", () => {
+  const plan = chained(5, 270, { requested: 900 });
+  plan.districts.districts[1].inputs[0].rate = 1350;
+  plan.districts.districts.push({ id: "c", inputs: [], outputs: [{ item: "plate", rate: 450, medium: "belt" }] });
+  plan.placements.push({ ...structuredClone(plan.placements[0]), id: "c", y: 20 });
+  plan.districts.links.push({ from: "c", to: "b", item: "plate", rate: 450 });
+  const { rows } = routeBelts(plan, world(), {}, 900);
+  assert.deepEqual(rows.map((r) => [r.connected, r.unmet]), [[900, 0], [0, 450]]);
+  assert.match(rows[1].reason, /merge/);
+});
+
+test("the backend's repeated circuit modules expose one reachable entry per lane in both orientations", () => {
+  const file = new URL("../../gfoe/fixtures/engine/complete.response.json", import.meta.url);
+  const site = JSON.parse(readFileSync(file)).placements.find((p) => p.schematic);
+  for (const orientation of [0, 90]) {
+    const [width, height] = orientation ? [20, 91] : [91, 20];
+    const open = ports({ ...site, orientation, width, height }, 900);
+    assert.deepEqual(open.map((p) => [p.item, p.capacity, p.modules.length, p.dir]), [
+      ["copper-plate", 900, 5, orientation ? 2 : 1], ["iron-plate", 900, 5, orientation ? 2 : 1],
+      ["electronic-circuit", 900, 5, orientation ? 0 : 3]]);
+  }
 });
 
 test("competing routes cannot cross a committed path and searches are bounded", () => {

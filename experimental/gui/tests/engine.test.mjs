@@ -98,12 +98,25 @@ test("port loads are checked, and responses without them still open", () => {
   assert.throws(change((...all) => all.forEach((s) => { s.ports_required[0].full = "270"; })), /ports_required\[0\]\.full/);
 });
 
+test("joined modules are checked, and responses without them still open", () => {
+  const change = (edit) => {
+    const plan = load("complete");
+    edit(plan.placements.find((p) => p.schematic).layout);
+    return () => validatePlan(plan);
+  };
+  assert.doesNotThrow(change((l) => { delete l.separate; l.ports.forEach((p) => delete p.modules); }));
+  assert.doesNotThrow(change((l) => { l.separate = [{ kind: "in", items: ["iron-plate"], reason: "The gap between modules is blocked." }]; }));
+  assert.throws(change((l) => { l.separate = [{ kind: "in", items: ["iron-plate"] }]; }), /separate\[0\]\.reason/);
+  for (const modules of [[], [0, 0], [5], ["0"], [1.5]])
+    assert.throws(change((l) => { l.ports[0].modules = modules; }), /modules/);
+});
+
 test("the whole repeated layout turns with its ports and locked envelope", () => {
   const plan = load("complete"), site = plan.placements.find((p) => p.schematic);
   const id = site.id, held = { ...emptyDecisions(), locked: [id] };
   checkReplay(plan, identities(plan), {}, held, { [id]: [91, 20] });
   assert.throws(() => checkReplay(plan, identities(plan), {}, held, { [id]: [39, 35] }), /Locked footprint/);
-  assert.equal(site.layout.ports.length, 15);
+  assert.equal(site.layout.ports.length, 3);
   for (const orientation of [0, 90]) {
     const [w, h] = orientation ? [20, 91] : [91, 20];
     const points = [], stack = [];
@@ -121,11 +134,10 @@ test("the whole repeated layout turns with its ports and locked envelope", () =>
       },
     }, { get: (target, key) => target[key] ?? (() => {}) });
     drawEntities(ctx, { ...site, orientation }, [0, 0, w], 1);
-    assert.equal(points.length, 30 + 15);
+    assert.equal(points.length, 30 + 3);
     for (const [x, y] of points) assert.ok(x >= 4 && y >= 4 && x <= w - 4 && y <= h - 4);
-    for (const [i, [x, y, dx, dy]] of points.slice(-15).entries()) {
-      const n = Math.floor(i / 3), out = i % 3 === 2;
-      const u = 4 + 17 * n + (out ? 0 : 15), v = 4.5 + [0, 10, 11][i % 3];
+    for (const [i, [x, y, dx, dy]] of points.slice(-3).entries()) {
+      const out = i === 2, u = out ? 4 : 87, v = 4.5 + [0, 10, 11][i];     // one port per joined lane
       assert.ok(Math.abs(x - (orientation ? 20 - v : u)) < 1e-9);
       assert.ok(Math.abs(y - (orientation ? u : v)) < 1e-9);
       assert.equal(orientation ? dy : dx, out ? -1 : 1);

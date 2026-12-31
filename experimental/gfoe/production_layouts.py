@@ -142,10 +142,80 @@ def layout(product, orientation=0, game=BUILT_IN):
                 repeat_offset=[0, h + 2] if orientation else [w + 2, 0])
 
 
+FLOW = {(0, -1): 0, (1, 0): 4, (0, 1): 8, (-1, 0): 12}
+
+
+def covered(entities):
+    """Tiles under each entity, by top-left corner. Schematic modules hold square entities only."""
+    tiles = {}
+    for e in entities:
+        size = 2 if e["name"].endswith("furnace") else 3 if e["name"].startswith("assembling") else 1
+        left, top = int(e["x"] - size / 2), int(e["y"] - size / 2)
+        tiles.update({(left + i, top + j): e for i in range(size) for j in range(size)})
+    return tiles
+
+
+def chains(spec, repeats):
+    """Join the lanes of neighbouring modules. Return bridge belts, open ports and lanes left apart.
+
+    Module-local tiles, either orientation. `modules` lists the modules behind a port in flow order.
+    A lane is joined only when one straight belt runs through the module on a row of its own, so its
+    direction and items match the next copy, and nothing stands in the gap.
+    """
+    ox, oy = spec["repeat_offset"]
+    ax, ay = (1, 0) if ox else (0, 1)
+    offset, length = ox + oy, spec["width"] if ox else spec["height"]
+    tiles = covered(spec["entities"])
+
+    def row(p):
+        x, y = p["position"]
+        return int(y if ox else x)
+
+    def at(k, side):    # tile k along the repeat direction
+        return (k, side) if ox else (side, k)
+
+    def apart(p):
+        """Why this lane cannot continue into the next module, or None."""
+        dx, dy = p["normal"]
+        if p["medium"] != "belt":
+            return "Only belts are bridged."
+        if not dx * ax + dy * ay:
+            return "The lane does not run along the repeat direction."
+        side = row(p)
+        if any(q is not p and row(q) == side and q["normal"][0] * ax + q["normal"][1] * ay for q in spec["ports"]):
+            return "The row carries different items or directions."
+        flow = FLOW[(dx, dy) if p["kind"] == "out" else (-dx, -dy)]
+        lane = [tiles.get(at(k, side), {}) for k in range(length)]
+        if any(e.get("name") != "transport-belt" or e["direction"] != flow for e in lane):
+            return "The lane is not one straight belt through the module."
+        if any(at(k, side) in tiles or at(k - offset, side) in tiles for k in range(length, offset)):
+            return "The gap between modules is blocked."
+        return None
+
+    bridges, ports, separate = [], [], []
+    for p in spec["ports"]:
+        x, y = p["position"]
+        ahead = p["normal"][0] * ax + p["normal"][1] * ay > 0     # the open end is the last module
+        reason = apart(p) if repeats > 1 else None
+        if reason:
+            separate.append(dict(kind=p["kind"], items=p["items"], reason=reason))
+        if reason or repeats == 1:
+            ports.extend(dict(p, position=[x + i * ox, y + i * oy], modules=[i]) for i in range(repeats))
+            continue
+        end = repeats - 1 if ahead else 0
+        inward = sorted(range(repeats), reverse=ahead)
+        ports.append(dict(p, position=[x + end * ox, y + end * oy],
+                          modules=inward if p["kind"] == "in" else inward[::-1]))
+        flow = tiles[at(0, row(p))]["direction"]
+        bridges.extend(dict(tile("transport-belt", *at(i * offset + k, row(p)), flow), bridge=True)
+                       for i in range(repeats - 1) for k in range(length, offset))
+    return bridges, ports, separate
+
+
 def repeated(match, access, game):
     """Local tile coordinates. The map rotates this entire envelope once."""
     spec = layout(match["product"], game=game)
-    entities, ports, reserves = [], [], []
+    entities, reserves = [], []
     dx, dy = spec["repeat_offset"]
     for i in range(match["repeats"] + match["reserved"]):
         x, y = access + i * dx, access + i * dy
@@ -153,8 +223,8 @@ def repeated(match, access, game):
             reserves.append(dict(x=x, y=y, width=spec["width"], height=spec["height"]))
             continue
         entities.extend(dict(e, x=x + e["x"], y=y + e["y"]) for e in spec["entities"])
-        for port in spec["ports"]:
-            u, v = port["position"]
-            ports.append(dict(port, position=[x + u, y + v]))
-    return dict(status="schematic", entities=entities, reserves=reserves, ports=ports,
+    bridges, ports, separate = chains(spec, match["repeats"])
+    entities.extend(dict(e, x=access + e["x"], y=access + e["y"]) for e in bridges)
+    ports = [dict(p, position=[access + n for n in p["position"]]) for p in ports]
+    return dict(status="schematic", entities=entities, reserves=reserves, ports=ports, separate=separate,
                 repeat_offset=spec["repeat_offset"])

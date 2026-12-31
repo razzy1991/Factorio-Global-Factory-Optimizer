@@ -1,6 +1,7 @@
 import { distance, findPath, occupancy, steps } from "./belt-grid.mjs";
 
 const EPS = 1e-7;
+const NEEDS_MERGE = "Port limit · the entry is already fed, more needs a splitter or merge (v0.2b)";
 const flowKey = (id, item) => JSON.stringify([id, item]);
 const rate = (value) => {
   const [n, d = 1] = String(value).split("/");
@@ -36,20 +37,21 @@ export function connections(plan) {
   return rows;
 }
 
-// Only straight approaches through the four-tile access margin. An inner
-// repeat cannot borrow another module's belt or punch through a growth bay.
+// Only straight approaches through the four-tile access margin. A chain of
+// joined modules has one port. A module left apart cannot borrow another's
+// belt or punch through a growth bay.
 export function ports(site, belt) {
   const { layout, schematic } = site;
-  const result = [], counts = new Map();
+  const result = [];
   for (const port of layout?.ports ?? []) {
     if (port.medium !== "belt" || port.items?.length !== 1) continue;
     const { kind, items: [item] } = port;
     const load = schematic?.ports_required?.find((r) => r.kind === kind && r.item === item);
-    const id = flowKey(kind, item), index = counts.get(id) ?? 0;
-    counts.set(id, index + 1);
-    const last = load && schematic.repeats > 1 && index >= (schematic.repeats - 1) * load.ports;
-    const planned = load ? load.planned * (last ? schematic.last_utilization : 1) : belt;
-    const capacity = Math.min(belt, port.capacity ?? belt, load?.capacity ?? belt, planned);
+    const limit = Math.min(belt, port.capacity ?? belt, load?.capacity ?? belt);
+    // Flow order, from the entry inward or from the far module to the exit.
+    const modules = load && (port.modules ?? [0]).map((module) => ({ module,
+      demand: load.planned * (module && module === schematic.repeats - 1 ? schematic.last_utilization : 1) }));
+    const capacity = Math.min(limit, modules ? modules.reduce((n, m) => n + m.demand, 0) : belt);
     if (!(capacity > 0)) continue;
     let [u, v] = port.position, [dx, dy] = port.normal;
     if (site.orientation) {
@@ -65,9 +67,20 @@ export function ports(site, belt) {
       x += dx;
       y += dy;
     }
-    if (strip.length === 4) result.push({ site, item, kind, x, y, dir, strip, capacity });
+    if (strip.length === 4) result.push({ site, item, kind, x, y, dir, strip, capacity, limit, modules });
   }
   return result;
+}
+
+/** What each joined module takes or adds in flow order. `load` is the belt beside that module. */
+function chainLoads({ site, item, kind, limit, modules }, rate) {
+  let left = rate, carried = 0;
+  return { site: site.id, item, kind, limit, modules: modules.map(({ module, demand }) => {
+    const served = Math.min(demand, left), entering = left;
+    left -= served;
+    carried += served;
+    return { module, demand, served, load: kind === "in" ? entering : carried };
+  }) };
 }
 
 function connect(row, sources, sinks, grid, budget, tier) {
@@ -82,8 +95,10 @@ function connect(row, sources, sinks, grid, budget, tier) {
   const available = (p) => !p.used && p.item === row.item && p.strip.every((t) => grid.free(t, p.site));
   const outputs = sources.filter((p) => p.kind === "out" && available(p));
   const inputs = sinks.filter((p) => p.kind === "in" && available(p));
-  if (!outputs.length || !inputs.length)
-    return finish("No free compatible surface port · shared lanes and distribution unsupported");
+  if (!outputs.length || !inputs.length) {
+    const fed = [...sources, ...sinks].some((p) => p.used && p.item === row.item);
+    return finish(fed ? NEEDS_MERGE : "No free compatible surface port · shared lanes and distribution unsupported");
+  }
   const pairs = outputs.flatMap((a) => inputs.map((b) => ({ a, b, length: distance(a, b) })));
   pairs.sort((a, b) => a.length - b.length);
   let failure;
@@ -98,12 +113,13 @@ function connect(row, sources, sinks, grid, budget, tier) {
     const planned = Math.min(row.allocated - result.connected, tier, a.capacity, b.capacity);
     grid.accept(path);
     a.used = b.used = true;
-    result.routes.push({ path, planned, tier });
+    const chains = [a, b].filter((p) => p.modules?.length > 1).map((p) => chainLoads(p, planned));
+    result.routes.push({ path, planned, tier, chains });
     result.nominal += tier;
     result.connected += planned;
     if (result.connected >= row.allocated - EPS) return finish("Insufficient allocated supply");
   }
-  return finish(failure ?? "Port limit · additional ports, splitter or merge required");
+  return finish(failure ?? NEEDS_MERGE);
 }
 
 export function routeBelts(plan, map, options, tier) {

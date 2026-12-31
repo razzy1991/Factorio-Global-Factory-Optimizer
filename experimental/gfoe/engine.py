@@ -45,8 +45,8 @@ def read_request(data, game):
     unsupported = {}
     for item in sorted(targets):
         try:
-            require(item not in RAW, "Raw material. Mining is not planned, so it cannot be a target.")
-            production_order([item], game.recipes)
+            require(item not in game.raw, "Raw material. Mining is not planned, so it cannot be a target.")
+            production_order([item], game.recipes, game.raw)
         except ValueError as exc:
             unsupported[item] = str(exc)
     request = {"headroom": DEFAULTS["headroom"], "installed": {}, "committed": {}, "raw_limits": {}, **data}
@@ -59,8 +59,8 @@ def net_targets(request, game, directed):
     """Net rates whose total requirement matches each gross target. Consumers come first."""
     gross, net, demand = request["targets"], {}, defaultdict(Fraction)
     supply = {k: production.rate(v, f"existing_supply.{k}") for k, v in request.get("existing_supply", {}).items()}
-    for item in production_order(gross.keys() | directed.keys(), game.recipes):
-        if item in RAW:
+    for item in production_order(gross.keys() | directed.keys(), game.recipes, game.raw):
+        if item in game.raw:
             continue
         if item in gross:
             net[item] = max(Fraction(0), gross[item] - demand[item])
@@ -73,7 +73,9 @@ def net_targets(request, game, directed):
 
 def solve(request, game, directed):
     """Run the production planner. An undeclared ore limit is set to the requirement, so it never binds."""
-    needed = RAW.intersection(production_order(request["targets"].keys() | directed.keys(), game.recipes))
+    needed = game.raw.intersection(production_order(request["targets"].keys() | directed.keys(), game.recipes, game.raw))
+    require("plastic-bar" not in needed or "plastic-bar" in request["raw_limits"],
+            "Declare external plastic-bar supply in raw_limits for advanced circuits")
     undeclared = needed - request["raw_limits"].keys()
     if undeclared:
         trial = production.plan(dict(request, raw_limits={**request["raw_limits"], **dict.fromkeys(undeclared, 0)}),
@@ -83,7 +85,7 @@ def solve(request, game, directed):
     return production.plan(request, game, directed=directed), undeclared
 
 
-def describe_instances(districts, placements, rows, game):
+def describe_instances(districts, placements, rows, game, choices=None):
     sites = {p["id"]: p for p in placements}
     instances = []
     for d in districts["districts"]:
@@ -95,7 +97,10 @@ def describe_instances(districts, placements, rows, game):
                     capacity=str(use["machines"] * rows[item]["per_machine"]),
                     utilization=round(use["required"] / use["machines"], 4))
         site = sites[d["id"]]
-        status = (site.get("layout") or preview(d, site, game))["status"]
+        if choices and any(d.get("layout_id") == proposal["id"] for _, proposal in choices.values()):
+            status = "blueprint-backed"
+        else:
+            status = (site.get("layout") or preview(d, site, game))["status"]
         instances.append(dict(id=d["id"], kind=d["kind"], products=products, placement=site["status"],
                               layout=dict(id=d.get("layout_id"), readiness=READINESS[status], size=d["size"])))
     return instances
@@ -159,7 +164,7 @@ def unmodeled(result, instances, districts):
             fuel += working * BURNER_KW[machine] * 60 / COAL_KJ
         else:
             power += ELECTRIC_KW[machine] * (working + Fraction(built, 30))
-    ore = sum((r["required"] for r in result["required"]["raw"].values()), Fraction(0))
+    ore = sum((r["required"] for k, r in result["required"]["raw"].items() if k in RAW), Fraction(0))
     belts = sum(link["belts"] for link in districts["links"])
     rows = [
         ("fuel", "coal", fuel, "items/min", "Furnace fuel as coal. Its mining, belts and inserters are not planned."),
@@ -172,10 +177,17 @@ def unmodeled(result, instances, districts):
             for kind, item, value, unit, detail in rows if value]
 
 
-def engine_plan(data, game=BUILT_IN):
+def engine_plan(data, game=BUILT_IN, *, library=None, annotations=()):
     require(isinstance(data, dict) and {"map", "production_request"} <= data.keys()
             <= {"map", "production_request", "options", "management"},
             "Expected map, production_request and optional options or management")
+    choices = {}
+    if annotations:
+        from .annotations import select
+        require(library is not None and isinstance(annotations, (list, tuple))
+                and all(isinstance(k, str) for k in annotations), "Expected a library and saved annotation keys")
+        require("management" not in data, "Blueprint selections require a new automatic plan")
+        game, choices = select(library, annotations, game)
     options = preferences(data.get("options", {}))
     request, basis, asked, unsupported = read_request(data["production_request"], game)
     options = dict(options, destinations={k: v for k, v in options.get("destinations", {}).items()
@@ -205,14 +217,17 @@ def engine_plan(data, game=BUILT_IN):
     rows = result["required"]["products"]
     with internal_checks():
         raw = adapt(result, game)
-        districts = plan_districts(raw, Policy(belt=game.belt, growth=raw["growth"]), instances=True, beside=companions(
+        policy = Policy(belt=game.belt, growth=raw["growth"],
+                        placement={k: "central" for k in game.recipes["advanced-circuit"].ingredients
+                                   if k in game.recipes} if "advanced-circuit" in choices else {})
+        districts = plan_districts(raw, policy, instances=True, beside=companions(
             {s["id"]: s["machine"] for s in raw["steps"]}), management=management)
     count = len(districts["districts"])
     require(count <= MAX_DISTRICTS, f"Plan needs {count} districts, above the limit of {MAX_DISTRICTS}")
     if management:
         management.capture(districts, rows)
     with internal_checks():
-        reasons = apply_layouts(districts, result, MAX_MACHINES, game)
+        reasons = apply_layouts(districts, result, MAX_MACHINES, game, choices)
     if management:
         for item, row in rows.items():
             count = sum(m["steps"][item]["machines"] for d in districts["districts"]
@@ -227,11 +242,12 @@ def engine_plan(data, game=BUILT_IN):
         placements, destinations = resite(world, districts, options, rows, game, management.prior_sites)
     else:
         with internal_checks():
-            placements, destinations = sited(world, districts, options, rows, game)
-    instances = describe_instances(districts, placements, rows, game)
+            placements, destinations = sited(world, districts, options, rows, game, choices)
+    instances = describe_instances(districts, placements, rows, game, choices)
     lost = {item for i in instances if i["placement"] != "placed" for item in i["products"]}
     for item, row in result["targets"].items():
-        state = "short" if row["deficit"] else "incomplete" if lost & set(production_order([item], game.recipes)) else "planned"
+        state = "short" if row["deficit"] else "incomplete" if lost & set(
+            production_order([item], game.recipes, game.raw)) else "planned"
         plan["targets"][item] = dict(
             basis=basis, requested=str(asked[item]), net=str(row["requested"]), gross=str(rows[item]["required"]),
             achieved=str(row["achieved"]), deficit=str(row["deficit"]), status=state)
@@ -242,6 +258,8 @@ def engine_plan(data, game=BUILT_IN):
                        outputs={f["item"]: f["rate"] for f in d["outputs"]})
                   for d in districts["districts"] if sites[d["id"]]["status"] != "placed"])
     plan["warnings"] += site_warnings(options, districts, placements, destinations)
+    if "plastic-bar" in result["required"]["raw"]:
+        plan["warnings"].append("Plastic bars require an external supply. Delivery is unverified.")
     if not result["feasible"]:
         plan["warnings"].append("Footprints show requested rates. See production.achievable for reduced output.")
     elif unsupported or plan["gaps"]["unplaced"] or not districts["complete"]:

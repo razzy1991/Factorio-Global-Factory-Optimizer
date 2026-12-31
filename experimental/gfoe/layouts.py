@@ -167,7 +167,7 @@ def fit_schematic(d, production, room, budget, game):
                             ports_required=port_loads(spec, exact, feeds, limited, min(requested, limited), game.belt)))
 
 
-def apply_layouts(result, production, limit, game):
+def apply_layouts(result, production, limit, game, choices=None):
     """Give matching districts the catalog size and machine counts. Return reasons for the others."""
     districts, reasons = result["districts"], {}
     rows = production["required"]["products"]
@@ -189,7 +189,13 @@ def apply_layouts(result, production, limit, game):
         if not layout:
             product = d["outputs"][0]["item"] if len(d["outputs"]) == 1 else None
             steps = {s for m in d["modules"] for s in m["steps"]}
-            if (product in game.recipes and product in production_layouts.PRODUCTS
+            if choices and product in choices:
+                from .annotations import fit
+                reason = fit(d, choices[product], rows, production["headroom"], room, budget + before)
+                if not reason:
+                    module = d["modules"][0]
+                    budget -= module["slots"] * (1 + module["reserved_modules"]) - before
+            elif (product in game.recipes and product in production_layouts.PRODUCTS
                     and not any(bank.machines.keys() == steps for bank in LAYOUTS)):
                 reason = fit_schematic(d, production, room, budget + before, game)
                 if not reason:

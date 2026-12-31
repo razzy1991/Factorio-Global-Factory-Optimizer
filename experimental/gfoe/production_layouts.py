@@ -2,7 +2,8 @@
 from collections import Counter
 from fractions import Fraction
 
-from .recipes import RECIPES, SPEEDS, Recipe
+from .rates import output_per_min
+from .recipes import RECIPES, Recipe, machine_config
 
 # Preview-only additions from Factorio base 2.1.25, prototypes/recipe.lua.
 ASSEMBLER = "assembling-machine-2"
@@ -104,10 +105,10 @@ def layout(product, orientation=0):
     counts = Counter((e["recipe"], e["name"]) for e in entities if "recipe" in e)
     for (item, machine), count in counts.items():
         recipe = RECIPES_BY_PRODUCT[item]
-        speed = SPEEDS["smelting" if recipe.category == "smelting" else "crafting"][machine]
+        config = machine_config("smelting" if recipe.category == "smelting" else "crafting", machine)
         steps[item] = dict(machine=machine, machines=count, ingredients=recipe.ingredients.copy(),
                            amount=recipe.amount, seconds=float(recipe.seconds), category=recipe.category,
-                           craft_ceiling_per_min=float(count * speed * 60 * recipe.amount / recipe.seconds))
+                           craft_ceiling_per_min=float(output_per_min(recipe, config, count)))
     return dict(status="schematic", product=product, orientation=orientation, width=w, height=h,
                 entities=entities, reserves=[], ports=ports, steps=steps,
                 output="chests" if product in MALL else "belt",

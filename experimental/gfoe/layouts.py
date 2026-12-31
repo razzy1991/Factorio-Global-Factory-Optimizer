@@ -1,11 +1,11 @@
 """Match checked banks first, then schematic production modules, before siting."""
 from dataclasses import dataclass
-from fractions import Fraction
-from math import ceil, inf, isclose
+from math import inf, isclose
 
 from experimental.districts.planner import ACCESS, up
 
 from . import entities, production_layouts
+from .rates import input_ratios, units_needed
 from .recipes import RECIPES
 
 
@@ -90,14 +90,14 @@ def fit_schematic(d, production, room, budget):
     nominal = steps[product]["machines"] * rows[product]["per_machine"]
     limited = nominal
     for item in steps.keys() - {product}:
-        ratio = Fraction(recipe.ingredients[item], recipe.amount)
+        ratio = input_ratios(recipe)[item]
         if (rows[item]["operating"] * uses[item]["share"] != requested * ratio
                 or not all(item in m["direct"] for m in modules)):
             return f"The direct {item} ratio does not match the requested rate."
         limited = min(limited, steps[item]["machines"] * rows[item]["per_machine"] / ratio)
 
-    repeats = ceil(requested / limited)
-    total = ceil(requested * (1 + production["headroom"]) / limited)
+    repeats = units_needed(requested, limited)
+    total = units_needed(requested, limited, production["headroom"])
     extra = {s: step["machines"] * repeats - uses[s]["machines"] for s, step in steps.items()}
     if any(n < 0 or n > room.get(s, inf) for s, n in extra.items()):
         return "Whole schematic repeats conflict with the required machines or machine cap."
@@ -139,8 +139,8 @@ def apply_layouts(result, production, limit):
         estimates[d["id"]] = 0
         for m in d["modules"]:
             for step, use in m["steps"].items():
-                estimates[d["id"]] += ceil(rows[step]["operating"] * use["share"]
-                                           * (1 + production["headroom"]) / rows[step]["per_machine"])
+                estimates[d["id"]] += units_needed(rows[step]["operating"] * use["share"],
+                                                   rows[step]["per_machine"], production["headroom"])
                 if step in room:
                     room[step] -= use["machines"]
     budget = limit - sum(estimates.values())

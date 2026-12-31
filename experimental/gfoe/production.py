@@ -1,13 +1,13 @@
 """Plan nominal items per minute from a JSON request. No map or game inputs."""
 import argparse
 import json
-import math
 import sys
 from collections import defaultdict
 from fractions import Fraction
 from pathlib import Path
 
-from .recipes import RAW, RECIPES, SPEEDS, production_order
+from .rates import input_ratios, output_per_min, units_needed
+from .recipes import RAW, RECIPES, SPEEDS, machine_config, production_order
 
 
 def rate(value, field):
@@ -72,8 +72,7 @@ def supplied(request, item):
 
 def machine_rate(request, item):
     recipe = RECIPES[item]
-    machine = request["machines"][recipe.category]
-    return 60 * SPEEDS[recipe.category][machine] * recipe.amount / recipe.seconds
+    return output_per_min(recipe, machine_config(recipe.category, request["machines"][recipe.category]))
 
 
 def balances(request, order, scale):
@@ -87,9 +86,7 @@ def balances(request, order, scale):
         made = demand[item] - supplied(request, item)
         if made < 0:
             continue
-        recipe = RECIPES[item]
-        for ingredient, amount in recipe.ingredients.items():
-            ratio = Fraction(amount, recipe.amount)
+        for ingredient, ratio in input_ratios(RECIPES[item]).items():
             demand[ingredient] += made * ratio
             slope[ingredient] += slope[item] * ratio
 
@@ -144,9 +141,9 @@ def requirements(request, order, scale):
         used = min(available, made)
         operating = made - used
         per_machine = machine_rate(request, item)
-        count = math.ceil(operating / per_machine)
+        count = units_needed(operating, per_machine)
         planned = count * per_machine
-        expanded = math.ceil(operating * (1 + request["headroom"]) / per_machine)
+        expanded = units_needed(operating, per_machine, request["headroom"])
         cap = request["machine_caps"].get(item)
         products[item] = dict(
             required=demand, installed=request["installed"].get(item, Fraction(0)),
@@ -156,7 +153,7 @@ def requirements(request, order, scale):
             utilization=operating / planned if count else Fraction(0),
             excess_capacity=planned - operating, reserved_machines=expanded - count,
             machine_cap=cap, machine_deficit=max(0, count - cap) if cap is not None else 0,
-            inputs={k: made * n / recipe.amount for k, n in recipe.ingredients.items()})
+            inputs={k: made * ratio for k, ratio in input_ratios(recipe).items()})
         if request["existing_supply"]:
             products[item].update(existing_supply=supplied(request, item), existing_supply_used=demand - made)
     return dict(products=products, raw=raw)

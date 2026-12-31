@@ -33,6 +33,7 @@ jobs:
         run: >
           python -B -m unittest -v
           experimental.gfoe.test_connectors
+          experimental.gfoe.test_blueprints
           experimental.gfoe.test_transfer
           experimental.gfoe.test_gfoe
           experimental.gfoe.test_gfoe_synthetic

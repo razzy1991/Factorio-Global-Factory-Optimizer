@@ -10,6 +10,7 @@ from pathlib import Path
 from time import perf_counter
 
 from .extract import MAPS, extract, ports
+from .footprints import BANK_SIZES, oriented
 from .model import (ENTITIES, LINE, ORES, PROFILES, RATIO, SCALE, Request, World,
                     check, locks, overlaps, validate_locks)
 from .solve import solve
@@ -176,9 +177,7 @@ def check_geometry(rows, plan, bp):
     for e in plan["entities"]:
         check(e["id"] not in ids, "Duplicate entity ID")
         ids.add(e["id"])
-        w, h = {"stone-furnace": (2, 2), "splitter": (2, 1)}.get(e["name"], (1, 1))
-        if e["direction"] in (4, 12):
-            w, h = h, w
+        w, h = oriented(BANK_SIZES.get(e["name"], (1, 1)), e["direction"])
         x, y = e["position"]["x"] - w/2, e["position"]["y"] - h/2
         a, b, r, bottom = groups[e["group"]]["box"]
         check(x.is_integer() and y.is_integer() and a <= x <= r-w and b <= y <= bottom-h,

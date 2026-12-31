@@ -91,7 +91,10 @@ def read_snapshot(path):
 
 def load(path):
     """The planner's products and machines from one snapshot, or every reason it does not qualify."""
-    data, digest = read_snapshot(path)
+    return from_snapshot(path, *read_snapshot(path))
+
+
+def from_snapshot(path, data, digest):
     problems, recipes, speeds, machines, belts = [], {}, {}, {}, {}
     for category, names in SPEEDS.items():
         speeds[category], machines[category] = {}, {}

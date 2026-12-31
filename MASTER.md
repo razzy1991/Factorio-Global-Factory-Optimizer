@@ -2,15 +2,23 @@
 
 ## Current checkpoint · Blueprint Intelligence v0.1
 
-[Draft PR #45](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/45) from `2d43935` (merged #40–43). [Contract, results, limits and next step](experimental/gfoe/intelligence/README.md).
+[Draft PR #45](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/45) from `2d43935`, with `main` merged at `85e2aa5` (#44). [Contract, results, limits and next step](experimental/gfoe/intelligence/README.md).
 
 - A separate engine module reads one normalized blueprint and reports its purpose, installed rates, candidate ports, internal belt findings and readiness for the production catalog. It imports, stores, registers and places nothing. Existing code is unchanged.
 - Module and beacon effects, left open by the Rate Calculator extraction, now match nine machines measured in Factorio 2.1.23.
 - The checked schematic layouts give back their own ports in both orientations, their machine ceilings, and the known 180 circuits/min and 900 cable/min limits.
 - Both private libraries ran locally, 1,402 entries without a failure, also through the importer in #44 at `4c7b795`. None is ready alone, 50 need annotations and 118 are partial. Of 18 smelting and circuit modules annotated by hand, 14 became ready.
-- Passed 330 Python tests, 12 of them skipped without private inputs, and 204 GUI tests, on Harry's PC. **The new tests are not in CI yet**, to keep a shared file untouched. No imported blueprint was built or run in Factorio.
+- Passed 324 Python and 207 GUI tests on Harry's PC after merging `main`. 12 more Python tests were skipped without private inputs. **The new tests are not in CI yet**, to keep a shared file untouched. No imported blueprint was built or run in Factorio.
 
-Independent Codex review, then Harry. Integration follows the importer.
+Independent Codex review, then Harry. Integration with the merged importer is a separate step.
+
+## Previous checkpoint · Blueprint Catalog Importer v0.1
+
+[Merged PR #44](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/44) from `2d43935` (merged #40–43). Code checked at `f302267`. [Import, storage and engine read contract](experimental/gfoe/BLUEPRINTS.md) · [Browser](experimental/gui/screenshots/library-assembly.png) · [Geometry warnings](experimental/gui/screenshots/library-footprints.png).
+
+- Open **Blueprint Library** with the local backend running. Imported copies persist separately from planner layouts and saved plans. The library groups duplicates by content and retains source-specific originals.
+- Passed 296 Python and 207 GUI tests across runs. The 11 Windows launcher tests needed CIM access. Six physical checks used temporary LF copies matching both pinned release hashes. Chrome 159 exercised file and paste imports, filtering, navigation, zoom, pan, export and reload. Screenshots are synthetic.
+- Both private books were tested locally, including a decoded comparison of every exported original. No private inputs or imported catalog records are included. Unknown sizes use marked 1×1 estimates. No in-game, placement, collision or production verification.
 
 ## Previous checkpoint · Cable beside circuits (v0.3b)
 

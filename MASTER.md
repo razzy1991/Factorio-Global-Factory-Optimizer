@@ -1,6 +1,17 @@
 ﻿# GFOE - Current handoff
 
-## Current checkpoint · Belt routing v0.3a
+## Current checkpoint · Cable beside circuits (v0.3b)
+
+Follows v0.3a on `claude/district-count-v03b`. [Rule](experimental/gfoe/PRODUCTION_LAYOUTS.md#cable-beside-circuits) · [Results](experimental/gui/README.md#results-against-earlier-versions).
+
+- Large plans moved cable into its own districts, which left every circuit district without ports. The planner now keeps cable beside its circuits whenever the paired module fits.
+- 18,000 iron plates and 9,000 circuits/min need 55 districts instead of 85. Fast belts connect 22,500 of 22,500/min on the synthetic map. The search limit was reached, so this does not extend to larger plans.
+- Of 144 single-product plans 7 changed, all with fewer districts and less flow without ports, and up to 1.4% more machines. Fixtures changed only in one stated reason.
+- Passed 279 Python tests, 16 of them skipped without private inputs, and 204 GUI tests. No API, layout size or save format change. Large unlocked plans regenerate with different districts. **Not run with the pinned bank catalog, private maps or in Factorio.**
+
+Independent Codex review, then Harry.
+
+## Previous checkpoint · Belt routing v0.3a
 
 [Draft PR #42](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/42) from `5ee6abe` (merged #40) and the design in #41. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v03a).
 

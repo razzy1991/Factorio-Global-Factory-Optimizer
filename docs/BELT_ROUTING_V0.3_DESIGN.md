@@ -78,12 +78,14 @@ plan (10 of 10, up from 3). On basic belts 28 districts go from 8,100 to 9,000, 
 | Step | Player benefit | Area | Depends on |
 |---|---|---|---|
 | **v0.3a · Branching and clear exits** | Mid-size factories connect fully | Router | 3C.2 merged |
-| **v0.3b · Count the districts really built** | Large circuit factories get usable ports and 30 fewer districts | District planner | Harry's approval, no overlap with 3C.2's GUI work |
+| **v0.3b · Keep cable beside its circuits** | Large circuit factories get usable ports and 30 fewer districts | District planner | Harry's approval, no overlap with 3C.2's GUI work |
 | **v0.3c · Only if measurements call for it** | More links at the search limit, or a layout for belt-fed cable | Router or layouts | Results of a and b |
 
 v0.3a and v0.3b are independent and can merge in either order.
 
-**v0.3b in detail.** When the engine builds separate districts, charge the shared option for the number it would create. Plans up to 6 times the reference keep the same circuit arrangement. Larger new plans get different districts, and other products may change their choice too, so compare decisions across the engine fixtures. Layout sizes do not change. Held and locked districts stay, but an unlocked large plan will regenerate differently.
+**v0.3b in detail, corrected during implementation.** This design first proposed charging the shared option for every district it would create. That repairs circuits but merges gears into science districts, which have no layout. Red science at 6,300/min would go from full port coverage to 18,900/min without ports. Instead cable now uses the existing rule that keeps a product beside its consumer when that matches a layout, as steel already does. It applies when cable and circuits both use assembling machine 2.
+
+Of 144 single-product plans, the 7 that change all have fewer districts and less flow without ports, with at most 1.4% more machines. The count itself stays as it was. Plans up to 6 times the reference keep the same districts. Larger unlocked plans regenerate differently.
 
 ## 4. Changes to components and contracts
 

@@ -45,7 +45,7 @@ def requests():
     sample.pop("_demo")
     asked = dict(machines=dict(crafting="assembling-machine-2", smelting="stone-furnace"))
     yield "6-reference", dict(map=sample, production_request=dict(asked, targets=REFERENCE))
-    for count, scale in ((28, 5), (85, 10)):
+    for count, scale in ((28, 5), (55, 10)):
         targets = {item: rate * scale for item, rate in REFERENCE.items()}
         yield f"{count}-open", dict(map=ask(REFERENCE, 2048, 300)["map"],
                                     production_request=dict(asked, targets=targets))

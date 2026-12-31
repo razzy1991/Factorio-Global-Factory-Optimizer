@@ -17,6 +17,11 @@ def adapt(result, game=BUILT_IN):
             deficit = Fraction(row["deficit"])
             if deficit:
                 shortages[item] = str(deficit)
+        if not result["feasible"] and not shortages:
+            # Zero net targets may still leave directed work constrained.
+            for item, row in required["products"].items():
+                if row.get("directed"):
+                    shortages[item] = str(Fraction(row["directed"]) * (1 - Fraction(result["uniform_fraction"])))
         check(result["feasible"] == (not shortages), "Inconsistent production feasibility")
         supplies = {item: min(Fraction(row["required"]), Fraction(row["limit"]))
                     for item, row in sorted(required["raw"].items())}

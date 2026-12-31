@@ -18,6 +18,10 @@ Harry approved this three-milestone sequence after #20, later added 2.1, and the
    - **3C.2 Interactive Factory Expansion** ([draft #40](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/40), Harry's review). [Add, duplicate and remove districts in the workspace](experimental/gui/README.md#interactive-factory-expansion-3c2). Review placement gaps, deficits and surplus, then regenerate affected routes using the existing belt workflow.
 4. **Validated Construction Exports and in-game testing.** Validate each proposed construction group and its dependencies, require player approval and test imports and operation in Factorio. Keep geometry, connectivity and observed sustained delivery separate.
 
+### Blueprint Library
+
+**Blueprint Catalog Importer v0.1** ([draft #44](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/44), in review) adds [private import, identity, geometry, browsing and original export](experimental/gfoe/BLUEPRINTS.md). It leaves production layouts and construction decisions unchanged. Blueprint Intelligence requires separate approval.
+
 ### Future belt milestones · each requires separate approval
 
 - **Second feed points along a module chain** — deferred from v0.2b.

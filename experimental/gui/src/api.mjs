@@ -51,6 +51,11 @@ export function createApi({ base = API_BASE, fetch = globalThis.fetch.bind(globa
 
   return {
     base,
+    blueprints: async () => read(await call("/api/blueprints"), (data) => data.entries),
+    importBlueprints: async (source, text) =>
+      read(await call("/api/blueprints", JSON.stringify({ source, text })), (data) => data),
+    blueprint: async ({ id, ref }, action, signal) =>
+      read(await call(`/api/blueprints/${id}/${ref}/${action}`, undefined, signal), (data) => data),
     catalog: async (signal) => read(await call("/api/catalog", undefined, signal), validateCatalog),
     references: async (signal) => read(await call("/api/layout-references", undefined, signal), validateReferences),
     health: async (signal) => read(await call("/api/health", undefined, signal), validateHealth),

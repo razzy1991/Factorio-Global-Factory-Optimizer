@@ -4,7 +4,20 @@ Shared contract for the backend and frontend. Run from the repository root with
 `python -B -m experimental.gfoe.api` (Python 3.11, optional `--port 8765`).
 Base URL `http://127.0.0.1:8765`. Send UTF-8 JSON with Content-Type application/json.
 Local HTTP frontends on localhost or 127.0.0.1 can use CORS including OPTIONS.
-The server reads request bodies only. No paths, saves, deployment or persistent state.
+Planning requests are stateless. Only the local Blueprint Library persists imports.
+HTTP clients cannot select a server file path.
+
+## Blueprint Library v0.1
+
+- `GET /api/blueprints` returns `{entries: [...]}` with one lightweight summary per source copy.
+- `POST /api/blueprints` accepts `{"source":"Example","text":"..."}` and returns an import report.
+  Send the exchange string or the decoded JSON as text. A valid book can return HTTP 200
+  with individual failures. Inspect the diagnostics.
+- `GET /api/blueprints/{id}/{ref}/layout` returns normalized entities and tiles for one copy.
+- `GET /api/blueprints/{id}/{ref}/export` returns `{"text":"..."}` containing that original as
+  a standalone Factorio exchange string. An unknown ID or reference returns HTTP 404.
+
+[Fields, confidence, storage and example Python access](BLUEPRINTS.md).
 
 Preview limits for this synchronous local service are 64 MiB per request, map
 dimensions up to 32,768 tiles each and 64 million tiles total, 64 rectangles per

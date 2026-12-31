@@ -6,10 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Interactive Factory Expansion (3C.2) | Codex | Review | codex/interactive-district-management | GUI, focused verification and milestone docs | Baseline `fb313fc` with #38 and #39 merged. Code `84c02a5`. Harry reviews [draft #40](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/40). |
-| Belt routing v0.3 design · distribution networks | Claude Code | Review | claude/distribution-network-design | [Design](docs/BELT_ROUTING_V0.3_DESIGN.md) and these rows | [Draft #41](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/41). Harry approved v0.3a and v0.3b, both to Claude Code. Merge first. |
-| Belt routing v0.3a · branching and clear port exits | Claude Code | Review | claude/belt-routing-v03a | `belts.mjs`, `belt-grid.mjs`, `belt-view.mjs`, `route-invalidation.mjs`, their tests, GUI README | [Draft #42](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/42), from merged #40 and #41. 28 districts connect 11,250 of 11,250/min. Codex reviews, then Harry. |
-| Cable beside circuits v0.3b | Claude Code | Review | claude/district-count-v03b | `layouts.py`, `test_engine.py`, engine fixtures, docs | Follows #42. 18,000 plates and 9,000 circuits/min use 55 districts instead of 85 and connect fully. Codex reviews, then Harry. |
+| Blueprint Catalog Importer v0.1 | Codex | Review | codex/blueprint-catalog-importer-v01 | Local catalog, API, GUI library, tests and docs | Baseline `2d43935`, code `f302267`. [Interface and replay](experimental/gfoe/BLUEPRINTS.md). Harry reviews [draft #44](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/44). |
 
 ### Graphical Preview 0.1 backend coordination
 

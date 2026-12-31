@@ -6,6 +6,16 @@ A local web page for viewing a Factorio map export, setting production targets a
 
 Rates are nominal. A catalog label means the core dimensions come from an existing layout. All other footprints are estimates. Construction, routes and sustained delivery remain unverified.
 
+## Blueprint Library
+
+Open **Blueprint Library** in the header with the local backend running.
+Use **Import files** or **Paste string** for a blueprint or nested book.
+Search and filter across libraries, select a source copy, then use **Copy string**
+or **Export .txt**. Scroll to zoom, drag to pan and hover to inspect a footprint.
+The panel keeps its own local catalog. Imports never change the current plan.
+
+[Storage, limits and replay](../gfoe/BLUEPRINTS.md) · [Entity preview](screenshots/library-assembly.png) · [Unknown footprints](screenshots/library-footprints.png)
+
 ## Interactive Factory Expansion (3C.2)
 
 Generate a factory with at least one supported target. In **Add production

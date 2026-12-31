@@ -21,10 +21,12 @@ import { createRenderer } from "./renderer.mjs";
 import { exportPlan } from "./results.mjs";
 import { fitBounds, knownBounds, panBy, screenToWorld, zoomAt } from "./viewport.mjs";
 import { statusText } from "./entities.mjs";
+import { setupLibrary } from "./library.mjs";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("map"), renderer = createRenderer(canvas);
 const realApi = createApi();
+setupLibrary(realApi);
 const loadFixture = async (name) => {
   const response = await fetch(new URL(`../fixtures/${name}`, import.meta.url));
   if (!response.ok) throw new Error(`Missing fixture ${name}`);

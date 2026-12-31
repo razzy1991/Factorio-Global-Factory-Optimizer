@@ -6,6 +6,7 @@
   <title>GFOE · Factory workspace</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="library.css">
   <script type="module" src="src/app.mjs"></script>
 </head>
 <body>
@@ -17,6 +18,7 @@
     <div id="catalog-error" role="alert" hidden></div>
     <label class="check"><input type="checkbox" id="demo-mode"> Demo mode</label>
     <select id="scenario" aria-label="Demo scenario" hidden></select>
+    <button id="open-library">Blueprint Library</button>
     <button id="undo" title="Ctrl+Z" disabled>Undo</button>
     <button id="redo" title="Ctrl+Y or Ctrl+Shift+Z" disabled>Redo</button>
     <button id="open" disabled>Open plan</button>
@@ -77,6 +79,60 @@
       <div id="inspector" aria-label="Results" aria-live="polite"></div>
     </aside>
   </main>
+  <dialog id="library" aria-labelledby="library-title">
+    <div class="lib-bar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <h2 id="library-title">Blueprint Library</h2>
+      <span class="dim" id="lib-count"></span>
+      <div class="spacer"></div>
+      <button id="lib-paste">Paste string</button>
+      <button id="lib-file" class="primary">Import files</button>
+      <button id="lib-close" aria-label="Close library">×</button>
+    </div>
+    <form id="lib-input" hidden>
+      <input type="text" aria-label="Source name" placeholder="Source name" required value="Pasted blueprints">
+      <textarea aria-label="Blueprint string or JSON" placeholder="Paste Factorio string or JSON here" required></textarea>
+      <button class="primary">Import</button>
+      <button type="button">Cancel</button>
+    </form>
+    <div id="lib-report" role="status" hidden></div>
+    <div class="lib-body">
+      <section class="lib-nav" aria-label="Browse blueprints">
+        <form id="lib-filters">
+          <input type="search" name="query" placeholder="Search names, descriptions, entities" aria-label="Search blueprints">
+          <select name="source" aria-label="Library"></select>
+          <select name="book" aria-label="Book"></select>
+          <details>
+            <summary>Filters</summary>
+            <select name="status" aria-label="Import status">
+              <option value="">All imports</option><option value="ok">No warnings</option>
+              <option value="warning">Warnings</option><option value="duplicates">Duplicates</option>
+            </select>
+            <div id="lib-ranges"></div>
+          </details>
+        </form>
+        <div class="lib-row"><strong id="lib-results"></strong><button class="link" id="lib-clear">Clear filters</button></div>
+        <div id="lib-list"></div>
+        <div id="lib-pages" class="lib-row" hidden>
+          <button id="lib-back">Previous</button><span></span><button id="lib-next">Next</button>
+        </div>
+      </section>
+      <section class="lib-view" aria-label="Blueprint preview">
+        <div id="lib-heading"></div>
+        <div class="lib-stage">
+          <canvas id="lib-canvas" aria-label="Drag to pan, scroll to zoom"></canvas>
+          <div id="lib-message" role="status"></div>
+          <div id="lib-tools" hidden>
+            <button aria-label="Zoom out" data-factor="0.67">−</button>
+            <button aria-label="Zoom in" data-factor="1.5">+</button>
+            <button>Fit</button>
+          </div>
+        </div>
+        <div class="lib-row dim"><span id="lib-hover">Drag to pan · Scroll to zoom</span><span id="lib-scale"></span></div>
+      </section>
+      <section id="lib-info" aria-label="Blueprint details"></section>
+    </div>
+  </dialog>
   <noscript>This page needs JavaScript.</noscript>
 </body>
 </html>

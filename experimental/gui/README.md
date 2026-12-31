@@ -6,31 +6,82 @@ A local web page for viewing a Factorio map export, setting production targets a
 
 Rates are nominal. A catalog label means the core dimensions come from an existing layout. All other footprints are estimates. Construction, routes and sustained delivery remain unverified.
 
-## Belt routing v0.1
+## Belt routing v0.2a
 
 In connected mode choose **Try sample map**, keep **Plates + circuits**, generate
-the factory, select a tier and click **Generate Belt Routes**. Green tiles show
-the proposed belts. Zoom in for direction arrows. **Show routes** toggles the
-overlay. Expand **External and unplaced endpoints** for links without two
-placed districts. A changed tier, stale request or replacement plan clears
-the proposal. Generating belts leaves placement, locks, history, saves and exports alone.
+the factory, select a tier and click **Generate Belt Routes**. Zoom in for arrows.
+Green tiles are surface belts, orange tiles tunnel entrances and blue tiles exits,
+with a dashed line over the span. Purple belts bridge repeated modules. **Show
+routes** toggles the routes. A changed tier, stale request or replacement plan
+clears the proposal. Routes never change placement, locks, history, saves or exports.
 
-[Connection planning](src/belts.mjs) consumes the engine's links in order and
-caps allocations by remaining district outputs and inputs. When production is
-limited, distribute each product's achievable operating rate proportionally.
-Unlocated supply has no routable allocation. The required belt count rounds
-requested rate up to whole belts at the selected tier. Basic uses the engine
-policy (900/min), fast assumes twice that. Nominal capacity counts only routed
-belts. Planned connection rates also respect allocated output, basic internal
-belts and per-module loads, including partial final repeats.
+| [Whole factory](screenshots/belt-routes.png) | [Tunnel under the iron route](screenshots/belt-crossing.png) | [Bridges between five modules](screenshots/belt-bridges.png) |
+|---|---|---|
 
-[Weighted A*](src/belt-grid.mjs) uses Manhattan distance with weight 1.2,
-10 per tile and 4 extra per turn. Each attempt has 24,000 queue removals,
-with 120,000 shared across the proposal. The first accepted paths take
-precedence. Search can miss alternatives. Only straight approaches through
-four access tiles to exposed single-item ports are supported. Inner repeats,
-mixed lanes, distribution and crossings may leave demand unmet. These paths
-do not verify construction, upstream availability or sustained delivery.
+**Links and loads.** [Connection planning](src/belts.mjs) takes the engine's links and
+caps them by each district's remaining output and input, scaled down when production
+is limited. A route also respects the basic belts inside the modules, so a faster
+route tier does not raise a chain above 900/min.
+
+**Joined modules.** The backend [bridges the gaps](../gfoe/API.md#post-apiengineplan)
+where a lane runs straight through a module on a row of its own and the gap is clear.
+The chain has one port at its open end. The report lists what each module gets in
+flow order and the busiest belt. Once a belt is full, later modules show as unmet.
+Lanes that cannot be joined keep a port per module and the report says why.
+
+**Route order.** Accepted paths block later ones, so up to six link orders are tried:
+the engine's, its reverse, the largest links first, and retries that move links
+without a path to the front. Most connected throughput wins, then fewest entities.
+
+**Path search.** [Weighted A*](src/belt-grid.mjs), Manhattan distance times 1.2, cost
+10 per tile, 4 per turn and 40 per tunnel. One search takes at most 60,000 steps and
+a whole proposal 240,000. The report says when a limit stopped it, which is not proof
+that no path exists.
+
+**Tunnels.** Basic, fast, express and turbo pairs span up to 4, 6, 8 and 10 tiles. The
+game export lacks this distance, so the table is fixed. Speeds come from the loaded
+game data. Without it fast and express assume two and three times basic. Turbo appears
+only when the data lists it. An entrance is fed from behind and an exit runs straight
+on. Spans of one tier on one line never touch. A tunnel may pass only under belts.
+Water, cliffs, structures, splitters, rails, reservations, ore and districts block it
+as they block surface belts. Existing underground belts are never spanned, and
+never cut off from a possible partner.
+
+### Limitations
+
+- No splitters, merging, lane balancing or shared belts. A second source for a chain
+  stays unmet (v0.2b).
+- A chain whose open end faces a reserved growth bay has no usable port.
+- Mixed-item lanes and districts without ports are not routed. Checked banks are unchanged.
+- Bounded search over a few orders. A better layout may exist.
+- Rates are planned loads. Inserters, uneven lanes and sustained delivery are not
+  modeled, and nothing here was tested in Factorio. Routes and bridges are not exported.
+
+### Results against v0.1
+
+Same requests, pinned bank catalog, basic belts, internal links only. Node 22.24,
+median (worst) of 15 runs including map occupancy.
+
+| Synthetic plan | Version | Connected / requested per min | Unmet | Routes | Route belts | Route length, tiles | Tunnels | Routing, ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Reference, 6 districts | v0.1 | 270 / 2,250 | 1,980 | 1 | 127 | 127 | 0 | 2 (4) |
+| | v0.2a | 1,800 / 2,250 | 450 | 2 | 309 | 131 + 179 | 1 | 21 (43) |
+| Iron 9,000 + circuits 4,500, 28 districts | v0.1 | 1,350 / 11,250 | 9,900 | 6 | 713 | 713 | 0 | 13 (19) |
+| | v0.2a | 7,200 / 11,250 | 4,050 | 9 | 1,167 | 1,168 | 1 | 109 (129) |
+| Iron 18,000 + circuits 9,000, 85 districts | v0.1 | 1,125 / 49,500 | 48,375 | 5 | 1,157 | 1,157 | 0 | 137 (333) |
+| | v0.2a | 2,250 / 49,500 | 47,250 | 10 | 2,455 | 2,466 | 9 | 502 (536) |
+
+The reference district also gains 24 bridge belts. Iron 900 and copper 900 connect.
+The other 450 copper needs a merge. By step, joined modules reached 900, route order
+1,800 with 438 surface belts, and tunnels 1,800 with 309.
+
+In the 28-district plan five links wait for a merge and one had no free approach in
+any order tried. In the largest, 40 of 70 links end at a district without a compatible
+port and the search limit stopped after three orders.
+
+Routing runs in a worker. In Chrome 159 on the open 2048² map with 85 districts, the
+report took 519 to 533 ms over three clicks. While panning during those runs the longest
+frame was 7.1 ms.
 
 ### Verify belt routing
 
@@ -40,14 +91,8 @@ with `python -B -m experimental.gfoe.api --port 8865` and the GUI with
 With the Playwright setup below, run
 `node experimental/gui/verify-workspace.cjs --belts --screenshots`.
 The check directs browser API calls to 8865 so another workspace can stay open.
-
-The [reference run](screenshots/belt-routes.png) at 1,800 iron plates and 900
-circuits/min net placed six districts. One 127-tile basic belt from copper
-bank 1 served one circuit module at 270 of 900/min. [Failure details](screenshots/belt-failure.png)
-show bank 2 lacked a free copper input (450/min unmet). The accepted path
-blocked the iron input approach (900/min unmet). Across the three internal
-links, 270 of 2,250 items/min connected and 1,980 remained unmet. One Chrome
-run took 4.2 ms for routing including occupancy, excluding placement and drawing.
+It asserts 1,800 connected, 450 unmet, one tunnel and the module loads.
+`node --test` in `experimental/gui` covers the routing rules without private files.
 
 ## Run
 
@@ -94,7 +139,7 @@ python -B -m experimental.gui.fixtures.planner | Set-Content -Encoding utf8 "$en
 
 ### What the header shows
 
-`M3B.2 · commit · branch`, then the mode and the backend. Hover for the full branch and commit, which come from the running backend. The page rechecks the backend every ten seconds. **Older backend running** means an earlier copy is still open, so stop it and start again.
+`MBelt 0.2a · commit · branch`, then the mode and the backend. Hover for the full branch and commit, which come from the running backend. The page rechecks the backend every ten seconds. **Older backend running** means an earlier copy is still open, so stop it and start again.
 
 ### Browser compatibility
 
@@ -187,6 +232,8 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 | `src/viewport.mjs`, `src/raster.mjs`, `src/renderer.mjs`, `src/hit.mjs` | Map drawing and picking |
 | `src/results.mjs`, `src/inspector.mjs`, `src/controls.mjs`, `src/app.mjs` | Results, panels and page wiring |
 | `src/planner.mjs` | Site decisions, map identity, saved plan checks and replay checks |
+| `src/belts.mjs`, `src/belt-grid.mjs`, `src/belt-worker.mjs` | Belt links, module loads, path search and its worker |
+| `src/belt-view.mjs` | Drawing and wording for routes |
 | `src/history.mjs` | Undo and redo |
 | `src/identity.mjs` | Milestone, commit and connection status |
 | `src/demo.mjs`, `fixtures/` | Fixed demo mode and separate synthetic planner map generator |

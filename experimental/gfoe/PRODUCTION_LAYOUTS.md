@@ -56,7 +56,12 @@ Matched districts report `schematic.ports_required`, described in the
 [API](API.md). The cable strip needs 1,080/min on its output belt at full use, above the
 900/min limit. Districts are split so that one strip is never asked for more than
 900/min, so plans stay within it. All other planned modules fit at full use.
-Inserter limits, uneven lanes and belts between modules are not modeled.
+Inserter limits and uneven lanes are not modeled.
+
+Repeated modules in a plan are joined by bridge belts where their lanes line up, with
+one port per chain. [Belt routing](../gui/README.md#belt-routing-v02a) limits the whole
+chain to one belt. Five circuit modules need 1,350 copper/min, so a single entry feeds
+three of them fully and a fourth in part.
 
 ## Milestone 3B.2 · spatial catalog integration
 

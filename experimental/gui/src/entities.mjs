@@ -20,7 +20,7 @@ export const beltColor = (name) => tiers[name.match(/^(fast-|express-|turbo-)?/)
 
 /** `as` may return an entity as built at another belt tier. It never changes the layout itself. */
 export function drawEntities(ctx, p, [x, y, width], scale, as = (e) => e) {
-  if (!p.layout || scale < 1) return;
+  if (!p.layout || (!p.library && scale < 1)) return;
   ctx.save();
   ctx.translate(x + (p.orientation ? width : 0), y);
   if (p.orientation) ctx.rotate(Math.PI / 2);
@@ -47,10 +47,36 @@ export function drawEntities(ctx, p, [x, y, width], scale, as = (e) => e) {
     const e = as(planned);
     const { name, recipe } = e;
     const furnace = name.endsWith("furnace"), assembler = name.startsWith("assembling");
-    if (scale < 3 && !assembler && !furnace) continue;
+    if (p.library) {
+      const belt = name.includes("belt") || name.endsWith("splitter");
+      const supported = furnace || assembler || belt || name.includes("inserter") ||
+        /chest$|pole$|lamp$/.test(name);
+      const unknown = e.confidence === "unknown";
+      const w = Math.max(e.width, 1 / scale), h = Math.max(e.height, 1 / scale);
+      if (!supported || unknown || scale < 3) {
+        const color = unknown ? "#e776a9" : !supported ? "#7c90a7" :
+          belt ? beltColor(name) : assembler ? "#4589b5" : furnace ? "#ab7457" : "#d3dce6";
+        rect(color, e.x-w/2, e.y-h/2, w, h);
+        if (scale >= 3) {
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = .09;
+          ctx.strokeRect(e.x-w/2, e.y-h/2, w, h);
+          ctx.beginPath();
+          ctx.moveTo(e.x-w/2, e.y+h/2);
+          ctx.lineTo(e.x+w/2, e.y-h/2);
+          ctx.stroke();
+        }
+        continue;
+      }
+    } else if (scale < 3 && !assembler && !furnace) continue;
     ctx.save();
     ctx.translate(e.x, e.y);
     ctx.rotate(e.direction * Math.PI / 8);
+    if (p.library) {
+      const [w, h] = [4, 12].includes(e.direction) ? [e.height, e.width] : [e.width, e.height];
+      const size = furnace && name !== "electric-furnace" ? 2 : furnace || assembler ? 3 : 1;
+      ctx.scale(w / (name.endsWith("splitter") ? 2 : size), h / size);
+    }
     if (furnace || assembler) {
       const r = furnace && name !== "electric-furnace" ? 1 : 1.5;
       ctx.scale(r, r);

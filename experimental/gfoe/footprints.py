@@ -23,7 +23,8 @@ BASE = {
                  "storage-chest buffer-chest requester-chest constant-combinator inserter fast-inserter "
                  "burner-inserter long-handed-inserter bulk-inserter stone-wall"),
         ((1, 2), "pump arithmetic-combinator decider-combinator selector-combinator"),
-        ((2, 2), "steel-furnace big-electric-pole accumulator substation burner-mining-drill gun-turret laser-turret"),
+        ((2, 2), "steel-furnace big-electric-pole accumulator substation burner-mining-drill gun-turret "
+                 "laser-turret train-stop"),
         ((3, 2), "boiler heat-exchanger"),
         ((3, 3), "assembling-machine-1 assembling-machine-2 assembling-machine-3 electric-furnace solar-panel "
                  "storage-tank pumpjack beacon chemical-plant centrifuge radar lab electric-mining-drill"),
@@ -32,6 +33,16 @@ BASE = {
         ((5, 5), "nuclear-reactor oil-refinery"),
         ((9, 9), "rocket-silo"),
     ) for name in names.split()},
+}
+
+# Nominal straight rail envelope only. Rails use custom collision geometry.
+ESTIMATES = {
+    **{name: (2, 2) for name in ("straight-rail", "legacy-straight-rail", "elevated-straight-rail")},
+    **{name: (1, 1) for name in ("stack-inserter", "stack-filter-inserter", "filter-inserter",
+                                 "rail-signal", "rail-chain-signal", "turbo-transport-belt", "turbo-underground-belt")},
+    **{"logistic-chest-" + name: (1, 1) for name in
+       ("active-provider", "passive-provider", "requester", "buffer", "storage")},
+    "turbo-splitter": BANK_SIZES["splitter"],
 }
 
 
@@ -48,14 +59,15 @@ def geometry(bp, major, prototypes):
             raise ValueError(f"Invalid direction for {name}")
         if major == 1:
             direction *= 2
-        size = BASE.get(name)
+        size = BASE.get(name, ESTIMATES.get(name))
         prototype = prototypes.get(name)
         if prototype:
             size = prototype["tile_width"], prototype["tile_height"]
         if not size or not all(size):
             unknown.add(name)
             size, confidence = (1, 1), "unknown"
-        elif major != 2 or direction % 4 or "orientation" in e:
+        elif (major != 2 or direction % 4 or "orientation" in e or name.endswith("rail")
+              or (name in ESTIMATES and not prototype)):
             estimated.add(name)
             confidence = "estimated"
         else:

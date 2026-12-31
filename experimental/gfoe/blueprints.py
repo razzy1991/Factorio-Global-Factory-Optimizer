@@ -36,10 +36,10 @@ def walk(entry, path=(), slots=(), inherited=None):
     if isinstance(entry, dict) and "blueprint_book" in entry:
         book = entry["blueprint_book"]
         if len(path) >= 100:
-            yield path, slots, None, "Book nesting exceeds 100 levels"
+            yield path, slots, None, None, "Book nesting exceeds 100 levels"
             return
         if not isinstance(book, dict) or not isinstance(book.get("blueprints", []), list):
-            yield path, slots, None, "Invalid blueprint book"
+            yield path, slots, None, None, "Invalid blueprint book"
             return
         label = book.get("label")
         title = label if isinstance(label, str) and label else "Untitled book"
@@ -49,11 +49,11 @@ def walk(entry, path=(), slots=(), inherited=None):
                 slot = i
             yield from walk(child, (*path, title), (*slots, slot), book.get("version", inherited))
     elif isinstance(entry, dict) and "blueprint" in entry:
-        yield path, slots, entry["blueprint"], inherited if entry["blueprint"] is not None else "Invalid blueprint"
-    elif isinstance(entry, dict) and any(k.endswith("_planner") for k in entry):
-        yield path, slots, None, "Unsupported " + next(k for k in entry if k.endswith("_planner"))
+        yield path, slots, entry["blueprint"], inherited, None
+    elif isinstance(entry, dict) and (kinds := sorted(entry.keys() - {"index"})):
+        yield path, slots, None, None, "Unsupported " + ", ".join(kinds)
     else:
-        yield path, slots, None, "Invalid entry, expected a blueprint or book"
+        yield path, slots, None, None, "Invalid entry, expected a blueprint or book"
 
 
 def validate(bp):
@@ -171,13 +171,13 @@ class BlueprintCatalog:
         root = parse(text)
         report = dict(encountered=0, imported=0, added=0, duplicates=0, unsupported=0, failed=0, diagnostics=[])
         with closing(self.connect()) as db, db:
-            for path, slots, bp, info in walk(root):
+            for path, slots, bp, inherited, problem in walk(root):
                 report["encountered"] += 1
                 try:
-                    if bp is None:
-                        raise ValueError(info if isinstance(info, str) else "Invalid blueprint")
+                    if problem:
+                        raise ValueError(problem)
                     validate(bp)
-                    version = bp.get("version", info)
+                    version = bp.get("version", inherited)
                     if version is not None and (type(version) is not int or not 0 <= version < 2**64):
                         raise ValueError("Invalid Factorio version")
                     major = (version or 0) >> 48
@@ -189,7 +189,9 @@ class BlueprintCatalog:
                                    name=bp.get("label") or "Untitled blueprint", description=bp.get("description", ""),
                                    version=version, major=major, status="warning" if summary["warnings"] else "ok")
                     duplicate = db.execute("SELECT 1 FROM entries WHERE id=? LIMIT 1", (key,)).fetchone()
-                    db.execute("INSERT OR IGNORE INTO entries VALUES (?,?,?,?,?)",
+                    db.execute("""INSERT INTO entries VALUES (?,?,?,?,?)
+                                  ON CONFLICT(ref) DO UPDATE SET summary=excluded.summary, layout=excluded.layout
+                                  WHERE entries.summary != excluded.summary OR entries.layout != excluded.layout""",
                                (ref, key, encode(summary).decode(), zlib.compress(original), zlib.compress(encode(layout))))
                     report["imported"] += 1
                     report["duplicates" if duplicate else "added"] += 1
@@ -205,6 +207,14 @@ class BlueprintCatalog:
         """One summary per source occurrence, grouped by stable ID by the caller."""
         with closing(self.connect()) as db:
             return [json.loads(row) for row, in db.execute("SELECT summary FROM entries ORDER BY rowid")]
+
+    def layout(self, key, ref):
+        """Fast preview path. Keep originals compressed and out of the browser."""
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT layout FROM entries WHERE id=? AND ref=?", (key, ref)).fetchone()
+            if not row:
+                raise KeyError(key)
+            return json.loads(zlib.decompress(row[0]))
 
     def get(self, key, ref=None):
         with closing(self.connect()) as db:

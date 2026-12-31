@@ -118,6 +118,24 @@ class Blueprints(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "size limit"):
             unpack(exchange(root), 20)
 
+    def test_inherited_version_tiles_and_updated_prototype(self):
+        sample = blueprint(entities=[entity(1, "custom", 0, 1, direction=4)],
+                           tiles=[dict(name="brick", position=dict(x=-2, y=0))])
+        del sample["blueprint"]["version"]
+        root = book("Parent", book("Nested", sample))
+        root["blueprint_book"]["version"] = 2 << 48
+        text = exchange(root)
+        self.catalog.import_text("File", text)
+        row, = self.catalog.entries()
+        self.assertEqual(row["confidence"], "estimated")
+        updated = BlueprintCatalog(self.path, {"custom": dict(tile_width=2, tile_height=4)})
+        updated.import_text("File", text)
+        same, = updated.entries()
+        self.assertEqual((same["id"], same["major"], same["confidence"]), (row["id"], 2, "verified"))
+        self.assertEqual(same["box"], [-2, 0, 2, 2])
+        self.assertEqual(updated.layout(row["id"], row["ref"])["tiles"][0]["x"], .5)
+        self.assertEqual(decode(updated.export(row["id"])), sample["blueprint"])
+
     def test_api_and_storage_version(self):
         def call(method, suffix="", **body):
             return dispatch(method, "/api/blueprints" + suffix, json.dumps(body).encode(), library=self.catalog)

@@ -89,7 +89,7 @@ def dispatch(method, path, body, game=BUILT_IN, library=None):
             try:
                 if action == "export":
                     return 200, dict(text=library.export(key, ref))
-                return 200, library.get(key, ref)["layout"]
+                return 200, library.layout(key, ref)
             except KeyError:
                 return 404, error("not_found", "Blueprint source not found")
     if (method, path) == ("GET", "/api/health"):

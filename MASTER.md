@@ -229,7 +229,7 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 ## Separate checkpoint · RC1 shared rates (Review)
 
-Branch `claude/shared-rates-v01`, stacked on #30. Code baseline `64d55fe`. [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+[Draft PR #31](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/31), on main with #30 merged. Code baseline `64d55fe`. [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
 
 - `gfoe/rates.py` is the only source for machine rates, ingredient ratios and round-up. Production, engine, schematic layouts and matching all use it. It accepts exact numbers only.
 - Planning results are unchanged. 160 responses from the committed, engineering and seeded requests matched the baseline byte for byte. No fixture or existing test changed.
@@ -238,16 +238,16 @@ Branch `claude/shared-rates-v01`, stacked on #30. Code baseline `64d55fe`. [Desi
 
 Stop for Harry's review. RC2 needs separate approval.
 
-## Separate checkpoint · Rate Calculator integration design (Review)
+## Separate checkpoint · Rate Calculator integration design (merged)
 
-[Draft PR #30](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/30) from `64d55fe` (merged #27, #28, #29). [Design, milestones and first implementation prompt](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md). Documentation only.
+[PR #30 (merged)](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/30) from `64d55fe` (merged #27, #28, #29). [Design, milestones and first implementation prompt](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md). Documentation only.
 
 - Proposes one pure module for machine rates, recipe ratios and round-up. The production planner keeps demand, supply, limits and utilization. Layouts keep installed and ingredient-limited capacity. Verified delivery has no owner yet.
 - In the planning code, the machine rate formula exists twice and the ingredient ratio four times, one of them new in 3B.2. The first proposed milestone, RC1, removes the copies with identical results. Exported game data comes later and separately.
 - All 88 inventoried fields are classified. Module, beacon, research and quality effects stay deferred, with no formulas reconstructed. The inserter stack-size and lab-rate questions are still open.
 - No tests were written or run, and nothing was checked in Factorio. The existing engine was run unchanged on its four committed examples to see which number types reach the layout matcher.
 
-Stop for Harry's review. RC1 needs separate approval, preferably before 3C.
+Harry approved RC1 to RC5, with a check-in after each one.
 
 ## Separate checkpoint · Rate Calculator extraction (merged)
 

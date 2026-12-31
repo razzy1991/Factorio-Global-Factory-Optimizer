@@ -7,7 +7,6 @@ from experimental.districts.planner import ACCESS, up
 
 from . import entities, production_layouts
 from .rates import belt_equivalents, input_ratios, module_capacity, units_needed
-from .recipes import RECIPES
 
 
 @dataclass(frozen=True)
@@ -36,7 +35,7 @@ def companions(machines):
             for item in l.machines if item != l.product}
 
 
-def select(district, growth, room):
+def select(district, growth, room, game):
     """The layout for one district, or None and why. Banks may be partly used, down to half."""
     steps = {step: use for m in district["modules"] for step, use in m["steps"].items()}
     machines = {m["machine"] for m in district["modules"]}
@@ -47,6 +46,9 @@ def select(district, growth, room):
     layout = next((l for l in options if machines == {l.machine}), None)
     if not layout:
         return None, f"No catalog layout for {items} with {', '.join(sorted(machines))}."
+    changed = entities.bank_mismatch(layout.machines, game)
+    if changed:
+        return None, changed
     for step, built in layout.machines.items():
         if up(steps[step]["required"] * (1 + growth)) > built:
             return None, "Reserved growth needs more space than one catalog bank."
@@ -84,10 +86,10 @@ def port_loads(spec, steps, feeds, full, planned, belt):
     return rows
 
 
-def fit_schematic(d, production, room, budget, belt):
+def fit_schematic(d, production, room, budget, game):
     """Return a mismatch reason without altering the estimate, or install whole repeats."""
     product = d["outputs"][0]["item"]
-    spec = production_layouts.layout(product)
+    spec = production_layouts.layout(product, game=game)
     steps = spec["steps"]
     modules = d["modules"]
     uses = {s: u for m in modules for s, u in m["steps"].items()}
@@ -96,10 +98,10 @@ def fit_schematic(d, production, room, budget, belt):
     if (spec["output"] == "chests") != ("/row-" in modules[0]["id"]):
         return "Chest storage and belted output are not interchangeable."
     rows = production["required"]["products"]
-    exact = production_layouts.module_steps(product)
+    exact = production_layouts.module_steps(product, game)
     for m in modules:
         item, = m["steps"]
-        step, recipe = steps[item], RECIPES[item]
+        step, recipe = steps[item], game.recipes[item]
         if step["machine"] != m["machine"]:
             return f"The schematic needs {step['machine']}, not the selected {m['machine']}."
         if (step["ingredients"] != recipe.ingredients or step["amount"] != recipe.amount
@@ -108,12 +110,14 @@ def fit_schematic(d, production, room, budget, belt):
             return f"Recipe or machine rate mismatch for {item}."
 
     # The only internal feed in the catalog is direct cable insertion.
-    recipe = RECIPES[product]
+    recipe = game.recipes[product]
     inputs = {i for step in steps.values() for i in step["ingredients"] if i not in steps}
     ports = {i for p in spec["ports"] if p["kind"] == "in" for i in p["items"]}
     fuel = {"coal"} if recipe.category == "smelting" else set()
     if inputs != {f["item"] for f in d["inputs"]} or ports != inputs | fuel:
         return "Ingredient ports do not match the district inputs."
+    if any(len(p["items"]) > 2 for p in spec["ports"]):
+        return "The schematic can carry only two items on one belt."
     share = uses[product]["share"]
     requested = rows[product]["operating"] * share
     ratios = input_ratios(recipe)
@@ -154,10 +158,10 @@ def fit_schematic(d, production, room, budget, belt):
                             achievable=float(min(requested, limited * repeats, available)),
                             utilization=float(requested / (limited * repeats)),
                             last_utilization=float(requested / limited - (repeats - 1)),
-                            ports_required=port_loads(spec, exact, feeds, limited, min(requested, limited), belt)))
+                            ports_required=port_loads(spec, exact, feeds, limited, min(requested, limited), game.belt)))
 
 
-def apply_layouts(result, production, limit):
+def apply_layouts(result, production, limit, game):
     """Give matching districts the catalog size and machine counts. Return reasons for the others."""
     districts, reasons = result["districts"], {}
     rows = production["required"]["products"]
@@ -174,14 +178,14 @@ def apply_layouts(result, production, limit):
                     room[step] -= use["machines"]
     budget = limit - sum(estimates.values())
     for d in districts:
-        layout, reason = select(d, growth, room)
+        layout, reason = select(d, growth, room, game)
         before = estimates[d["id"]]
         if not layout:
             product = d["outputs"][0]["item"] if len(d["outputs"]) == 1 else None
             steps = {s for m in d["modules"] for s in m["steps"]}
-            if (product in RECIPES and product in production_layouts.PRODUCTS
+            if (product in game.recipes and product in production_layouts.PRODUCTS
                     and not any(bank.machines.keys() == steps for bank in LAYOUTS)):
-                reason = fit_schematic(d, production, room, budget + before, result["policy"]["belt"])
+                reason = fit_schematic(d, production, room, budget + before, game)
                 if not reason:
                     budget -= sum(m["slots"] * (m["built_modules"] + m["reserved_modules"])
                                   for m in d["modules"]) - before

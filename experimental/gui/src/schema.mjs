@@ -33,6 +33,7 @@ export function validateHealth(data) {
   oneOf(data.version, [VERSION], "version");
   oneOf(data.status, ["ok"], "status");
   if (data.app !== undefined) fields(data.app, "app", { milestone: string, branch: nullable(string), commit: nullable(string) });
+  if (data.app?.game_data !== undefined) fields(data.app.game_data, "app.game_data", { game_version: string, sha256: string });
   return data;
 }
 

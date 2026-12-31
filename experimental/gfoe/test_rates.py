@@ -8,7 +8,7 @@ from experimental.districts.planner import Policy
 from . import layouts, model, production, production_layouts, rates, spatial
 from .engine import engine_plan
 from .engineering.cases import fixture
-from .recipes import BELT, RECIPES, SPEEDS, Recipe, machine_config
+from .recipes import BUILT_IN, BELT, RECIPES, SPEEDS, Recipe, machine_config
 
 STONE, ASSEMBLER = machine_config("smelting", "stone-furnace"), machine_config("crafting", "assembling-machine-2")
 
@@ -192,7 +192,8 @@ class SchematicMatchTests(unittest.TestCase):
         cable = RECIPES["copper-cable"]
         drift = Recipe(cable.ingredients, cable.amount, cable.seconds + F(1, 10**20))
         self.assertEqual(float(drift.seconds), float(cable.seconds))
-        with patch.dict(production_layouts.RECIPES_BY_PRODUCT, {"copper-cable": drift}):
+        recipes = {**production_layouts.recipes_for(BUILT_IN), "copper-cable": drift}
+        with patch.object(production_layouts, "recipes_for", return_value=recipes):
             self.assertEqual(self.circuits()["footprint_source"], "estimate")
 
 
@@ -204,7 +205,7 @@ class AgreementTests(unittest.TestCase):
                 if item in RECIPES:
                     request = dict(machines={RECIPES[item].category: step["machine"]})
                     self.assertEqual(step["craft_ceiling_per_min"],
-                                     float(production.machine_rate(request, item) * step["machines"]))
+                                     float(production.machine_rate(request, item, BUILT_IN) * step["machines"]))
                     checked += 1
         self.assertGreaterEqual(checked, 10)
 

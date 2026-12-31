@@ -87,12 +87,12 @@ def internal_checks():
         raise RuntimeError("Planner failed its internal checks") from exc
 
 
-def sited(world, districts, options, products):
-    placements = place(world, districts, options, products)
+def sited(world, districts, options, products, game):
+    placements = place(world, districts, options, products, game)
     by_id = {d["id"]: d for d in districts["districts"]}
     for site in placements:
         if site["status"] == "placed":
-            site["layout"] = preview(by_id[site["id"]], site)
+            site["layout"] = preview(by_id[site["id"]], site, game)
     return placements, destination_report(districts, placements, marks(options))
 
 

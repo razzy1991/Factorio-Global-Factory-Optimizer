@@ -1,41 +1,22 @@
 """Read an exported prototype snapshot into planner types and compare it with the built-in tables.
 
-No planner uses this yet. python -B -m experimental.gfoe.game_catalog SNAPSHOT
+Loaded only when the player selects a snapshot. To compare: python -B -m experimental.gfoe.game_catalog SNAPSHOT
 """
 import argparse
 import hashlib
 import math
 import sys
-from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
 from .rates import belt_items_per_min
-from .recipes import BELT, RAW, RECIPES, SPEEDS, Recipe, production_order
+from .recipes import BUILT_IN, RAW, RECIPES, SPEEDS, Catalog, Recipe, Source, production_order
 
 ORDINARY = "transport-belt"
 
 
 class CatalogError(ValueError):
     """The snapshot cannot be used. Nothing falls back to another source."""
-
-
-@dataclass(frozen=True)
-class Source:
-    kind: str                   # "built-in" or "snapshot"
-    game_version: str
-    sha256: str | None = None
-
-
-@dataclass(frozen=True)
-class Catalog:
-    recipes: dict               # product -> Recipe
-    speeds: dict                # category -> machine -> crafting speed
-    belts: dict                 # belt -> items/min
-    source: Source
-
-
-BUILT_IN = Catalog(RECIPES, SPEEDS, {ORDINARY: BELT}, Source("built-in", "2.1.23"))
 
 
 def whole(number):
@@ -134,6 +115,8 @@ def load(path):
             belts[name] = whole(belt_items_per_min(convert(row["belt_speed"], f"{name} speed")))
     if ORDINARY not in belts:
         problems.append(f"{ORDINARY} is missing")
+    elif type(belts[ORDINARY]) is not int:
+        problems.append(f"{ORDINARY} does not carry a whole number of items/min")
     if not problems:
         try:
             production_order(recipes, recipes)

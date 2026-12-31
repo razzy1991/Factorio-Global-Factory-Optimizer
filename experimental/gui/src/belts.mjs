@@ -186,7 +186,14 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
   attempt(engine.toReversed());
   attempt(engine.toSorted((a, b) => links[b].allocated - links[a].allocated));
   return { ...best, ms: performance.now() - start,
-    search: { orders: tried.size, visited: total - budget.left, limited: best.rows.some((r) => r.limited) } };
+    search: { orders: tried.size, visited: total - budget.left,
+      limited: budget.left <= 0 || best.rows.some((r) => r.limited) } };
+}
+
+/** What routing reads, without the entity lists, for a cheap copy into the worker. */
+export function routeJob({ placements, districts, production }, { terrain, resources, structures }, options, tier) {
+  return { map: { terrain, resources, structures }, options, tier, plan: { districts, production,
+    placements: placements.map(({ layout, ...p }) => ({ ...p, layout: layout && { ports: layout.ports, separate: layout.separate } })) } };
 }
 
 // Accepted plans are immutable snapshots, including moves, rotations and history replay.

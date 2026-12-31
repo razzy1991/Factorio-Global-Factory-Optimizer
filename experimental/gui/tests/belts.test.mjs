@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { beltTiers, connections, currentRoutes, ports, routeBelts } from "../src/belts.mjs";
+import { beltTiers, connections, currentRoutes, ports, routeBelts, routeJob } from "../src/belts.mjs";
 import { findPath, key, occupancy, steps } from "../src/belt-grid.mjs";
 
 const rect = (x, y, width, height, kind = "generated") => ({ x, y, width, height, kind });
@@ -269,6 +269,23 @@ test("a path that would cross itself does not end the search", () => {
   assert.equal(new Set(path.map(key)).size, path.length);
   assert.deepEqual([path[0].y, path.at(-2).y, path.at(-1).y, path.at(-1).direction], [10, 3, 4, 8]);
   assert.match(search(rect(0, 3, 2, 6, "water")).reason, /No path/);
+});
+
+test("a budget spent before every order was tried is reported, even when the best result looks final", () => {
+  const plan = network({ from: [0, 0, 1, 0], to: [30, 0, -1, 0] }, { from: [15, 0, 0, 1], to: [15, 20, 0, -1] });
+  const map = open(-20, -20, 70, 60), first = routeBelts(plan, map, {}, basic, { orders: 1 });
+  const { rows, search } = routeBelts(plan, map, {}, basic, { total: first.search.visited });
+  assert.ok(rows.every((r) => !r.limited));
+  assert.deepEqual([search.orders, search.limited, first.search.limited], [1, true, false]);
+});
+
+test("the worker's trimmed job routes exactly like the full plan", () => {
+  const plan = chained(5, 270, { requested: 1350 }), map = { ...world(), bounds: {}, dataset_id: "x" };
+  for (const p of plan.placements) p.layout.entities = [{ name: "transport-belt" }];
+  const job = structuredClone(routeJob(plan, map, {}, basic));
+  assert.ok(!JSON.stringify(job).includes("transport-belt"));
+  const strip = ({ ms, ...rest }) => rest;
+  assert.deepEqual(strip(routeBelts(job.plan, job.map, job.options, job.tier)), strip(routeBelts(plan, map, {}, basic)));
 });
 
 test("the whole search is bounded and says when the limit, not the map, stopped it", () => {

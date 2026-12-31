@@ -24,14 +24,16 @@ export function occupancy(map, sites, options = {}) {
   for (const r of map.resources) paint({ x: r.x, y: r.y, width: 1, height: 1 }, 0);
   for (const r of map.structures) {
     const rail = r.kind === "rails" || (r.kind === "entity_ghosts" && r.name.includes("rail"));
-    const built = r.kind === "structures" || r.kind === "entity_ghosts";
+    const entity = r.kind === "structures" || r.kind === "entity_ghosts";
     paint(r, 0, rail ? 6 : r.kind === "enemy_spawners" ? 8 : r.kind === "reserved" ? 0 : 1,
-      built && r.name.endsWith("transport-belt") ? [mask] : undefined);
-    if (built && r.name.endsWith("underground-belt")) ends.push(r);      // direction and partner are unknown
+      entity && r.name.endsWith("transport-belt") ? [mask] : undefined);
+    if (entity && r.name.endsWith("underground-belt")) ends.push(r);      // direction and partner are unknown
   }
   for (const r of options.reserved ?? []) paint(r, 0);
+  const built = new SparseRaster();
+  for (const r of sites) built.fill(r.x, r.y, r.width, r.height, 1);
   const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.width && p.y < r.y + r.height;
-  const outside = (p, owner) => !sites.some((r) => r !== owner && inside(p, r));
+  const outside = (p, owner) => !built.get(p.x, p.y) || Boolean(owner) && !sites.some((r) => r !== owner && inside(p, r));
   return {
     free: (p, owner) => mask.get(p.x, p.y) === 1 && !taken.has(key(p)) && outside(p, owner),
     /** A tunnel may pass here. Only belts are ignored, proposed or existing. */

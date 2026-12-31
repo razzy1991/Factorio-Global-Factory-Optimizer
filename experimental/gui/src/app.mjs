@@ -1,6 +1,7 @@
 import { createApi, MAX_BYTES } from "./api.mjs";
 import { createControls } from "./controls.mjs";
-import { beltTiers, currentRoutes, routeBelts } from "./belts.mjs";
+import { chainText, routeText, searchText } from "./belt-view.mjs";
+import { beltTiers, currentRoutes, routeJob } from "./belts.mjs";
 import { demoFetch, SCENARIOS, showsDemoData } from "./demo.mjs";
 import { markAt, pinAt } from "./destinations.mjs";
 import { el } from "./dom.mjs";
@@ -230,15 +231,40 @@ function updateInspector() {
   });
 }
 
-let proposal = null;
+let proposal = null, routing = null, router = null;
 const tiers = () => beltTiers(state.plan.districts.policy.belt, state.catalog?.belts);
 const tier = () => $("belt-tier").value;
 $("show-belts").addEventListener("change", draw);
 $("belt-tier").addEventListener("change", update);
 $("generate-belts").addEventListener("click", () => {
-  if (!editable()) return;
-  proposal = { plan: state.plan, tier: tier(), ...routeBelts(state.plan, state.map, state.planned.options,
-    tiers().find((t) => t.name === tier())) };
+  if (!editable() || routing) return;
+  // Off the main thread, so the map stays usable. A job whose plan or tier changed is dropped.
+  const job = routing = { plan: state.plan, tier: tier() };
+  router = new Worker(new URL("./belt-worker.mjs", import.meta.url), { type: "module" });
+  router.onmessage = ({ data }) => {
+    if (routing !== job) return;
+    endRouting();
+    showRoutes({ ...job, ...data });
+  };
+  router.onerror = (event) => {
+    if (routing !== job) return;
+    endRouting();
+    $("belt-report").replaceChildren(el("p", { className: "failure" }, "Routing failed. ", event.message));
+  };
+  router.postMessage(routeJob(state.plan, state.map, state.planned.options, tiers().find((t) => t.name === tier())));
+  proposal = null;
+  $("belt-report").replaceChildren(el("p", { className: "dim" }, "Routing…"));
+  update();
+});
+
+function endRouting() {
+  router.terminate();
+  routing = null;
+  $("generate-belts").disabled = !editable();
+}
+
+function showRoutes(result) {
+  proposal = result;
   $("show-belts").checked = true;
   const fmt = (n) => Number(n.toFixed(3)).toLocaleString("en-US");
   const external = el("details", {}, el("summary", {}, "External and unplaced endpoints"));
@@ -247,6 +273,9 @@ $("generate-belts").addEventListener("click", () => {
   report.replaceChildren(
     el("p", {}, el("strong", {}, `${count} route${count === 1 ? "" : "s"} · ${proposal.count} belts`),
       ` · ${proposal.ms.toFixed(1)} ms`),
+    el("p", { className: "dim" }, searchText(proposal.search)),
+    el("p", { className: "legend" }, el("i", { className: "in" }), "Tunnel entrance ", el("i", { className: "out" }), "Exit ",
+      el("i", { className: "bridge" }), "Bridge between modules"),
     el("p", { className: "dim" }, "Planned items/min · sustained delivery unverified"));
   const placed = new Set(state.plan.placements.filter((s) => s.status === "placed").map((s) => s.id));
   for (const r of proposal.rows) {
@@ -256,12 +285,13 @@ $("generate-belts").addEventListener("click", () => {
       el("div", {}, `Requested ${fmt(r.requested)} · allocated ${fmt(r.allocated)}`),
       el("div", {}, `${r.required} needed · ${r.routes.length} routed · nominal ${fmt(r.nominal)}`),
       el("strong", {}, `Connected ${fmt(r.connected)} · unmet ${fmt(r.unmet)}`),
-      el("div", {}, `Length ${r.routes.map((b) => b.path.length).join(" + ") || 0} tiles`),
+      el("div", {}, routeText(r.routes)),
+      ...r.routes.flatMap((b) => b.chains.map((c) => el("div", { className: "dim" }, `${c.site} · ${chainText(c)}`))),
       r.reason && el("div", { className: r.connected ? "partial" : "failure" }, r.reason)));
   }
   if (external.childElementCount > 1) report.append(external);
   draw();
-});
+}
 
 function update() {
   const policy = state.plan?.districts?.policy;
@@ -269,7 +299,11 @@ function update() {
   const choices = $("belts").hidden ? [] : tiers().map((t) => [t.name, `${t.name} · ${t.rate.toLocaleString("en-US")}/min`]);
   if (choices.length && choices.join() !== [...$("belt-tier").options].map((o) => [o.value, o.text]).join())
     $("belt-tier").replaceChildren(...choices.map(([value, text]) => el("option", { value }, text)));
-  $("generate-belts").disabled = !editable();
+  if (routing && !currentRoutes(routing, state.plan, isStale(), tier())) {
+    endRouting();
+    $("belt-report").replaceChildren();
+  }
+  $("generate-belts").disabled = !editable() || Boolean(routing);
   if (proposal && !currentRoutes(proposal, state.plan, isStale(), tier())) {
     proposal = null;
     $("belt-report").replaceChildren();

@@ -77,7 +77,7 @@ export function drawEntities(ctx, p, [x, y, width], scale) {
     } else if (name.includes("belt") || name === "splitter") {
       const w = name === "splitter" ? 2 : 1;
       rect(ink, -w/2, -.51, w, 1.02);
-      rect("#5b6366", -w/2 + .11, -.51, w - .22, 1.02);
+      rect(e.bridge ? "#9a6be0" : "#5b6366", -w/2 + .11, -.51, w - .22, 1.02);
       if (name !== "transport-belt") rect(gold, -w/2, .23, w, .18);
       if (scale >= 7) {
         ctx.strokeStyle = gold;

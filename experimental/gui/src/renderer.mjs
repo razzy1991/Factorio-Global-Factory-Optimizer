@@ -1,4 +1,5 @@
 // Draws everything on one canvas. Terrain, resources and structures are prepared once as images.
+import { drawRoutes } from "./belt-view.mjs";
 import { PIN_HEIGHT, pinTip } from "./destinations.mjs";
 import { drawEntities } from "./entities.mjs";
 import { CHUNK, PALETTE } from "./raster.mjs";
@@ -251,23 +252,7 @@ export function createRenderer(canvas) {
       const placed = placements.filter((p) => p.status === "placed");
       if (layers.has("districts")) drawDistricts(view, visible, placed, selected, entityView);
       if (layers.has("districts")) drawLegs(view, legs);
-      for (const route of belts) for (const tile of route.path) {
-        const { x, y } = worldToScreen(view, tile.x + .5, tile.y + .5);
-        const size = Math.max(2, view.scale);
-        ctx.fillStyle = "#70efb4";
-        ctx.fillRect(x - size / 2, y - size / 2, size, size);
-        if (size < 5) continue;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(tile.direction * Math.PI / 8);
-        ctx.fillStyle = "#12382f";
-        ctx.beginPath();
-        ctx.moveTo(0, -.36 * size);
-        ctx.lineTo(.3 * size, .22 * size);
-        ctx.lineTo(-.3 * size, .22 * size);
-        ctx.fill();
-        ctx.restore();
-      }
+      drawRoutes(ctx, belts, (x, y) => worldToScreen(view, x, y), view.scale);
       if (layers.has("grid")) drawGrid(view, width, height, visible);
       if (layers.has("labels")) drawLabels(view, visible, placed, selected, decisions.locked);
       const site = placements.find((p) => p.id === selected);

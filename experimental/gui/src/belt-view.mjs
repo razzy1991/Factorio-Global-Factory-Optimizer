@@ -57,7 +57,7 @@ export const unmetText = (unmet) => Object.entries(unmet).sort((a, b) => b[1] - 
 export function routeText(routes) {
   if (!routes.length) return "No route";
   const list = (value) => routes.map((r) => value(r).toLocaleString("en-US")).join(" + ");
-  const splitters = routes.filter((r) => r.join).length;
+  const splitters = routes.reduce((n, r) => n + Boolean(r.from) + Boolean(r.join), 0);
   return `${list((r) => r.path.length)} belts · ${list((r) => r.length)} tiles · ` +
     plural(routes.reduce((n, r) => n + r.undergrounds, 0), "underground pair") +
     (splitters ? " · " + plural(splitters, "splitter") : "");

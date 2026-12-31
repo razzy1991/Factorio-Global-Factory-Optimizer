@@ -1,6 +1,17 @@
 ﻿# GFOE - Current handoff
 
-## Current checkpoint · Interactive Factory Expansion (3C.2)
+## Current checkpoint · Belt routing v0.3a
+
+[Draft PR #42](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/42) from `5ee6abe` (merged #40) and the design in #41. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v03a).
+
+- One output can feed several districts or entries through splitters, and routes keep every linked port's exit clear. [One bank feeding two circuit districts](experimental/gui/screenshots/belt-branch.png).
+- Fast belts connect 11,250 of 11,250/min with 28 districts, up from 8,550, and 6,750 of 49,500 with 85, up from 2,250. The other 36,000 with ports missing goes to circuit districts without any port, a planner matter for v0.3b. The reference stays at 2,250 of 2,250.
+- Even splitters would starve districts with unequal rates, so the report and entities name each splitter's priority side.
+- Passed 204 GUI tests, 3,000 random networks, the live belt check with a doubled plan and the live 3C.2 management check, all on synthetic maps with stand-in or schematic banks. **Not run with the pinned bank catalog or private maps. No in-game check.** No API, engine, planner or save change.
+
+Independent Codex review, then Harry.
+
+## Previous checkpoint · Interactive Factory Expansion (3C.2)
 
 [Draft PR #40](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/40) from `fb313fc` (merged #38 and #39). Code checked at `84c02a5`. [Workspace instructions and browser replay](experimental/gui/README.md#interactive-factory-expansion-3c2).
 
@@ -21,7 +32,7 @@ Stop for Harry's review.
 
 ## Previous checkpoint · Belt routing v0.2b (merged #38)
 
-[PR #38](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38) from `4bc9b13` (merged #37). Code checked at `7cb1b49`. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v02b).
+[PR #38](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38) from `4bc9b13` (merged #37). Code checked at `7cb1b49`. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v03a).
 
 - Reference target met. Fast belts connect 2,250 of 2,250/min. [Two copper banks merge through one splitter](experimental/gui/screenshots/belt-splitter.png). Basic belts still connect 1,800, and [the report explains the other 450](experimental/gui/screenshots/belt-tiers.png) as belt capacity that fast resolves. Express also connects 2,250.
 - One logistics tier, fast by default, covers routes, tunnels, splitters, schematic module belts and bridges. Checked banks keep basic belts, 900/min per port. `policy.belt`, the planner's own unit, stays basic. District sizes, identities, locks and saves do not depend on the tier.

@@ -331,11 +331,12 @@ function showRoutes(result) {
       el("div", {}, `Requested ${fmt(r.requested)} · allocated ${fmt(r.allocated)} · ${r.required} belt${r.required === 1 ? "" : "s"} needed`),
       el("strong", { className: outcome(r.connected, r.unmet) }, `Connected ${fmt(r.connected)} · unmet ${fmt(r.unmet)}`),
       el("div", {}, routeText(r.routes)),
-      ...r.routes.filter((b) => b.join).map((b) => {
-        const trunk = proposal.routes[b.join.route], { x, y } = trunk.path[b.join.at];
-        return el("div", {}, `Merges into the belt from ${owner.get(trunk)} at ${x}, ${y}. ` +
-          `Together ${fmt(Math.max(...trunk.loads))} of ${fmt(b.tier)}/min`);
-      }),
+      ...r.routes.flatMap((b) => ["from", "join"].filter((end) => b[end]).map((end) => {
+        const { at, priority } = b[end], trunk = proposal.routes[b[end].route], { x, y } = trunk.path[at];
+        return el("div", {}, `${end === "from" ? "Branches off" : "Merges into"} the belt from ${owner.get(trunk)} at ${x}, ${y}. ` +
+          `Together ${fmt(trunk.loads[at])} of ${fmt(b.tier)}/min` +
+          (priority ? `. Set the splitter's ${end === "from" ? "output" : "input"} priority to ${priority}` : ""));
+      })),
       ...r.routes.flatMap((b) => b.chains.map((c) => el("div", { className: "dim" }, `${c.site} · ${chainText(c)}`))),
       ...r.shortfalls.map((s) => el("div", { className: r.connected ? "partial" : "failure" }, `${fmt(s.rate)} unmet · ${s.reason}`))));
   });

@@ -33,3 +33,15 @@ test("crossing a split leg drops the entire merge while unrelated merge indices 
   assert.equal(retained.routes[1].join.route, 0);
   assert.equal(retained.entities.filter((e) => e.name === "splitter").length, 1);
 });
+
+test("a branch falls with the belt it leaves, and with ground its splitter needs", () => {
+  const trunk = (y) => ({ path: [tile(0, y), tile(1, y, "splitter"), tile(2, y)] });
+  const branch = (y, route) => ({ path: [tile(2, y + 1)], from: { route, at: 1, side: { x: 1, y: y + 1 }, priority: "left" } });
+  const start = proposal(row(1, trunk(0)), row(2, branch(0, 0)), row(3, trunk(8)), row(4, branch(8, 2)));
+  for (const [x, y] of [[1, 1], [0, 1], [2, 0]]) {      // second half, the tile behind it, the shared belt
+    const retained = invalidateRoutes(start, { placements: [] }, plan([site("new", x, y)], ["new"]), tier);
+    assert.equal(retained.invalidated, 2);
+    assert.equal(retained.routes[1].from.route, 0);
+    assert.equal(retained.entities.find((e) => e.name === "splitter").output_priority, "left");
+  }
+});

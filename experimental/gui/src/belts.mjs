@@ -1,4 +1,4 @@
-import { distance, findPath, mergePoints, occupancy, steps } from "./belt-grid.mjs";
+import { distance, findPath, mergePoints, occupancy, splitPoints, steps } from "./belt-grid.mjs";
 
 const EPS = 1e-7;
 // Tiles between underground ends. The game export has belt speeds but not this distance.
@@ -159,8 +159,7 @@ function shortfalls(row, connected, source, sink, failure) {
   if (closed) return [...parts, { kind: "port", rate: rest, reason: apart(closed.end.site, closed.kind, row.item) }];
   // Room at both ends means the way between them failed. Otherwise the fuller end is the limit.
   const between = Math.min(rest, ends[0].room, ends[1].room);
-  if (between > EPS) parts.push({ rate: between, ...failure ?? { kind: "port",
-    reason: "Output in use · splitting one output between belts is not supported" } });
+  if (between > EPS) parts.push({ rate: between, ...failure });
   rest -= between;
   const [first, second] = ends, full = first.room <= second.room ? first : second;
   return rest > EPS ? [...parts, ...atCapacity(rest, full.end, full.list, full.kind, row.item)] : parts;
@@ -172,30 +171,36 @@ function connect(row, source, sink, grid, budget, tier) {
   const left = () => row.allocated - result.connected;
   const list = (end, kind) => end?.ports.filter((p) => p.kind === kind && p.item === row.item) ?? [];
   const outputs = list(source, "out"), inputs = list(sink, "in");
-  function attempt(a, b, goals) {
-    if (a.feeds.length || left() <= EPS || room(b) <= EPS) return;
-    // Each belt leaving a port needs its strip clear. A merging belt needs only the source's.
-    const clear = [a, ...goals ? [] : [b]].every((p) => p.strip.every((t) => grid.free(t, p.site)));
+  /** Connect two ports. `starts` branch off belts already leaving `a`, `goals` join belts already leading to `b`. */
+  function attempt(a, b, starts, goals) {
+    if (Math.min(left(), room(a), room(b)) <= EPS) return;
+    // Each belt at a port needs its strip clear. A splitter needs none there.
+    const own = [...starts ? [] : [a], ...goals ? [] : [b]], held = grid.open(own);
+    const clear = own.every((p) => p.strip.every((t) => grid.free(t, p.site)));
     const found = !clear ? { reason: "Port approach blocked · crossing or alternate port needed" }
-      : goals && !goals.length ? { reason: "No room for a splitter · the shared belt has no straight stretch with free ground beside it" }
-      : findPath(a, goals ?? b, grid, budget, tier);
+      : [starts, goals].some((list) => list && !list.length) ?
+        { reason: "No room for a splitter · the shared belt has no straight stretch with free ground beside it" }
+      : findPath(starts ?? a, goals ?? b, grid, budget, tier);
     if (!found.path) {
+      grid.hold(held);
       const kind = found.limited ? "search" : "geometry";      // an unfinished search outranks a proven dead end
-      if (failure?.kind !== "search") failure = { kind, reason: goals?.length ? `${found.reason} to a splitter on the shared belt` : found.reason };
+      if (failure?.kind !== "search") failure = { kind, reason: starts?.length || goals?.length ?
+        `${found.reason} ${goals ? "to" : "from"} a splitter on the shared belt` : found.reason };
       result.limited ||= Boolean(found.limited);
       result.blocked = true;
       return;
     }
-    const { path, goal } = found, planned = Math.min(left(), a.capacity, room(b));
+    const { path, goal, start } = found, planned = Math.min(left(), room(a), room(b));
     grid.accept(path, tier);
     // Entities are path.length. The run also covers the tiles between underground ends.
-    const route = { path, planned, tier: tier.rate, source: a, sink: b,
+    const route = { path, planned, tier: tier.rate, source: a, sink: b, taps: [],
       length: path.reduce((n, t, i) => n + (i ? distance(path[i - 1], t) : 1), 0),
       undergrounds: path.filter((t) => t.type === "input").length };
-    if (goals) {
-      grid.merge(goal);
-      goal.route.path[goal.at] = { ...goal.route.path[goal.at], type: "splitter" };
-      route.join = goal;
+    for (const [end, point] of [["from", starts && start], ["join", goals && goal]]) if (point) {
+      grid.splitter(point);
+      point.route.path[point.at] = { ...point.route.path[point.at], type: "splitter" };
+      point.route.taps.push({ end, at: point.at });
+      route[end] = point;
     }
     a.load += planned;
     b.load += planned;
@@ -207,10 +212,19 @@ function connect(row, source, sink, grid, budget, tier) {
   if (source && sink) {
     const pairs = outputs.flatMap((a) => inputs.map((b) => ({ a, b, length: distance(a, b) })));
     pairs.sort((a, b) => a.length - b.length);
-    for (const { a, b } of pairs) if (!b.feeds.length) attempt(a, b);
+    // A belt branches only before anything joins it and is joined only after its last branch, so
+    // everything at a splitter has one source or one destination and nothing can stray.
+    const taps = (route, end) => route.taps.filter((t) => t.end === end).map((t) => t.at);
+    const starts = (a) => a.feeds.flatMap((route) =>
+      splitPoints(route.path, grid, Math.min(...taps(route, "join"))).map((point) => ({ ...point, route })));
+    const goals = (b) => b.feeds.flatMap((route) =>
+      mergePoints(route.path, grid, Math.max(...taps(route, "from")) + 1).map((point) => ({ ...point, route })));
+    for (const { a, b } of pairs) if (!a.feeds.length && !b.feeds.length) attempt(a, b);
     // Entries already fed take more through a splitter on any belt that leads to them.
-    for (const { a, b } of pairs) if (b.feeds.length && !a.feeds.length && left() > EPS && room(b) > EPS)
-      attempt(a, b, b.feeds.flatMap((route) => mergePoints(route.path, grid).map((goal) => ({ ...goal, route }))));
+    for (const { a, b } of pairs) if (b.feeds.length && !a.feeds.length && left() > EPS && room(b) > EPS) attempt(a, b, undefined, goals(b));
+    // Outputs already in use give more through a splitter on any belt that leaves them.
+    for (const { a, b } of pairs) if (a.feeds.length && Math.min(left(), room(a), room(b)) > EPS)
+      attempt(a, b, starts(a), b.feeds.length ? goals(b) : undefined);
   }
   result.unmet = Math.max(0, row.requested - result.connected);
   result.shortfalls = shortfalls(row, result.connected, source, sink, failure);
@@ -218,25 +232,63 @@ function connect(row, source, sink, grid, budget, tier) {
   return result;
 }
 
+/**
+ * Splitters share evenly, which starves a district when rates differ. The engine's links form no
+ * loops, so flows can be fixed one by one: a source with one route left sends the rest there, and a
+ * filled entry with one route left takes the rest from it. At each port the route fixed last takes
+ * what the others leave, so every splitter gives priority to the side without it.
+ */
+function lastRoutes(routes) {
+  const open = new Set(routes), last = new Map();
+  const only = (r, end) => ![...open].some((q) => q !== r && q[end] === r[end]);
+  while (open.size) {
+    const list = [...open], next = list.find((r) => only(r, "source") || (only(r, "sink") && room(r.sink) <= EPS))
+      ?? list.find((r) => only(r, "sink")) ?? list[0];
+    open.delete(next);
+    last.set(next.source, next).set(next.sink, next);
+  }
+  return last;
+}
+
+/** The half of a splitter that goes first, named as Factorio does, looking along the belt. */
+function priority(route, end, last) {
+  const { route: trunk, at, side } = route[end], { x, y, direction } = trunk.path[at], [dx, dy] = steps[(direction / 4 + 3) % 4];
+  let r = last.get(end === "from" ? route.source : route.sink);
+  while (r && r !== route) r = r[end]?.route;
+  const left = side.x === x + dx && side.y === y + dy;
+  return left === !r ? "left" : "right";
+}
+
 /** Loads per tile, then plain route records without the search's own objects. */
 function settle(rows) {
-  const routes = rows.flatMap((row) => row.routes);
+  const routes = rows.flatMap((row) => row.routes), last = lastRoutes(routes);
   for (const route of routes) route.loads = route.path.map(() => 0);
-  for (const route of routes) for (let on = route, from = 0; on; from = on.join?.at, on = on.join?.route)
-    for (let i = from; i < on.path.length; i++) on.loads[i] += route.planned;
-  const plain = new Map(routes.map(({ source, sink, join, ...route }) => [route.path, { ...route,
-    // A shared entry is reported once, with everything that reaches it.
-    chains: [source, ...join ? [] : [sink]].filter((p) => p.modules?.length > 1).map((p) => chainLoads(p, p.load)),
-    ...join && { join: { route: routes.indexOf(join.route), at: join.at, side: join.side } } }]));
+  for (const route of routes) {
+    for (let on = route, from = 0; on; from = on.join?.at, on = on.join?.route)
+      for (let i = from; i < on.path.length; i++) on.loads[i] += route.planned;
+    for (let up = route.from; up; up = up.route.from) for (let i = 0; i <= up.at; i++) up.route.loads[i] += route.planned;
+  }
+  const at = (route, end) => ({ route: routes.indexOf(route[end].route), at: route[end].at, side: route[end].side,
+    // Sources that feed one entry each need no priority where they meet.
+    ...(end === "from" || route.sink.feeds.some((r) => r.source.feeds.length > 1)) && { priority: priority(route, end, last) } });
+  const plain = new Map(routes.map((r) => {
+    const { source, sink, from, join, taps, ...route } = r;
+    return [route.path, { ...route,
+      // A shared port is reported once, with everything that passes it.
+      chains: [...from ? [] : [source], ...join ? [] : [sink]].filter((p) => p.modules?.length > 1).map((p) => chainLoads(p, p.load)),
+      ...from && { from: at(r, "from") }, ...join && { join: at(r, "join") } }];
+  }));
   return rows.map((row) => ({ ...row, routes: row.routes.map((r) => plain.get(r.path)) }));
 }
 
 /** Every proposed entity with its center, as the preview draws it. */
 export function routeEntities(routes, tier) {
-  const joins = new Map(routes.filter((r) => r.join).map(({ join }) => [routes[join.route].path[join.at], join.side]));
+  const splitters = new Map(routes.flatMap(({ from, join }) => [[from, "output_priority"], [join, "input_priority"]])
+    .filter(([tap]) => tap).map(([tap, field]) => [routes[tap.route].path[tap.at], { ...tap, field }]));
   return routes.flatMap(({ path }) => path.map((t, i) => {
-    const { x, y, direction, type } = t, side = joins.get(t);
-    if (side) return { name: tier.splitter, x: (x + side.x + 1) / 2, y: (y + side.y + 1) / 2, direction };
+    const { x, y, direction, type } = t, tap = splitters.get(t);
+    if (tap) return { name: tier.splitter, x: (x + tap.side.x + 1) / 2, y: (y + tap.side.y + 1) / 2, direction,
+      ...tap.priority && { [tap.field]: tap.priority } };
     return { name: type ? tier.underground : tier.belt, x: x + .5, y: y + .5, direction,
       ...type && { type }, ...type === "input" && { to: { x: path[i + 1].x + .5, y: path[i + 1].y + .5 } } };
   }));
@@ -264,13 +316,18 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
   const grid = occupancy(map, sites, options), budget = { left: total, each };
   const endpoints = new Map(sites.map((site) => [site.id, { site, ports: ports(site, plan.districts.policy.belt, tier) }]));
   const links = connections(plan), tried = new Set();
+  // Ore entries and target outputs too, so routes leave room for the belts they will need.
+  const linked = new Set(links.flatMap(({ item, from, to }) => [flowKey(from, item), flowKey(to, item)]));
   let best;
   function attempt(order) {
     const id = order.join();
     if (tried.has(id) || tried.size >= orders || (best && budget.left <= 0)) return;
     tried.add(id);
     grid.reset();
-    for (const end of endpoints.values()) for (const p of end.ports) Object.assign(p, { load: 0, feeds: [] });
+    for (const end of endpoints.values()) for (const p of end.ports) {
+      Object.assign(p, { load: 0, feeds: [] });
+      if (linked.has(flowKey(p.site.id, p.item))) grid.hold([p]);
+    }
     const rows = [];
     for (const i of order)
       rows[i] = connect(links[i], endpoints.get(links[i].from), endpoints.get(links[i].to), grid, budget, tier);

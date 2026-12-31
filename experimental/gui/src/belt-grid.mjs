@@ -12,7 +12,7 @@ const touches = (a, b) => a.row === b.row && a.line === b.line && a.lo <= b.hi &
 export function occupancy(map, sites, options = {}) {
   // Mirror preview_map.masks, including protection beyond structure hitboxes.
   // `mask` holds free surface tiles. `below` differs only under existing plain belts, which a tunnel may pass.
-  const mask = new SparseRaster(), below = new SparseRaster(), taken = new Set(), ends = [];
+  const mask = new SparseRaster(), below = new SparseRaster(), taken = new Set(), exits = new Set(), ends = [];
   let pairs = [];
   function paint(r, value, pad = 0, rasters = [mask, below]) {
     for (const raster of rasters) raster.fill(r.x - pad, r.y - pad, r.width + 2 * pad, r.height + 2 * pad, value);
@@ -35,7 +35,7 @@ export function occupancy(map, sites, options = {}) {
   const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.width && p.y < r.y + r.height;
   const outside = (p, owner) => !built.get(p.x, p.y) || Boolean(owner) && !sites.some((r) => r !== owner && inside(p, r));
   return {
-    free: (p, owner) => mask.get(p.x, p.y) === 1 && !taken.has(key(p)) && outside(p, owner),
+    free: (p, owner) => mask.get(p.x, p.y) === 1 && !taken.has(key(p)) && !exits.has(key(p)) && outside(p, owner),
     /** A tunnel may pass here. Only belts are ignored, proposed or existing. */
     under: (p) => below.get(p.x, p.y) === 1 && outside(p),
     /** Same-tier ends pair with the nearest one on their line, so two spans may never touch. */
@@ -55,36 +55,44 @@ export function occupancy(map, sites, options = {}) {
     },
     /** No proposed belt here. Existing belts already keep a tile's distance from any free tile. */
     idle: (p) => !taken.has(key(p)),
-    /** Hold a splitter's second half, and the tile ahead of it so nothing takes items there. */
-    merge({ side, ahead }) {
+    /** Hold a splitter's second half and the tile at its idle end, so nothing enters or leaves there. */
+    splitter({ side, idle }) {
       taken.add(key(side));
-      taken.add(key(ahead));
+      taken.add(key(idle));
     },
-    reset() { taken.clear(); pairs = []; },
+    /** Keep the first tile outside a port clear until `open` gives it to the port's own route. Tunnels may pass. */
+    hold: (ports) => ports.forEach((p) => exits.add(key(p))),
+    /** Returns the ports whose exits were held. */
+    open: (ports) => ports.filter((p) => exits.delete(key(p))),
+    reset() { taken.clear(); exits.clear(); pairs = []; },
   };
 }
 
 /**
- * Places where another belt can join this accepted path through a splitter. The splitter replaces
- * one surface tile and covers the tile beside it. A splitter only takes items from straight behind,
- * so the tiles before, at and after it must run the same way. Each result is a goal for findPath:
- * the tile behind the second half, entered like a port facing against the flow. Both halves and
- * that tile stay outside districts, including their access margins.
+ * Places for a splitter on this accepted path. It replaces one surface tile and covers the tile
+ * beside it. A splitter only takes items from straight behind, so the tiles before, at and after it
+ * must run the same way. `open` is the tile where the other belt meets the second half, ahead (1) or
+ * behind (-1), and `idle` the one at its other end. Both halves and `open` stay outside districts,
+ * including their access margins.
  */
-export function mergePoints(path, grid) {
-  const goals = [];
-  for (let at = 1; at < path.length - 1; at++) {
+function splitterPoints(path, grid, end, first, last) {
+  const points = [];
+  for (let at = Math.max(1, first); at < Math.min(path.length - 1, last); at++) {
     const { x, y, direction, type } = path[at], dir = direction / 4, [dx, dy] = steps[dir];
     if (type || path[at - 1].direction !== direction || path[at + 1].direction !== direction) continue;
     for (const turn of [3, 1]) {
       const [sx, sy] = steps[(dir + turn) % 4], side = { x: x + sx, y: y + sy };
-      const goal = { x: side.x - dx, y: side.y - dy, dir: (dir + 2) % 4, strip: [], at, side,
-        ahead: { x: side.x + dx, y: side.y + dy } };
-      if (grid.free(side) && grid.free(goal) && grid.idle(goal.ahead)) goals.push(goal);
+      const point = { x: side.x + end * dx, y: side.y + end * dy, dir: end < 0 ? (dir + 2) % 4 : dir, strip: [], at, side,
+        idle: { x: side.x - end * dx, y: side.y - end * dy } };
+      if (grid.free(side) && grid.free(point) && grid.idle(point.idle)) points.push(point);
     }
   }
-  return goals;
+  return points;
 }
+/** Goals for findPath where another belt can join this path, entered like a port facing against the flow. */
+export const mergePoints = (path, grid, first = 0) => splitterPoints(path, grid, -1, first, Infinity);
+/** Starts for findPath where a branch can leave this path. */
+export const splitPoints = (path, grid, last = Infinity) => splitterPoints(path, grid, 1, 0, last);
 
 // Stable binary min-heap. Prefer progress towards the goal on equal scores.
 function before(a, b) {
@@ -128,19 +136,20 @@ const PAIR = 40;
 // ordered from the module to (but excluding) the first exterior tile.
 // Moves are one surface tile, or an underground pair when `tier` is given.
 // An entrance is fed from behind and an exit runs straight on.
-// `end` is one port, or a list of merge points of which any will do. The result names the one used.
+// `start` and `end` are one port each, or a list of split or merge points of which any will do. The
+// result names the ones used.
 export function findPath(start, end, grid, budget, tier) {
-  const ends = [end].flat().filter((e) => grid.free(e)), goals = new Map();
-  if (!grid.free(start) || !ends.length)
+  const starts = [start].flat().filter((s) => grid.free(s)), ends = [end].flat().filter((e) => grid.free(e)), goals = new Map();
+  if (!starts.length || !ends.length)
     return { reason: "Port approach blocked · crossing or alternate port needed" };
   for (const e of ends) goals.set(key(e), [...goals.get(key(e)) ?? [], e]);
   const heap = [], best = new Map();
   let order = 0;
   // An exit keeps its entrance as `prev`.
-  function visit(x, y, dir, g, prev, exit = false) {
+  function visit(x, y, dir, g, prev, exit = false, start = prev.start) {
     const id = x + "," + y + "," + dir + (exit ? "e" : "");
     if (best.has(id) && best.get(id) <= g) return false;
-    const p = { x, y, dir, g, prev, id, exit, order: order++ };
+    const p = { x, y, dir, g, prev, start, id, exit, order: order++ };
     if (!grid.free(p)) return false;
     const own = exit && span(prev, p);
     for (let q = prev; q; q = q.prev) {
@@ -156,7 +165,7 @@ export function findPath(start, end, grid, budget, tier) {
     push(heap, p);
     return true;
   }
-  visit(start.x, start.y, start.dir, 0, null);
+  for (const s of starts) visit(s.x, s.y, s.dir, 0, null, false, s);
   let limit = budget.each ?? Infinity;
   while (heap.length) {
     if (!limit-- || budget.left <= 0) return { limited: true, reason: "Search limit reached · a path may still exist" };
@@ -165,9 +174,10 @@ export function findPath(start, end, grid, budget, tier) {
     if (best.get(p.id) !== p.g) continue;
     const here = goals.get(key(p));
     // Running through the goal from its module can never end there. An exit cannot turn into it.
-    // A merging belt may not pass through its own splitter or the tile ahead of it.
+    // A belt may not pass through its own splitters or the tiles at their idle ends.
     const goal = here?.find((e) => p.dir !== e.dir && !(p.exit && p.dir !== (e.dir + 2) % 4) &&
-      ![e.side, e.ahead].some((t) => t && (passed(p, t) || start.strip.some((s) => !distance(s, t)))));
+      ![e.side, e.idle, p.start.side, p.start.idle].some((t) => t && (passed(p, t) || p.start.strip.some((s) => !distance(s, t)))) &&
+      !(p.start.side && e.side && [e.side, e.idle].some((t) => [p.start.side, p.start.idle].some((s) => !distance(s, t)))));
     if (here && !goal && ends.length === 1) continue;
     if (goal) {
       const middle = [];
@@ -175,7 +185,7 @@ export function findPath(start, end, grid, budget, tier) {
         middle.push({ x: q.x, y: q.y, dir: q.dir, type: q.exit ? "output" : input ? "input" : undefined });
         input = q.exit;
       }
-      const tiles = [...start.strip, ...middle.reverse(), ...goal.strip.slice().reverse()];
+      const tiles = [...p.start.strip, ...middle.reverse(), ...goal.strip.slice().reverse()];
       const path = tiles.map(({ x, y, dir: along, type }, i) => {
         if (type) return { x, y, direction: along * 4, type };
         const next = tiles[i + 1];
@@ -183,7 +193,7 @@ export function findPath(start, end, grid, budget, tier) {
           : (goal.dir + 2) % 4;
         return { x, y, direction: dir * 4 };
       });
-      return { path, goal };
+      return { path, goal, start: p.start };
     }
     for (const turn of p.exit ? [0] : [0, 1, 3]) {
       const dir = (p.dir + turn) % 4, [dx, dy] = steps[dir];

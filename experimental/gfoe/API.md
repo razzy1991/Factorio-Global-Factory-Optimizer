@@ -385,7 +385,7 @@ Missing matches retain the estimate and report `gaps.missing_layouts`.
 The validated index-0 plate bank also supplies `layout.ports`. Its belt input
 at [4, 10.5] and output at [4, 9.5] face west before rotation. Each lists
 the corresponding district flow items. The GUI reads `districts.links` and
-`districts.policy.belt` for [belt routing](../gui/README.md#belt-routing-v02b).
+`districts.policy.belt` for [belt routing](../gui/README.md#belt-routing-v03a).
 `policy.belt` is the planner's basic belt. The GUI's logistics belt tier is separate and is
 never sent here. `transport-belt` entities of matched schematics, bridges included, are drawn
 and calculated at that tier in the browser. Bank entities stay as listed.

@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| RC5 plan with exported data | Claude Code | Review | claude/snapshot-planning-v01 | experimental/gfoe (planner, layouts, API and tests), districts/adapter.py, Start-GFOE.ps1, gui/src/{identity,schema}.mjs, tests.yml, their docs, this row and the MASTER.md handoff | Baseline `1521472` (merged #34). Built-in tables stay the default. Harry reviews DRAFTPR. Last approved Rate Calculator milestone. Stop here. |
+| RC5 plan with exported data | Claude Code | Review | claude/snapshot-planning-v01 | experimental/gfoe (planner, layouts, API and tests), districts/adapter.py, Start-GFOE.ps1, gui/src/{identity,schema}.mjs, tests.yml, their docs, this row and the MASTER.md handoff | Baseline `1521472` (merged #34). Built-in tables stay the default. Harry reviews [draft #35](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/35). Last approved Rate Calculator milestone. Stop here. |
 
 ### Graphical Preview 0.1 backend coordination
 

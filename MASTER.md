@@ -229,7 +229,7 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 ## Separate checkpoint · RC5 plan with exported data (Review)
 
-DRAFTPR, baseline `1521472` (merged #34). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+[Draft PR #35](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/35), baseline `1521472` (merged #34). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
 
 - `Start-GFOE.ps1 -GameData <file>` plans with [exported game data](GAME_INTELLIGENCE.md#plan-with-it). Without it, GFOE uses the built-in tables and all 160 saved responses are unchanged.
 - One `Catalog` is passed from the API to every calculation, so a plan never mixes sources. A test scales every recipe and speed without changing any rate, and the plan must stay the same.

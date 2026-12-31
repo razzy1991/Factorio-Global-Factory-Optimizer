@@ -6,7 +6,6 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Blueprint Catalog Importer v0.1 | Codex | Review | codex/blueprint-catalog-importer-v01 | Local catalog, API, GUI library, tests and docs | Baseline `2d43935`, code `f302267`. [Interface and replay](experimental/gfoe/BLUEPRINTS.md). Harry reviews [draft #44](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/44). |
 
 ### Graphical Preview 0.1 backend coordination
 

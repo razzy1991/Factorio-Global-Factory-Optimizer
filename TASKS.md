@@ -6,6 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
+| Belt routing v0.1 | Codex | Active | codex/belt-routing-v01 | GUI routing, tests, docs | Baseline `1521472` including #29. Verify point-to-point routing and stop for review. |
 | RC4 exported data check | Claude Code | Review | claude/game-catalog-v01 | experimental/gfoe/{game_catalog,test_game_catalog}.py, tests.yml, GAME_INTELLIGENCE.md, this row and the MASTER.md handoff | Baseline `0773b7c` (merged #33). No planner uses the loader. Not yet compared with a real export. Harry reviews [draft #34](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/34) and approves RC5 separately. Stop here. |
 
 ### Graphical Preview 0.1 backend coordination

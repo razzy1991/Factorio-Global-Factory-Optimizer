@@ -417,6 +417,8 @@ Keep sending the map and full production request. Use at least one supported tar
 type Management = {
   state?: object,                           // opaque previous management.state
   locked?: string[], built?: string[], protected?: string[], // IDs to hold
+  release_fixed?: string[],                  // forget these saved fixed entries
+  reposition?: string[],                     // skip these prior sites during site search
   operation?: {action:"add", product:string, rate:Rate}
             | {action:"duplicate"|"remove", id:string}
 }
@@ -446,7 +448,8 @@ type ManagementResult = {
   locks or built assets from a prior session.
 - Independent rounding that breaks a pooled machine cap rejects an edit.
   Keep the previous state on rejection. Review `gaps` and the full plan for
-  partial placement (200) or constrained production (422) before accepting it.
+  partial placement (200) or constrained production (422). The workspace presents these
+  as accepted plans with gaps, and Undo returns to the previous accepted plan.
 
 **Capacity and demand.** Adding a district commits planned work. It does not
 increase the net goal. Directed work (explicit districts, retained sources and

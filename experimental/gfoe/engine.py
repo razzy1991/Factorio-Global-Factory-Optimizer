@@ -224,7 +224,7 @@ def engine_plan(data, game=BUILT_IN):
     with internal_checks():
         audit(raw, districts)
     if management:
-        placements, destinations = resite(world, districts, options, rows, game, management.previous)
+        placements, destinations = resite(world, districts, options, rows, game, management.prior_sites)
     else:
         with internal_checks():
             placements, destinations = sited(world, districts, options, rows, game)

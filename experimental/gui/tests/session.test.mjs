@@ -41,7 +41,7 @@ test("unreadable, foreign and newer files each say what is wrong", () => {
   assert.throws(() => parseSave("[]"), /not a saved GFOE plan/);
   assert.throws(() => parseSave('{"bounds":{},"generated_chunks":[]}'), /map export.*Import map export/);
   assert.throws(() => parseSave('{"format":"gfoe-gui-export/0.1"}'), /report.*Save plan/);
-  assert.throws(() => parseSave('{"format":"gfoe-planner/0.3"}'), /gfoe-planner\/0\.3.*gfoe-planner\/0\.2/);
+  assert.throws(() => parseSave('{"format":"gfoe-planner/0.4"}'), /gfoe-planner\/0\.4.*gfoe-planner\/0\.3/);
 });
 
 test("0.1 retains the map check and goals but explicitly reports old positions, locks and sources", () => {
@@ -99,4 +99,20 @@ test("a hand-edited request that no longer matches its form is refused", () => {
 
 test("importing a saved plan as a map points to Open plan", () => {
   assert.throws(() => parseExport(JSON.stringify(saved())), (e) => e instanceof ImportError && /Open plan/.test(e.message));
+});
+
+test("0.3 stores accepted management state and pending site releases with the original map check", () => {
+  const legacy = saved(), data = {
+    ...legacy,
+    format: "gfoe-planner/0.3",
+    management: {
+      districts: { "processing-1": { explicit: true } }, links: [], retired: ["manual-1"],
+      options: { fixed: legacy.fixed, reserved: [{ x: 4, y: 6, width: 3, height: 4 }] }, guards: [], retained: [],
+    },
+    decisions: { ...legacy.decisions, released: ["processing-1"] },
+  };
+  assert.deepEqual(read(data).management, data.management);
+  assert.deepEqual(read(data).decisions, data.decisions);
+  assert.throws(() => read({ ...data, management: null }), /management must be an object/);
+  assert.throws(() => readSave(data, "wrong"), /Different map/);
 });

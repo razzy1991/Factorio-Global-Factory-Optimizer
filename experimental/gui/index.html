@@ -55,6 +55,16 @@
       <div id="readout"></div>
     </section>
     <aside id="results">
+      <form id="expand" aria-label="Add production district" hidden>
+        <h2>Add production district</h2>
+        <fieldset id="expand-fields">
+          <label>Product<select id="district-product"></select></label>
+          <label>Items/min<input id="district-rate" inputmode="decimal" value="900" required></label>
+          <button type="submit" class="primary">Add district</button>
+        </fieldset>
+        <p class="dim">Explicit capacity can replace automatic capacity. Output beyond demand becomes surplus and still needs ingredients.</p>
+        <p id="expand-note" class="stale" hidden>Replan to apply changed inputs before adding a district.</p>
+      </form>
       <section id="editor" aria-label="District placement" hidden></section>
       <section id="belts" aria-label="Belt routing" hidden>
         <div class="check">

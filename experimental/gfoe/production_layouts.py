@@ -41,7 +41,7 @@ def fluid_cell():
 
 
 def recipes_for(game):
-    return {**game.recipes, **PREVIEW_RECIPES}
+    return {**PREVIEW_RECIPES, **game.recipes}
 
 
 def strip(product, game):

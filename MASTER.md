@@ -1,6 +1,16 @@
 ﻿# GFOE - Current handoff
 
-## Current checkpoint · Blueprint Intelligence v0.1
+## Current checkpoint · Blueprint annotations
+
+[Draft PR #46](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/46) from `e11edbc`. Code checked at `fa87e66`. [CLI, Python API and Factorio replay](experimental/gfoe/intelligence/README.md#blueprint-annotations).
+
+- Save local revisions by blueprint ID, source copy, analysis schema, prototypes hash and notes. Pass saved keys explicitly to the planner. It reanalyzes the original against the plan's game data and uses importer geometry for matching `blueprint-backed` districts.
+- One plain electric plate column and one plain advanced circuit module are supported. The latter needs declared external plastic supply. One whole module must fit the district. Managed edits, hand placement and construction approval remain outside this path.
+- Synthetic CLI replay preserved both decoded originals. Two furnaces modeled 75 iron plates/min. Six assembling machine 2s modeled 45 advanced circuits/min. Doubling the recipe time in a synthetic snapshot reduced that to 22.5/min. The GUI validator accepted the opted-in plan. All eight ordinary engine fixtures matched.
+- Across runs, 329 Python tests passed and 16 skipped for absent private maps, captures or pinned catalogs. The rerun with pinned jsonschema and Windows CIM access passed all 48 affected tests. All 207 GUI tests passed.
+- Harry to import `electric-iron` and `advanced-circuit` in Factorio and check the belts, inserters and sustained output. No in-game verification. Stop for review.
+
+## Previous checkpoint · Blueprint Intelligence v0.1
 
 [PR #45](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/45) from `2d43935`, with `main` merged at `85e2aa5` (#44). [Contract, results, limits and next step](experimental/gfoe/intelligence/README.md).
 

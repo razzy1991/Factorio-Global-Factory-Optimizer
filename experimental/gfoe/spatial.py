@@ -7,7 +7,7 @@ from experimental.districts.planner import ACCESS, WEIGHTS
 from .entities import bank_mismatch
 from .model import overlaps
 from .preview_map import extent, masks, protected_box
-from .recipes import BUILT_IN
+from .recipes import BUILT_IN, RAW
 
 BUFFER = 8
 SAMPLE_ROWS = 96
@@ -281,7 +281,7 @@ def seeds(result, sources, destinations):
         for link in result["links"]:
             if link["from"] in group and link["to"] == "target" and link["item"] in destinations:
                 ends.append((destinations[link["item"]], link["rate"]))
-            elif link["from"] == "supply" and link["to"] in group and sources[link["to"]]:
+            elif link["from"] == "supply" and link["item"] in RAW and link["to"] in group and sources[link["to"]]:
                 inputs.append(link)
         best = None
         hubs = {p for p, _ in ends} | {(p["x"], p["y"]) for link in inputs for p in sources[link["to"]]}
@@ -332,7 +332,7 @@ def located_haul(result, placements, destinations):
     total = 0
     for link in result["links"]:
         start, end = sites.get(link["from"]), sites.get(link["to"])
-        if link["from"] == "supply":
+        if link["from"] == "supply" and link["item"] in RAW:
             patch = (end or {}).get("assigned_patch")
             a = patch and (patch["x"], patch["y"])
         else:
@@ -431,7 +431,8 @@ def fixed_site(point, d, free, world, options, placements):
 def place(world, result, options, products, game=BUILT_IN):
     districts = [footprint(d, products, game) for d in result["districts"]]
     fixed, ore = options.get("fixed", {}), options.get("ore", {})
-    supplies = {link["to"]: link["item"] for link in result["links"] if link["from"] == "supply"}
+    supplies = {link["to"]: link["item"] for link in result["links"]
+                if link["from"] == "supply" and link["item"] in RAW}
     patches = ore_patches(world["resources"], set(supplies.values()))
     sources = {key: patches[name] for key, name in supplies.items()}
     missing = (fixed.keys() | ore.keys()) - {d["id"] for d in districts}
@@ -511,7 +512,8 @@ def layout(world, result, options, sources, estimates, order):
             if key in (link["from"], link["to"]):
                 other = link["from"] if key == link["to"] else link["to"]
                 if other == "supply":
-                    inputs.append(link)
+                    if link["item"] in RAW:
+                        inputs.append(link)
                     continue
                 if other == "target":
                     point, what = destinations.get(link["item"]), f"the marked {link['item']} destination"

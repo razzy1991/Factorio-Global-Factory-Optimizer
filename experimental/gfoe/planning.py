@@ -87,12 +87,18 @@ def internal_checks():
         raise RuntimeError("Planner failed its internal checks") from exc
 
 
-def sited(world, districts, options, products, game):
+def sited(world, districts, options, products, game, choices=None):
     placements = place(world, districts, options, products, game)
     by_id = {d["id"]: d for d in districts["districts"]}
     for site in placements:
         if site["status"] == "placed":
-            site["layout"] = preview(by_id[site["id"]], site, game)
+            district = by_id[site["id"]]
+            product = district["outputs"][0]["item"] if len(district["outputs"]) == 1 else None
+            if choices and product in choices and district.get("layout_id") == choices[product][1]["id"]:
+                from .annotations import preview as imported_preview
+                site["layout"] = imported_preview(district, choices[product])
+            else:
+                site["layout"] = preview(district, site, game)
     return placements, destination_report(districts, placements, marks(options))
 
 

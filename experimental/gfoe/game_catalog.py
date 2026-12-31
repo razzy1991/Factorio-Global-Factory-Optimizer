@@ -10,6 +10,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from .rates import belt_items_per_min
+from .production_layouts import PREVIEW_RECIPES
 from .recipes import BUILT_IN, RAW, RECIPES, SPEEDS, Catalog, Recipe, Source, production_order
 
 ORDINARY = "transport-belt"
@@ -42,7 +43,8 @@ def amount(row):
 
 def read_recipe(name, row, machines):
     """One recipe the planner can represent exactly. Anything else is refused, never approximated."""
-    category = RECIPES[name].category
+    template = PREVIEW_RECIPES[name] if name == "advanced-circuit" else RECIPES[name]
+    category = template.category
     if len(row["products"]) != 1:
         raise CatalogError("does not have exactly one product")
     if any(r["type"] == "fluid" for r in row["ingredients"] + row["products"]):
@@ -64,13 +66,15 @@ def read_recipe(name, row, machines):
     if len(used) != len(row["ingredients"]):
         raise CatalogError("lists an ingredient twice")
     unknown = used.keys() - RAW - RECIPES.keys()
+    if name == "advanced-circuit":
+        unknown -= {"plastic-bar"}
     if unknown:
         raise CatalogError(f"needs {', '.join(sorted(unknown))}, which GFOE does not plan")
     unable = [m for m, able in machines[category].items() if not able & set(row["categories"])]
     if unable:
         raise CatalogError(f"cannot be made in {', '.join(unable)}")
     # Mixed belts and response text follow ingredient order. Keep the built-in order.
-    order = [k for k in RECIPES[name].ingredients if k in used]
+    order = [k for k in template.ingredients if k in used]
     return Recipe({k: used[k] for k in order + sorted(used.keys() - set(order))}, made,
                   convert(row["energy"], "energy"), category)
 
@@ -127,7 +131,13 @@ def from_snapshot(path, data, digest):
             problems.append(str(error))
     if problems:
         raise CatalogError(f"Cannot use snapshot {path}: " + "; ".join(problems))
-    return Catalog(recipes, speeds, belts, Source("snapshot", data["game_version"], digest))
+    advanced = None
+    if "advanced-circuit" in data["recipes"]:
+        try:
+            advanced = read_recipe("advanced-circuit", data["recipes"]["advanced-circuit"], machines)
+        except CatalogError:
+            pass  # An unsupported optional recipe must not prevent ordinary planning.
+    return Catalog(recipes, speeds, belts, Source("snapshot", data["game_version"], digest), advanced)
 
 
 def compare(catalog, base=BUILT_IN):

@@ -227,9 +227,20 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 [PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). A separate `gui` job in `.github/workflows/tests.yml` runs `node --test` in `experimental/gui/` on Node 22 for every pull request. All 94 tests passed in a fresh LF clone, and adding a product to `recipes.py` there made them fail as intended. Stop for Harry's review.
 
-## Separate checkpoint · Rate Calculator extraction (Review)
+## Separate checkpoint · Rate Calculator integration design (Review)
 
-[Draft PR #28](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/28) from `f4c3149`. [Implementation reference](docs/RATE_CALCULATOR_EXTRACTION.md) · [Data requirements](docs/rate_calculator_data_requirements.json). Documentation only.
+[Draft PR #30](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/30) from `64d55fe` (merged #27, #28, #29). [Design, milestones and first implementation prompt](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md). Documentation only.
+
+- Proposes one pure module for machine rates, recipe ratios and round-up. The production planner keeps demand, supply, limits and utilization. Layouts keep installed and ingredient-limited capacity. Verified delivery has no owner yet.
+- In the planning code, the machine rate formula exists twice and the ingredient ratio four times, one of them new in 3B.2. The first proposed milestone, RC1, removes the copies with identical results. Exported game data comes later and separately.
+- All 88 inventoried fields are classified. Module, beacon, research and quality effects stay deferred, with no formulas reconstructed. The inserter stack-size and lab-rate questions are still open.
+- No tests were written or run, and nothing was checked in Factorio. The existing engine was run unchanged on its four committed examples to see which number types reach the layout matcher.
+
+Stop for Harry's review. RC1 needs separate approval, preferably before 3C.
+
+## Separate checkpoint · Rate Calculator extraction (merged)
+
+[PR #28 (merged)](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/28) from `f4c3149`. [Implementation reference](docs/RATE_CALCULATOR_EXTRACTION.md) · [Data requirements](docs/rate_calculator_data_requirements.json). Documentation only.
 
 - Production formulas from Rate Calculator 3.4.2 (MIT, raiguard), with units, source lines and GFOE integration points. The maths is taken as the reference and was not audited.
 - The mod reads module, beacon, research and most quality effects already computed from the game. They are listed as gaps, not reconstructed. It embeds no production dataset.

@@ -10,6 +10,8 @@ import { ImportError, parseExport } from "./importer.mjs";
 import { renderInspector } from "./inspector.mjs";
 import { formatLayers, LAYERS, parseLayers } from "./layers.mjs";
 import { buildRasters, PALETTE } from "./raster.mjs";
+import { addOperation, addedDistrict, guarded, managementRequest, removalBlock } from "./management.mjs";
+import { invalidateRoutes } from "./route-invalidation.mjs";
 import { itemName } from "./request.mjs";
 import { checkReplay, emptyDecisions, fixedSites, identities, mapId, parseSave, patchAt, positionOf, readSave, rotate, same, saveData, siteSizes } from "./planner.mjs";
 import { rejectedSites, releaseSite } from "./planner.mjs";
@@ -41,6 +43,7 @@ const state = {
 const history = createHistory();
 const selectedSite = () => state.plan?.placements.find((p) => p.id === state.selected);
 const editable = () => state.plan && !state.demoMode && !state.busy && !isStale();
+let fileRead = 0;
 let job = null;           // the request in progress
 
 const api = () => (state.demoMode ? createApi({ fetch: demoFetch(state.scenario, loadFixture) }) : realApi);
@@ -95,14 +98,18 @@ async function importFile(file) {
   if (!file) return;
   if (state.plan && !state.demoMode && !confirm("Replacing the map clears this plan, locks and undo history. Save first to keep them. Continue?")) return;
   if (state.demoMode) setDemo(false);
+  const read = ++fileRead;
   stop();
   state.importError = null;
   state.picking = null;
   try {
     if (file.size > MAX_BYTES) throw new ImportError("The file is over the backend's 64 MiB limit.");
     const parsed = parseExport(await file.text());
-    state.file = { name: file.name, ...parsed, digest: await mapId(parsed.text) };
+    const digest = await mapId(parsed.text);
+    if (read !== fileRead) return;
+    state.file = { name: file.name, ...parsed, digest };
   } catch (error) {
+    if (read !== fileRead) return;
     // The previous map stays as it was, because nothing was replaced.
     state.importError = `${file.name}: ${error.message}`;
     return update();
@@ -125,7 +132,11 @@ function generate(fresh = false) {
   }
   const decisions = fresh ? emptyDecisions() : state.decisions;
   const fixed = !fresh && state.plan ? fixedSites(state.plan, decisions) : {};
-  return propose({ planned, fixed, decisions, overview: true });
+  if (state.plan?.management && !fresh && !Object.keys(request.targets).some((id) => Object.hasOwn(state.catalog.products, id))) {
+    feedback("Keep at least one supported target to retain managed districts.", true);
+    return;
+  }
+  return propose({ planned, fixed, decisions, overview: true, fresh });
 }
 
 async function loadCatalog() {
@@ -171,6 +182,7 @@ async function checkHealth() {
 }
 
 async function setDemo(on) {
+  fileRead++;
   stop();
   clearPlan();
   setMap(null);
@@ -197,6 +209,31 @@ const controls = createControls($("controls"), { onSubmit: generate, onChange: (
 }, onPick: pick });
 const picker = el("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: (e) => { importFile(e.target.files[0]); e.target.value = ""; } });
 document.body.append(picker);
+
+const expansion = $("expand"), product = $("district-product"), output = $("district-rate");
+function updateExpansion() {
+  expansion.hidden = !state.plan?.production || !state.catalog || state.demoMode;
+  if (expansion.hidden) return;
+  if (!product.options.length) {
+    product.append(...Object.keys(state.catalog.products).sort().map((id) =>
+      el("option", { value: id, selected: id === "iron-plate" }, itemName(id))));
+  }
+  $("expand-fields").disabled = !editable();
+  $("expand-note").hidden = !isStale();
+}
+expansion.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!editable()) return;
+  try {
+    const operation = addOperation(product.value, output.value, state.catalog);
+    output.setCustomValidity("");
+    manage(operation);
+  } catch (error) {
+    output.setCustomValidity(error.message);
+    output.reportValidity();
+  }
+});
+output.addEventListener("input", () => output.setCustomValidity(""));
 
 function updateMapPanel() {
   const s = state.file?.summary;
@@ -336,6 +373,7 @@ function update() {
     $("belt-report").replaceChildren();
   }
   updateMapPanel();
+  updateExpansion();
   updateInspector();
   updateEditor();
   for (const id of ["map-tools", "layers", "zoom", "readout"]) $(id).hidden = !state.map;
@@ -391,23 +429,39 @@ function step(kind) {
 }
 
 function propose({ planned = state.planned, fixed, decisions, previous = state.plan && identities(state.plan),
-  message = "", label = "replan", opening = false, sizes, overview = opening }) {
+  message = "", label = "replan", opening = false, sizes, overview = opening, fresh = false,
+  accepted = !opening && !fresh ? state.plan?.management?.state : undefined, operation, reposition }) {
   const { request, options } = planned;
+  fileRead++;
+  const before = state.plan;
+  const mapText = state.file.text;
   state.picking = null;
   state.choosing = false;
   if (!state.ghost?.pending) state.ghost = null;
   feedback("Checking sites…");
   return run("plan", async (signal) => {
     try {
-      const plan = await realApi.plan({ mapText: state.file.text, request,
-        options: { ...options, fixed, ore: decisions.ore }, signal });
+      let prior = accepted;
+      const call = (sites, management) => realApi.plan({ mapText, request,
+        options: { ...options, fixed: sites, ore: decisions.ore }, management, signal });
+      if (operation && !prior) {
+        // Adopt the exact currently placed sites before asking for an edit by stable ID.
+        const adopt = fixedSites(before, decisions, true);
+        const adopted = await call(adopt, {});
+        if (signal.aborted) return;
+        checkReplay(adopted, previous, adopt, decisions, siteSizes(before));
+        prior = adopted.management.state;
+      }
+      const released = prior && !opening ? sitesToRelease(prior, fixed, decisions, reposition, !accepted) : [];
+      const plan = await call(opening && prior ? {} : fixed,
+        prior && managementRequest(prior, operation, released, reposition));
       if (!plan.engine) throw Error("Expected a production engine response. Restart the backend.");
       checkReplay(plan, previous, fixed, decisions, opening ? sizes : siteSizes(state.plan));
       return plan;
     } catch (error) {
       if (signal.aborted) return;
       if (!state.plan && !opening) { feedback(); throw error; }
-      if (!opening && overview) state.rejected = rejectedSites(error.message, state.decisions);
+      if (!opening && overview && !operation) state.rejected = rejectedSites(error.message, state.decisions);
       if (state.ghost) state.ghost.pending = false;
       feedback(`${error.status ? `HTTP ${error.status} · ` : ""}${error.message} ${state.plan ? "Previous plan kept." : "Plan not opened."}`, true);
     }
@@ -415,16 +469,58 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
     if (!plan) return;
     remember(label);
     if (opening) controls.restore(planned.form);
-    Object.assign(state, { plan, planned, decisions, ghost: null });
+    const nextDecisions = { ...decisions };
+    if (!opening) delete nextDecisions.released;
+    if (before && routing) {
+      endRouting();
+      $("belt-report").replaceChildren();
+    }
+    if (!opening && !fresh && plan.management && proposal?.plan === before &&
+        planned.options.allow_cliff_removal === state.planned.options.allow_cliff_removal) {
+      proposal = invalidateRoutes(proposal, before, plan, beltTier());
+      $("belt-report").replaceChildren(el("p", { className: "dim" },
+        proposal.invalidated ? `${proposal.invalidated} ${proposal.invalidated === 1 ? "route" : "routes"} invalidated. ` : "",
+        proposal.routes.length ? "Unaffected belts remain visible. " : "",
+        "Generate Belt Routes to update the full proposal."));
+    }
+    Object.assign(state, { plan, planned, decisions: nextDecisions, ghost: null });
+    if (operation) {
+      const added = addedDistrict(before, plan);
+      state.selected = added ?? null;
+      state.panel = "overview";
+      $("inspector").scrollTop = 0;
+      fitFactory();
+    }
     if (overview || !selectedSite()) state.selected = null;
     if (overview) { state.panel = "overview"; $("inspector").scrollTop = 0; }
     if (overview) fitFactory();
-    feedback(message);
+    const outcome = plan.status === "infeasible" ? "HTTP 422 · Insufficient supply or machine capacity. Deficits are shown in Overview."
+      : plan.status === "partial" ? "Partial plan. See Overview for placement and production gaps." : "";
+    feedback([message, outcome].filter(Boolean).join(" "));
   });
 }
 
+function sitesToRelease(prior, fixed, decisions, reposition, adopting) {
+  const ids = new Set(decisions.released);
+  if (reposition && Object.hasOwn(prior.options.fixed, reposition)) ids.add(reposition);
+  // The bootstrap pins automatic sites only while adopting the current plan.
+  if (adopting) for (const id of Object.keys(prior.options.fixed)) ids.add(id);
+  return [...ids].filter((id) => !Object.hasOwn(fixed, id) && Object.hasOwn(prior.districts, id));
+}
+
+function manage(operation) {
+  if (!editable() || drag) return;
+  const id = operation.id;
+  if (operation.action === "remove" && removalBlock(state.plan, state.decisions, id)) return;
+  const label = operation.action === "add" ? `add ${itemName(operation.product)} district` : `${operation.action} ${id}`;
+  propose({ fixed: fixedSites(state.plan, state.decisions), decisions: state.decisions, operation, label,
+    message: operation.action === "remove" ? `Removed ${id}.` : "District added." });
+}
+
+const releaseFixed = (decisions, id) => ({ ...decisions, released: [...new Set([...decisions.released ?? [], id])] });
+
 function adjust(next) {
-  if (!next || !editable() || state.decisions.locked.includes(next.id)) return;
+  if (!next || !editable() || state.decisions.locked.includes(next.id) || guarded(state.plan, next.id)) return;
   const before = state.plan.placements.find((p) => p.id === next.id);
   if (before.status === "placed" && same(positionOf(before), positionOf(next))) {
     state.ghost = null;     // under one tile, so nothing to check or undo
@@ -434,7 +530,7 @@ function adjust(next) {
   const label = `${before.status !== "placed" ? "placement" : before.orientation !== next.orientation ? "rotation" : "move"} of ${next.id}`;
   const decisions = structuredClone(state.decisions);
   if (!decisions.manual.includes(next.id)) decisions.manual.push(next.id);
-  const fixed = fixedSites(state.plan, decisions, true);
+  const fixed = fixedSites(state.plan, decisions, !state.plan.management);
   fixed[next.id] = positionOf(next);
   state.ghost = { ...next, pending: true };
   propose({ fixed, decisions, label, message: `Placed ${next.id} at ${next.x}, ${next.y} · ${next.orientation}°` });
@@ -444,7 +540,7 @@ function assign(p, patch) {
   const decisions = structuredClone(state.decisions);
   if (patch) decisions.ore[p.id] = patch.anchor;
   else delete decisions.ore[p.id];
-  propose({ fixed: fixedSites(state.plan, decisions, true), decisions, label: `ore source of ${p.id}`, message: "Source updated. Existing sites held." });
+  propose({ fixed: fixedSites(state.plan, decisions, !state.plan.management), decisions, label: `ore source of ${p.id}`, message: "Source updated. Existing sites held." });
 }
 
 function updateEditor() {
@@ -453,7 +549,7 @@ function updateEditor() {
   if (panel.hidden) return;
   const button = (label, onclick, disabled = false) => el("button", { type: "button", onclick, disabled }, label);
   const reset = button("New plan", () => {
-    if (confirm("Generate from the current inputs without prior sites, locks or ore choices?")) generate(true);
+    if (confirm("Generate from the current inputs without explicit districts, sites, locks or ore choices?")) generate(true);
   }, Boolean(state.busy));
   if (isStale() || state.rejected.length) {
     const actions = state.rejected.map((id) => {
@@ -462,7 +558,8 @@ function updateEditor() {
       const action = locked ? "Unlock" : "Release";
       return button(`${action} ${id}${manual ? " & clear site choices" : ""}`, () => {
         remember(`${action} ${id}`);
-        state.decisions = releaseSite(state.decisions, id);
+        const released = releaseSite(state.decisions, id);
+        state.decisions = state.plan.management ? releaseFixed(released, id) : released;
         state.rejected = state.rejected.filter((other) => other !== id);
         feedback(`Released ${id}. Replan to apply your targets.`);
         update();
@@ -475,6 +572,9 @@ function updateEditor() {
     return;
   }
   const { locked, manual, ore } = state.decisions, held = locked.includes(p.id);
+  const guard = guarded(state.plan, p.id);
+  const removeWhy = removalBlock(state.plan, state.decisions, p.id);
+  const explicit = state.plan.instances.find((i) => i.id === p.id)?.explicit;
   const placed = p.status === "placed", patch = p.assigned_patch;
   const fallback = state.plan.gaps?.missing_layouts.find((g) => g.districts.includes(p.id));
   const choices = p.patches ?? [];
@@ -491,7 +591,12 @@ function updateEditor() {
   });
   panel.replaceChildren(...[
     el("button", { className: "close", type: "button", "aria-label": "Close district", onclick: () => select(null) }, "×"),
-    el("h2", {}, p.id, held ? " · Locked" : manual.includes(p.id) ? " · Manual" : ""),
+    el("h2", {}, p.id, held ? " · Locked" : guard ? " · Protected" : manual.includes(p.id) ? " · Manual site" : ""),
+    el("p", { className: explicit ? "explicit" : "dim" }, explicit ? "Explicit district" : "Automatic district"),
+    button("Duplicate district", () => manage({ action: "duplicate", id: p.id })),
+    el("button", { type: "button", disabled: Boolean(removeWhy), "aria-describedby": removeWhy ? "remove-reason" : undefined,
+      onclick: () => manage({ action: "remove", id: p.id }) }, "Remove district"),
+    removeWhy && el("p", { id: "remove-reason", className: "dim" }, removeWhy),
     p.layout && el("p", {}, statusText[p.layout.status], ` · ${p.layout.entities.length} entities`),
     p.layout?.reserves.length > 0 && el("p", {}, "Dashed bays reserved for expansion"),
     fallback && el("p", {}, fallback.reason),
@@ -503,23 +608,25 @@ function updateEditor() {
         canvas.clientWidth, canvas.clientHeight, 68);
       draw();
     }),
-    placed && button("Rotate 90°", () => adjust(rotate(p)), held),
+    placed && button("Rotate 90°", () => adjust(rotate(p)), held || guard),
     !placed && placeAt(0),
     !placed && placeAt(90),
-    placed && button(held ? "Unlock" : "Lock", () => {
+    placed && !guard && button(held ? "Unlock" : "Lock", () => {
       remember(`${held ? "unlock" : "lock"} of ${p.id}`);
       state.choosing = false;
       state.decisions = { ...state.decisions, locked: held ? locked.filter((id) => id !== p.id) : [...locked, p.id] };
+      if (held && state.plan.management && !manual.includes(p.id)) state.decisions = releaseFixed(state.decisions, p.id);
       state.ghost = null;
       feedback();
       update();
     }),
     button("Reposition", () => {
       const decisions = { ...state.decisions, manual: manual.filter((id) => id !== p.id) };
-      const fixed = fixedSites(state.plan, decisions, true);
+      const fixed = fixedSites(state.plan, decisions, !state.plan.management);
       delete fixed[p.id];
-      propose({ fixed, decisions, label: `reposition of ${p.id}`, message: "Automatic site search complete." });
-    }, held),
+      propose({ fixed, decisions, reposition: state.plan.management && p.id,
+        label: `reposition of ${p.id}`, message: "Automatic site search complete." });
+    }, held || guard),
     choices.length && el("p", {}, itemName(choices[0].name), ore[p.id] ? " · Manual" : " · Automatic",
       source ? ` ${label(source)}` : " · No site"),
     p.stock_warning && el("p", { className: "short" }, p.stock_warning),
@@ -658,7 +765,7 @@ canvas.addEventListener("pointerdown", (event) => {
     if (id) {
       select(id);
       drag.site = selectedSite();
-      drag.locked = state.decisions.locked.includes(id);
+      drag.locked = state.decisions.locked.includes(id) || guarded(state.plan, id);
     }
   }
 });
@@ -791,7 +898,7 @@ function download({ filename, data }) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 $("export").addEventListener("click", () => download(exportPlan({ plan: state.plan, ...state.planned, summary: state.file.summary })));
-$("save").addEventListener("click", () => download({ filename: "factory-v02.gfoe.json", data: saveData(state) }));
+$("save").addEventListener("click", () => download({ filename: "factory.gfoe.json", data: saveData(state) }));
 const opener = el("input", { type: "file", accept: ".json", hidden: true, id: "plan-file" });
 document.body.append(opener);
 $("open").addEventListener("click", () => opener.click());
@@ -799,13 +906,16 @@ opener.addEventListener("change", async () => {
   const file = opener.files[0];
   opener.value = "";
   if (!file) return;
+  const read = ++fileRead, before = state.plan, map = state.file;
   try {
-    const { fixed, decisions, districts, sizes, migration, ...planned } = readSave(parseSave(await file.text()), state.file.digest, state.catalog);
+    const source = await file.text();
+    if (read !== fileRead || before !== state.plan || map !== state.file || state.busy) return;
+    const { fixed, decisions, districts, sizes, migration, management, ...planned } = readSave(parseSave(source), map.digest, state.catalog);
     if (migration && !confirm(migration)) return;
-    if (state.plan && !confirm("Replace the current sites and locks with this saved plan? You can undo this.")) return;
+    if (state.plan && !confirm("Replace the current districts, sites and locks with this saved plan? You can undo this.")) return;
     if (planned.options.allow_cliff_removal && !confirm("This plan allows cliff removal. Allow it for this preview?")) return;
     if (!migration && !same(controls.build().request, planned.request) && !confirm("Production request differs. Restore the saved inputs and recheck all sites and locks?")) return;
-    propose({ planned, fixed, decisions, sizes, previous: districts, opening: true, label: "opened plan",
+    propose({ planned, fixed, decisions, sizes, previous: districts, opening: true, accepted: management, label: "opened plan",
       message: migration ? "Older inputs restored. Sites regenerated without old locks or ore choices." : "Plan reopened. Saved sites and locks rechecked." });
   } catch (error) { feedback(error.message, true); }
 });

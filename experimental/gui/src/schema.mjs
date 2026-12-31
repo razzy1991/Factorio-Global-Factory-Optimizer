@@ -127,18 +127,31 @@ export function validateReferences(data) {
   return data;
 }
 
+export function validateManagementState(state, field = "management.state") {
+  fields(state, field, {
+    districts: object, links: array, retired: strings, retained: strings, guards: strings,
+    options: (v, f) => fields(v, f, { fixed: object, reserved: array }),
+  });
+  return state;
+}
+
 function validateEngine(data) {
   engine(data.engine, "engine");
   record(data.targets, "targets", (r, f) => fields(r, f, {
     basis, requested: exact, net: nullable(exact), gross: nullable(exact), achieved: exact, deficit: exact,
     status: (v, k) => oneOf(v, ["planned", "short", "incomplete", "unsupported"], k),
   }));
+  const rows = (checks) => (v, f) => each(v, f, (r, k) => fields(r, k, checks));
+  if (data.management !== undefined) fields(data.management, "management", {
+    state: validateManagementState, changed: strings, affected_links: rows({ item: string, from: string, to: string }),
+  });
   fields(data.requirements, "requirements", {
     raw: (v, f) => record(v, f, (r, k) => fields(r, k, { required: exact, limit: nullable(exact), deficit: exact })),
     products: (v, f) => record(v, f, (r, k) => fields(r, k, {
       net_target: exact, internal_consumption: exact, gross_required: exact, existing_supply_used: exact,
       idle_capacity_used: exact, new_production: exact, machine: string, required_machines: count,
       installed_machines: count, installed_capacity: exact, placed_capacity: exact, spare_capacity: exact, districts: strings,
+      ...(r.directed !== undefined && { directed: exact, automatic: exact, excess_output: exact }),
     })),
   });
   array(data.placements, "placements");
@@ -146,6 +159,7 @@ function validateEngine(data) {
   each(data.instances, "instances", (i, f) => {
     fields(i, f, { id: string, placement: string, products: (v, k) => record(v, k, (r, p) =>
       fields(r, p, { output: number, capacity: exact, machines: count, utilization: number })) });
+    if (data.management) boolean(i.explicit, f + ".explicit");
     fields(i.layout, f + ".layout", { id: nullable(string), size: (v, k) => {
       if (!Array.isArray(v) || v.length !== 2) fail(k, "expected width and height");
       each(v, k, size);
@@ -159,7 +173,6 @@ function validateEngine(data) {
     pending.delete(i.id);
   });
   if (pending.size) fail("instances", "missing a proposed district");
-  const rows = (checks) => (v, f) => each(v, f, (r, k) => fields(r, k, checks));
   fields(data.gaps, "gaps", {
     shortfalls: rows({ item: string, kind: string, required: exact, available: exact, deficit: exact, unit: string }),
     unsupported: rows({ item: string, reason: string, requested: exact }),

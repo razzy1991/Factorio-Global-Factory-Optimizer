@@ -98,7 +98,7 @@ export function createRenderer(canvas) {
     ctx.fillText(text, x, y);
   }
 
-  function drawDistricts(view, visible, placements, selected, entityView, beltTier) {
+  function drawDistricts(view, visible, placements, selected, entityView, beltTier, explicit) {
     // At overview scales a frame can contain 200 copies of the exact same pinned
     // plate bank. Paint it once per orientation at this zoom and device resolution.
     const banks = new Map();
@@ -126,19 +126,19 @@ export function createRenderer(canvas) {
       } else if (detailed) drawEntities(ctx, p, box, view.scale, (e) => tierEntity(p, e, beltTier));
       ctx.strokeStyle = color;
       ctx.lineWidth = p.id === selected ? 3 : 2;
-      ctx.setLineDash([8, 5]);
+      ctx.setLineDash(explicit.has(p.id) ? [] : [8, 5]);
       ctx.strokeRect(...box);
       ctx.setLineDash([]);
     }
   }
 
-  function drawLabels(view, visible, placements, selected, locked) {
+  function drawLabels(view, visible, placements, selected, locked, explicit) {
     ctx.font = FONT;
     ctx.textBaseline = "top";
     const used = [];
     for (const p of [...placements].sort((a, b) => (b.id === selected) - (a.id === selected))) {
       if (!overlaps(p, visible)) continue;
-      const [x, y] = place(view, p), lines = [p.id + (locked.includes(p.id) ? " · LOCKED" : ""),
+      const [x, y] = place(view, p), lines = [p.id + (explicit.has(p.id) ? " · EXPLICIT" : "") + (locked.includes(p.id) ? " · LOCKED" : ""),
         `${p.layout?.status ?? (p.catalog ? "Catalog" : "est.")} ${p.width} × ${p.height} · ${p.orientation ?? 0}°`];
       const box = { x: x + 4, y: y + 4, width: Math.max(...lines.map((t) => ctx.measureText(t).width)) + 10, height: 34 };
       // A small footprint would vanish under its own label, so the label goes above it.
@@ -239,7 +239,7 @@ export function createRenderer(canvas) {
       canvas.width = Math.round(canvas.clientWidth * ratio);
       canvas.height = Math.round(canvas.clientHeight * ratio);
     },
-    draw({ view, layers, placements, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true, belts = [], beltTier }) {
+    draw({ view, layers, placements, plan, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true, belts = [], beltTier }) {
       const width = canvas.clientWidth, height = canvas.clientHeight, visible = visibleBounds(view, width, height);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -251,11 +251,12 @@ export function createRenderer(canvas) {
         drawStructureDetail(view, visible);
       }
       const placed = placements.filter((p) => p.status === "placed");
-      if (layers.has("districts")) drawDistricts(view, visible, placed, selected, entityView, beltTier);
+      const explicit = new Set(plan?.instances?.filter((i) => i.explicit).map((i) => i.id));
+      if (layers.has("districts")) drawDistricts(view, visible, placed, selected, entityView, beltTier, explicit);
       if (layers.has("districts")) drawLegs(view, legs);
       drawRoutes(ctx, belts, (x, y) => worldToScreen(view, x, y), view.scale);
       if (layers.has("grid")) drawGrid(view, width, height, visible);
-      if (layers.has("labels")) drawLabels(view, visible, placed, selected, decisions.locked);
+      if (layers.has("labels")) drawLabels(view, visible, placed, selected, decisions.locked, explicit);
       const site = placements.find((p) => p.id === selected);
       if (site && (choosing || layers.has("districts"))) drawSources(view, site, choosing);
       drawPins(view, pins);

@@ -3,6 +3,7 @@ import { destinationText } from "./destinations.mjs";
 import { el } from "./dom.mjs";
 import { drawEntities } from "./entities.mjs";
 import { formatRate } from "./rational.mjs";
+import { guarded } from "./management.mjs";
 import { itemName } from "./request.mjs";
 import { clearingCounts, describePlan, portLoads } from "./results.mjs";
 
@@ -151,7 +152,7 @@ function engineDistricts(plan, { selected, onSelect, decisions, references, map,
   const fallback = plan.gaps.missing_layouts.find((g) => g.districts.includes(selected));
   return [
     active && [
-      el("h2", {}, itemName(active.layout.readiness), " · items / min"),
+      el("h2", {}, active.explicit ? "Explicit" : "Automatic", " · ", itemName(active.layout.readiness), " · items / min"),
       table(["Product", "Machines", "Requested", "Installed"], Object.entries(active.products).map(([id, p]) =>
         [itemName(id), String(p.machines), rate(p.output), rate(p.capacity)])),
       fallback && el("p", {}, fallback.reason),
@@ -176,7 +177,8 @@ function engineDistricts(plan, { selected, onSelect, decisions, references, map,
     plan.instances.map((i) => el("button", {
       className: "district" + (i.placement !== "placed" ? " missing" : ""), "data-id": i.id,
       "aria-pressed": String(i.id === selected), onclick: () => onSelect(i.id),
-    }, el("strong", {}, i.id), decisions.locked.includes(i.id) && " · Locked",
+    }, el("strong", {}, i.id), decisions.locked.includes(i.id) ? " · Locked" : guarded(plan, i.id) ? " · Protected" : "",
+    el("span", { className: i.explicit ? "explicit" : "dim" }, i.explicit ? "Explicit" : "Automatic"),
     el("span", { className: i.placement === "placed" ? "dim" : "short" },
       `${itemName(i.placement)} · ${itemName(i.layout.readiness)} · ${dimensions(i)}`))),
   ];
@@ -209,7 +211,14 @@ function engineOverview(plan, onSelect) {
       el("h2", {}, "Factory capacity · / min"),
       table(["Product", "Gross", "Installed", "Placed"], products.map(([id, p]) =>
         [itemName(id), rate(p.gross_required), rate(p.installed_capacity), rate(p.placed_capacity)])),
-      el("p", { className: "dim" }, "Gross includes internal demand. Installed counts new machine capacity. Placed counts only capacity with a proposed site."),
+      el("p", { className: "dim" }, "Gross includes internal demand. Placed capacity counts machines with a proposed site."),
+      plan.management && [
+        el("h2", {}, "Production balance · / min"),
+        table(["Product", "New", "Internal", "Surplus"], products.map(([id, p]) =>
+          [itemName(id), rate(p.new_production), rate(p.internal_consumption),
+            el("span", { className: p.excess_output && p.excess_output !== "0" ? "explicit" : "" }, rate(p.excess_output ?? "0"))])),
+        el("p", { className: "dim" }, "Requested new production. Internal demand includes ingredients for surplus output."),
+      ],
       el("details", {}, el("summary", {}, "Supply, idle use & new machines"),
         table(["Product", "Supply", "Idle", "New / min"], products.map(([id, p]) =>
           [itemName(id), rate(p.existing_supply_used), rate(p.idle_capacity_used), rate(p.new_production)])),
@@ -248,7 +257,7 @@ function engineView(plan, state) {
       el("h3", { className: "spread" }, itemName(plan.status),
         el("span", {}, total ? `${placed} / ${total} placed` : "No new districts")),
       readiness && el("p", {}, "Layouts · ", readiness),
-      el("p", {}, plan.error?.message ?? "Modeled production · Operation and delivery unverified.")),
+      el("p", {}, plan.error && plan.status === "infeasible" ? "HTTP 422 · " : "", plan.error?.message ?? "Modeled production · Operation and delivery unverified.")),
     total > 0 && el("div", { className: "basis tabs" }, ["overview", "districts"].map((panel) =>
       el("button", { "aria-pressed": String(panel === state.panel), onclick: () => state.onPanel(panel) },
         panel === "overview" ? "Overview" : "Districts · " + total))),

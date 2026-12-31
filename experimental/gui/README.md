@@ -6,6 +6,66 @@ A local web page for viewing a Factorio map export, setting production targets a
 
 Rates are nominal. A catalog label means the core dimensions come from an existing layout. All other footprints are estimates. Construction, routes and sustained delivery remain unverified.
 
+## Interactive Factory Expansion (3C.2)
+
+Generate a factory with at least one supported target. In **Add production
+district**, choose a product from the active catalog and enter its desired
+output in items/min. Select a district on the map or in **Districts** to see its
+origin and the **Duplicate district** and **Remove district** actions. An
+explicit district is a player addition or copy. A manual site is a position you
+chose for any district.
+
+Adding explicit capacity can replace automatic capacity at the same targets.
+Output above demand appears as **Surplus** in the production balance and still
+draws upstream ingredients. The overview also shows installed and placed
+machine capacity, internal demand, ore requirements and unmet targets. Removing
+a district may cause the engine to propose automatic replacement if the targets
+still need it.
+
+Locked, protected, built, fixed and ore-assigned districts show why Remove is
+disabled. Unlock an editable lock, use **Reposition** to release a manually
+fixed site, or select **Automatic source** to release an ore override. A
+declared built or protected site stays held.
+
+A refused edit (HTTP 400) keeps the previous plan. A **Partial** plan lists
+unplaced districts and their reasons. An **Infeasible** result (HTTP 422) lists
+the production deficits. Both appear in the workspace and can be undone. After
+an edit, the workspace drops affected belts, including merged routes and those
+crossing changed footprints. **Generate Belt Routes** recalculates the full
+proposal. Undo and redo restore production and site decisions. Generate routes
+again after switching history or reopening a plan.
+
+Managed saves use `gfoe-planner/0.3`. Reimport the exact same map, then choose
+**Open plan**. The workspace rechecks the saved decisions with the backend.
+Unmanaged plans use 0.2. Existing 0.2 files and the 0.1 inputs migration remain
+supported. Saves exclude map contents and generated routes.
+
+### Verify 3C.2
+
+Start the [live backend and GUI](#run) using default ports 8765 and 8766. With
+Playwright and Chrome available, run from the repository root:
+
+```sh
+node experimental/gui/verify-management.cjs
+```
+
+Set `CHROME_PATH` to use a different Chromium executable. Add
+`--screenshots` to save the synthetic workspace captures. The test imports the
+shared public reference fixture and uses the browser to:
+
+1. Generate net targets of 1,800 iron plates and 900 circuits/min. Lock
+   `iron-plate-1`. Add 900 plates/min and 900 circuits/min.
+2. Duplicate the circuit district. Check 900 circuits/min surplus, 3,600 iron
+   ore/min and 2,700 copper ore/min. Remove the copy and undo and redo the removal.
+3. Move and rotate the explicit circuit district. Generate belt routes. Save,
+   reload, import the same map and open the save. Check the locked bank and
+   the manual site.
+4. Cap iron ore at 1,800/min for HTTP 422 with target deficits of 600 plates
+   and 300 circuits/min. Undo. Try an excessive rate for HTTP 400 and a large
+   circuit district for partial placement. Confirm the previous complete
+   factory is recoverable and a delayed response cannot replace a newer edit.
+
+
 ## Belt routing v0.2b
 
 In connected mode choose **Try sample map**, keep **Plates + circuits**, generate

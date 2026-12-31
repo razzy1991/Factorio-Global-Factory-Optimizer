@@ -232,7 +232,7 @@ function settle(rows) {
 }
 
 /** Every proposed entity with its center, as the preview draws it. */
-function entities(routes, tier) {
+export function routeEntities(routes, tier) {
   const joins = new Map(routes.filter((r) => r.join).map(({ join }) => [routes[join.route].path[join.at], join.side]));
   return routes.flatMap(({ path }) => path.map((t, i) => {
     const { x, y, direction, type } = t, side = joins.get(t);
@@ -286,7 +286,7 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
   attempt(engine.toReversed());
   attempt(engine.toSorted((a, b) => links[b].allocated - links[a].allocated));
   const routes = best.rows.flatMap((row) => row.routes);
-  return { ...best, routes, entities: entities(routes, tier), totals: totals(best.rows), ms: performance.now() - start,
+  return { ...best, routes, entities: routeEntities(routes, tier), totals: totals(best.rows), ms: performance.now() - start,
     search: { orders: tried.size, visited: total - budget.left,
       limited: budget.left <= 0 || best.rows.some((r) => r.limited) } };
 }

@@ -229,7 +229,7 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 ## Separate checkpoint · RC4 exported data check (Review)
 
-Branch `claude/game-catalog-v01`, baseline `0773b7c` (merged #33). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+[Draft PR #34](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/34), baseline `0773b7c` (merged #33). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
 
 - `gfoe/game_catalog.py` loads a `gfoe-game-data/1` snapshot into planner types and lists every difference from the built-in tables. [How to run it](GAME_INTELLIGENCE.md#compare-with-the-planner).
 - Numbers become exact fractions once, by their shortest decimal. 3.2 seconds still gives 144 furnaces, not 145. All conversion cases in the design are tests.

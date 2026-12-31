@@ -9,6 +9,10 @@ const span = (a, b) => a.y === b.y ? { row: true, line: a.y, lo: Math.min(a.x, b
   : { row: false, line: a.x, lo: Math.min(a.y, b.y), hi: Math.max(a.y, b.y) };
 const touches = (a, b) => a.row === b.row && a.line === b.line && a.lo <= b.hi && b.lo <= a.hi;
 
+/** Tiles kept clear around an existing structure, as in preview_map.protected_box. */
+export const clearance = ({ kind, name }) => kind === "rails" || (kind === "entity_ghosts" && name.includes("rail")) ? 6
+  : kind === "enemy_spawners" ? 8 : kind === "reserved" ? 0 : 1;
+
 export function occupancy(map, sites, options = {}) {
   // Mirror preview_map.masks, including protection beyond structure hitboxes.
   // `mask` holds free surface tiles. `below` differs only under existing plain belts, which a tunnel may pass.
@@ -23,10 +27,8 @@ export function occupancy(map, sites, options = {}) {
   }
   for (const r of map.resources) paint({ x: r.x, y: r.y, width: 1, height: 1 }, 0);
   for (const r of map.structures) {
-    const rail = r.kind === "rails" || (r.kind === "entity_ghosts" && r.name.includes("rail"));
     const entity = r.kind === "structures" || r.kind === "entity_ghosts";
-    paint(r, 0, rail ? 6 : r.kind === "enemy_spawners" ? 8 : r.kind === "reserved" ? 0 : 1,
-      entity && r.name.endsWith("transport-belt") ? [mask] : undefined);
+    paint(r, 0, clearance(r), entity && r.name.endsWith("transport-belt") ? [mask] : undefined);
     if (entity && r.name.endsWith("underground-belt")) ends.push(r);      // direction and partner are unknown
   }
   for (const r of options.reserved ?? []) paint(r, 0);

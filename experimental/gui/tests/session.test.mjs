@@ -41,7 +41,7 @@ test("unreadable, foreign and newer files each say what is wrong", () => {
   assert.throws(() => parseSave("[]"), /not a saved GFOE plan/);
   assert.throws(() => parseSave('{"bounds":{},"generated_chunks":[]}'), /map export.*Import map export/);
   assert.throws(() => parseSave('{"format":"gfoe-gui-export/0.1"}'), /report.*Save plan/);
-  assert.throws(() => parseSave('{"format":"gfoe-planner/0.4"}'), /gfoe-planner\/0\.4.*gfoe-planner\/0\.3/);
+  assert.throws(() => parseSave('{"format":"gfoe-planner/0.5"}'), /gfoe-planner\/0\.5.*gfoe-planner\/0\.4/);
 });
 
 test("0.1 retains the map check and goals but explicitly reports old positions, locks and sources", () => {
@@ -115,4 +115,38 @@ test("0.3 stores accepted management state and pending site releases with the or
   assert.deepEqual(read(data).decisions, data.decisions);
   assert.throws(() => read({ ...data, management: null }), /management must be an object/);
   assert.throws(() => readSave(data, "wrong"), /Different map/);
+});
+
+const placed = { id: "blueprint-2", blueprint: "ab".repeat(32), ref: "cd".repeat(32), name: "Mall [item=pipe]",
+  x: -4, y: 9, width: 12, height: 7, orientation: 270, estimated: true };
+
+test("0.4 is written only when blueprints are placed, and restores them exactly", () => {
+  const data = saved();
+  assert.equal(data.format, "gfoe-planner/0.2");
+  assert.equal(Object.hasOwn(data, "blueprints"), false);
+  assert.deepEqual(read(data).blueprints, []);
+  const plan = { placements: [], districts: { districts: [] } };
+  const save = (blueprints, more) => saveData({ file: { name: "home.json", digest }, decisions: { locked: [], manual: [], ore: {} }, blueprints,
+    planned: { form: data.form, request: data.production_request, options: data.options }, plan: { ...plan, ...more } });
+  assert.equal(save([]).format, "gfoe-planner/0.2");
+  const file = save([placed]);
+  assert.equal(file.format, "gfoe-planner/0.4");
+  assert.deepEqual(read(file).blueprints, [placed]);
+  assert.equal(read(file).management, undefined);
+  const state = { districts: {}, links: [], retired: [], options: { fixed: {}, reserved: [] }, guards: [], retained: [] };
+  const managed = save([placed], { management: { state } });
+  assert.equal(managed.format, "gfoe-planner/0.4");
+  assert.deepEqual(read(managed).management, state);
+});
+
+test("a damaged blueprint placement is refused by field", () => {
+  const cases = [["id", "mall"], ["blueprint", "../x"], ["ref", 4], ["name", null], ["x", 1.5], ["width", 0], ["height", -2],
+    ["orientation", 45], ["estimated", "yes"]];
+  const file = { ...saved(), format: "gfoe-planner/0.4" };
+  for (const [key, value] of cases) {
+    assert.throws(() => read({ ...file, blueprints: [{ ...placed, [key]: value }] }), new RegExp(`Invalid saved plan: blueprints\\[0\\]\\.${key}`), key);
+  }
+  assert.throws(() => read({ ...file, blueprints: [placed, placed] }), /blueprints\[1\]\.id/);
+  assert.throws(() => read({ ...file, blueprints: Array(65).fill(placed) }), /64/);
+  assert.throws(() => read({ ...file, blueprints: undefined }), /blueprints/);
 });

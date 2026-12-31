@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { invalidateRoutes } from "../src/route-invalidation.mjs";
+import { dropRoutes, invalidateRoutes } from "../src/route-invalidation.mjs";
 
 const tile = (x, y, type) => ({ x, y, type, direction: 4 });
 const line = (y) => ({ path: [tile(0, y), tile(1, y), tile(2, y)] });
@@ -44,4 +44,14 @@ test("a branch falls with the belt it leaves, and with ground its splitter needs
     assert.equal(retained.routes[1].from.route, 0);
     assert.equal(retained.entities.find((e) => e.name === "splitter").output_priority, "left");
   }
+});
+
+test("a placed blueprint drops only the routes under it and keeps the same plan", () => {
+  const kept = line(1), current = plan([], []);
+  const start = { ...proposal(row(1, kept), row(2, line(5)), row(3, { path: [tile(0, 8, "input"), tile(4, 8, "output")] })), plan: current };
+  const retained = dropRoutes(start, [{ x: 2, y: 4, width: 2, height: 6 }], tier);
+  assert.equal(retained.invalidated, 2);
+  assert.deepEqual(retained.routes, [kept]);
+  assert.equal(retained.plan, current);
+  assert.equal(dropRoutes(start, [{ x: 40, y: 4, width: 2, height: 6 }], tier).invalidated, 0);
 });

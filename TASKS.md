@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Manual blueprint placement and shortcuts (PR 1 of 2) | Claude Code | Working | `claude/blueprint-placement` | `experimental/gui/`. Codex keeps `experimental/gfoe/`. | Build, check in a browser, then stop for Harry's review. Hand-drawn belts (PR 2) start only when Harry says so. |
+| Manual blueprint placement and shortcuts (PR 1 of 2) | Claude Code | Review | `claude/blueprint-placement` | `experimental/gui/`. Codex keeps `experimental/gfoe/`. | Harry reviews [PR #47](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/47). Hand-drawn belts (PR 2) start only when Harry says so. |
 
 ### Graphical Preview 0.1 backend coordination
 

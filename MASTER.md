@@ -1,6 +1,20 @@
 ﻿# GFOE - Current handoff
 
-## Current checkpoint · Blueprint Intelligence v0.1
+## Current checkpoint · Manual blueprint placement (PR 1 of 2)
+
+[Draft PR #47](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/47) from `e11edbc`. [Use, keys, limits and replay](experimental/gui/README.md#place-blueprints-by-hand) · [Beside a factory](experimental/gui/screenshots/placement.png) · [Estimated footprint](experimental/gui/screenshots/placement-estimated.png)
+
+- Blueprint Library entries can be placed, dragged, turned in four directions, copied and deleted on the planner map. They are space only. Only `experimental/gui/` changed.
+- Each rectangle goes to the planner and router as `options.reserved`. The backend adds reserved areas to managed plans for good, so the page keeps its own out of the saved management state. A moved or deleted blueprint frees its old ground.
+- Refusals mirror the planner's rules. On the synthetic map they agree with the routing grid on every sampled rectangle, with and without cliff consent.
+
+**Verified.** 220 GUI tests on Harry's PC, 13 of them new. A new Chrome check with the live engine, stand-in banks and synthetic blueprints covers placing before and after a plan, refusals, dropped and rerouted belts, all keys, drag, undo, managed edits, save, reopen, a missing blueprint and an older save. The same targets gave identical production with and without a blueprint. The existing library, management and belt checks still pass.
+
+**Not verified.** Harry's private blueprints and maps, touch input, and anything in Factorio. Estimated footprints can be wrong. No buildability, power or connection is checked.
+
+Next: Harry's review. Hand-drawn belts are PR 2 and wait for Harry's go-ahead.
+
+## Previous checkpoint · Blueprint Intelligence v0.1
 
 [PR #45](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/45) from `2d43935`, with `main` merged at `85e2aa5` (#44). [Contract, results, limits and next step](experimental/gfoe/intelligence/README.md).
 

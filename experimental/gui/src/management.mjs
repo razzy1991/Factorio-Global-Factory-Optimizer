@@ -26,6 +26,16 @@ export function managementRequest(state, operation, released = [], reposition) {
     ...(released.length && { release_fixed: released }), ...(reposition && { reposition: [reposition] }) };
 }
 
+/**
+ * The backend adds each request's reserved areas to its state for good. Blueprints can move and are
+ * sent every time, so the state keeps only the areas it had `before`.
+ */
+export function ownReserved(plan, before = []) {
+  if (!plan.management) return plan;
+  const { state } = plan.management;
+  return { ...plan, management: { ...plan.management, state: { ...state, options: { ...state.options, reserved: before } } } };
+}
+
 export function addedDistrict(before, after) {
   const known = new Set(before.instances.map((i) => i.id));
   return after.instances.find((i) => i.explicit && !known.has(i.id))?.id;

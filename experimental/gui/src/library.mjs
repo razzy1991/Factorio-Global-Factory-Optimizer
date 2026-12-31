@@ -41,11 +41,12 @@ function inventory(title, counts) {
     el("div", { className: "lib-row" }, el("span", {}, name), el("b", {}, fmt(n))))) : null;
 }
 
-function details(e, copies, select, save) {
+function details(e, copies, select, save, place) {
   const version = e.version ? [48, 32, 16].map((bits) => Math.floor(e.version / 2**bits) % 65536).join(".") : "Unknown";
   const source = el("select", { "aria-label": "Original copy", onchange: () => select(copies[source.selectedIndex]) },
     copies.map((c, i) => el("option", { selected: c.ref === e.ref }, `${i+1} · ${c.name} · ${pathText(c)}`)));
   return [
+    el("section", {}, el("div", { className: "lib-actions" }, place), el("p", { id: "lib-place-note", className: "dim" })),
     el("section", {}, el("h3", {}, "Original blueprint"),
       copies.length > 1 && el("label", {}, `${copies.length} source copies`, source),
       el("div", { className: "lib-actions" }, action("Copy string", () => save(e, true)), action("Export .txt", () => save(e))),
@@ -61,7 +62,8 @@ function details(e, copies, select, save) {
   ].filter(Boolean);
 }
 
-export function setupLibrary(api) {
+/** `map.blocked()` says why nothing can be placed now, or null. `map.place(entry, layout)` takes over from there. */
+export function setupLibrary(api, map) {
   const $ = (name) => document.getElementById("lib-" + name);
   const dialog = document.getElementById("library"), filters = $("filters"), paste = $("input");
   const { source, book } = filters.elements;
@@ -99,14 +101,23 @@ export function setupLibrary(api) {
     }
     $("heading").append(el("p", { className: "dim", title: pathText(e) }, pathText(e)),
       el("h2", {}, e.name), el("p", {}, `${fmt(e.entity_count)} entities  ·  ${dimensions(e)} tiles`));
-    $("info").append(...details(e, groups.get(e.id), select, save));
+    const place = el("button", { className: "primary", disabled: true, "aria-describedby": "lib-place-note" }, "Place on map");
+    $("info").append(...details(e, groups.get(e.id), select, save, place));
     $("message").textContent = "Loading preview…";
     const job = request = new AbortController();
     try {
       const layout = await api.blueprint(e, "layout", job.signal);
       if (job.signal.aborted) return;
       $("message").textContent = e.width ? "" : "No entities or tiles.";
-      if (e.width) preview(e, layout);
+      if (!e.width) return;
+      preview(e, layout);
+      const why = map.blocked();
+      place.disabled = Boolean(why);
+      $("place-note").textContent = why ?? "Reserves space only. It never counts toward production.";
+      place.onclick = () => {
+        dialog.close();
+        map.place(e, layout);
+      };
     } catch (error) {
       if (!job.signal.aborted) $("message").textContent = error.message;
     }

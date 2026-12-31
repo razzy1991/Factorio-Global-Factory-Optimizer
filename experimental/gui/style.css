@@ -126,7 +126,7 @@ summary { cursor: pointer; margin: 4px 0; }
 #map.dragging { cursor: grabbing; }
 #map.pin { cursor: move; }
 #map.picking { cursor: crosshair; }
-#picking { position: absolute; top: 10px; left: 50px; width: max-content; max-width: calc(100% - 230px); padding: 6px 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: 4px; z-index: 1; }
+#picking { position: absolute; top: 52px; left: 10px; width: max-content; max-width: calc(100% - 20px); padding: 6px 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: 4px; z-index: 1; }
 #map:focus-visible { outline-offset: -2px; }
 #empty { position: absolute; inset: 0; margin: auto; width: min(340px, 90%); height: max-content; text-align: center; }
 #empty h2 { font-size: 26px; letter-spacing: -.02em; }

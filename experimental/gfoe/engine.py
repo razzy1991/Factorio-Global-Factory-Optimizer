@@ -231,6 +231,7 @@ def catalog(game=BUILT_IN):
     return dict(
         engine=ENGINE, raw=sorted(RAW), defaults=DEFAULTS, machines={k: list(v) for k, v in game.speeds.items()},
         limits=dict(machines=MAX_MACHINES, districts=MAX_DISTRICTS),
+        belts={name: rate if type(rate) is int else float(rate) for name, rate in game.belts.items()},
         products={item: dict(category=r.category, ingredients=r.ingredients, amount=r.amount, seconds=str(r.seconds))
                   for item, r in game.recipes.items()},
         layouts=[dict(id=l.id, product=l.product, rate=l.rate, machine=l.machine, machines=l.machines,

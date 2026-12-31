@@ -11,14 +11,15 @@ Harry approved this three-milestone sequence after #20, later added 2.1, and the
    - **3A Production-Driven Planning Engine** (merged #24). Net targets to upstream production, repeated districts, catalog layouts, sites and explicit gaps, behind a new endpoint. Backend, fixtures and documentation only. [Design and limits](GFOE_PRODUCTION_ENGINE.md).
    - **3B.1 Production-driven graphical workspace** (Codex, [draft #27](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/27)). [Plan from goals](experimental/gui/README.md), inspect capacity and gaps, edit sites and restore decisions. The twelve gallery layouts are schematic references only.
    - **3B.2 Spatial production layout catalog integration** (Codex, [draft #29](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/29), in review). Match recipe, selected machine and available inputs. Check ingredient-limited rates and machine ratios before counting capacity. Calculate module repetitions, partial use and surplus installed capacity. Reserve the entire repeated footprint, access and growth space **before** placement. Rotate entities, input/output ports and repeat offsets together. Preserve compatible checked banks. For incompatible layouts, explain the mismatch and fall back to the existing estimate and schematic rows. Test both orientations, supply constraints, locks and protected-land rejection. Keep preview-only recipes outside production and export.
-   - **Belt Routing v0.1 · Throughput-aware point-to-point routing** (approved, [draft #36](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/36)). Route allocated flows between exposed ports with bounded surface search. Review [capacity, failures and synthetic replay](experimental/gui/README.md#belt-routing-v01) before extending logistics.
+   - **Belt Routing v0.1 · Throughput-aware point-to-point routing** (merged #36). Route allocated flows between exposed ports with bounded surface search.
+   - **Belt Routing v0.2a · Module pass-through, route ordering, underground crossings** (Claude Code, [draft #37](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/37), in review). Join repeated modules with bridge belts, try several link orders and tunnel under belts. [Rules, limits and results](experimental/gui/README.md#belt-routing-v02a).
    - **3C Manual district management and production reconciliation** (separate approval). Add explicit create, duplicate and remove operations. Reconcile capacity, ingredients, upstream dependencies and target gaps with player decisions and locks.
 4. **Validated Construction Exports and in-game testing.** Validate each proposed construction group and its dependencies, require player approval and test imports and operation in Factorio. Keep geometry, connectivity and observed sustained delivery separate.
 
 ### Future belt milestones · each requires separate approval
 
-- **Underground crossings** — check span limits, endpoints and competing pairs.
-- **Distribution networks** — allocate splitters, merges and loads across repeated modules.
+- **Belt Routing v0.2b · Splitters and merging** — feed one chain from several sources. The reference plan needs it for its last 450 copper/min.
+- **Distribution networks** — allocate loads across districts and parallel chains.
 - **Shared logistics corridors** — reserve lanes and account for shared capacity.
 - **Routing-aware placement** — compare access and congestion while protecting manual positions and locks.
 - **Validated blueprint export** — verify complete entity groups, seek player approval and test import and operation separately.

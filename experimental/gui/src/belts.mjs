@@ -1,6 +1,15 @@
 import { distance, findPath, occupancy, steps } from "./belt-grid.mjs";
 
 const EPS = 1e-7;
+// Tiles between underground ends. The game export has belt speeds but not this distance.
+const TIERS = [["Basic", "", 4], ["Fast", "fast-", 6], ["Express", "express-", 8], ["Turbo", "turbo-", 10]];
+
+/** Route tiers with their items/min. `listed` holds belt rates from the loaded game data. */
+export function beltTiers(basic, listed = {}) {
+  return TIERS.map(([name, prefix, reach], i) => ({ name, reach, underground: prefix + "underground-belt",
+    rate: i ? listed[prefix + "transport-belt"] ?? (name === "Turbo" ? 0 : basic * (i + 1)) : basic })).filter((t) => t.rate);
+}
+const NEEDS_MERGE = "Port limit · the entry is already fed, more needs a splitter or merge (v0.2b)";
 const flowKey = (id, item) => JSON.stringify([id, item]);
 const rate = (value) => {
   const [n, d = 1] = String(value).split("/");
@@ -36,20 +45,21 @@ export function connections(plan) {
   return rows;
 }
 
-// Only straight approaches through the four-tile access margin. An inner
-// repeat cannot borrow another module's belt or punch through a growth bay.
+// Only straight approaches through the four-tile access margin. A chain of
+// joined modules has one port. A module left apart cannot borrow another's
+// belt or punch through a growth bay.
 export function ports(site, belt) {
   const { layout, schematic } = site;
-  const result = [], counts = new Map();
+  const result = [];
   for (const port of layout?.ports ?? []) {
     if (port.medium !== "belt" || port.items?.length !== 1) continue;
     const { kind, items: [item] } = port;
     const load = schematic?.ports_required?.find((r) => r.kind === kind && r.item === item);
-    const id = flowKey(kind, item), index = counts.get(id) ?? 0;
-    counts.set(id, index + 1);
-    const last = load && schematic.repeats > 1 && index >= (schematic.repeats - 1) * load.ports;
-    const planned = load ? load.planned * (last ? schematic.last_utilization : 1) : belt;
-    const capacity = Math.min(belt, port.capacity ?? belt, load?.capacity ?? belt, planned);
+    const limit = Math.min(belt, port.capacity ?? belt, load?.capacity ?? belt);
+    // Flow order, from the entry inward or from the far module to the exit.
+    const modules = load && (port.modules ?? [0]).map((module) => ({ module,
+      demand: load.planned * (module && module === schematic.repeats - 1 ? schematic.last_utilization : 1) }));
+    const capacity = Math.min(limit, modules ? modules.reduce((n, m) => n + m.demand, 0) : belt);
     if (!(capacity > 0)) continue;
     let [u, v] = port.position, [dx, dy] = port.normal;
     if (site.orientation) {
@@ -65,56 +75,125 @@ export function ports(site, belt) {
       x += dx;
       y += dy;
     }
-    if (strip.length === 4) result.push({ site, item, kind, x, y, dir, strip, capacity });
+    if (strip.length === 4) result.push({ site, item, kind, x, y, dir, strip, capacity, limit, modules });
   }
   return result;
 }
 
-function connect(row, sources, sinks, grid, budget, tier) {
-  const result = { ...row, required: Math.ceil(row.requested / tier), routes: [], nominal: 0, connected: 0 };
+/** What each joined module takes or adds in flow order. `load` is the belt beside that module. */
+function chainLoads({ site, item, kind, limit, modules }, rate) {
+  let left = rate, carried = 0;
+  return { site: site.id, item, kind, limit, modules: modules.map(({ module, demand }) => {
+    const served = Math.min(demand, left), entering = left;
+    left -= served;
+    carried += served;
+    return { module, demand, served, load: kind === "in" ? entering : carried };
+  }) };
+}
+
+/** Why a district has no usable port for this flow, or why its other modules cannot share one. */
+function apart(site, kind, item) {
+  const same = (p) => p.kind === kind && p.items?.length === 1 && p.items[0] === item;
+  const lane = site.layout?.separate?.find(same);
+  if (lane) return `Modules not joined · ${lane.reason}`;
+  return site.layout?.ports?.some(same) ? "The port faces a growth bay or another module · no straight approach"
+    : "No compatible surface port · mixed lanes and distribution unsupported";
+}
+
+function connect(row, source, sink, grid, budget, tier) {
+  const result = { ...row, required: Math.ceil(row.requested / tier.rate), routes: [], nominal: 0, connected: 0,
+    limited: false, blocked: false };
   function finish(reason) {
     result.unmet = Math.max(0, row.requested - result.connected);
     result.reason = result.unmet > EPS ? reason : "";
     return result;
   }
-  if (!sources || !sinks) return finish("External or unplaced endpoint · no district port");
+  if (!source || !sink) return finish("External or unplaced endpoint · no district port");
   if (!row.allocated) return finish("Insufficient allocated supply");
+  const sources = source.ports, sinks = sink.ports;
   const available = (p) => !p.used && p.item === row.item && p.strip.every((t) => grid.free(t, p.site));
   const outputs = sources.filter((p) => p.kind === "out" && available(p));
   const inputs = sinks.filter((p) => p.kind === "in" && available(p));
-  if (!outputs.length || !inputs.length)
-    return finish("No free compatible surface port · shared lanes and distribution unsupported");
+  if (!outputs.length || !inputs.length) {
+    const [end, list, kind] = outputs.length ? [sink, sinks, "in"] : [source, sources, "out"];
+    const fed = list.some((p) => p.used && p.kind === kind && p.item === row.item);
+    return finish(fed ? NEEDS_MERGE : apart(end.site, kind, row.item));
+  }
   const pairs = outputs.flatMap((a) => inputs.map((b) => ({ a, b, length: distance(a, b) })));
   pairs.sort((a, b) => a.length - b.length);
   let failure;
   for (const { a, b } of pairs) {
     if (!available(a) || !available(b)) continue;
-    if (budget.left <= 0) return finish("Search limit reached");
-    const { path, reason } = findPath(a, b, grid, budget);
+    const { path, reason, limited } = findPath(a, b, grid, budget, tier);
     if (!path) {
-      failure = reason;
+      if (!result.limited) failure = reason;      // an unfinished search outranks a proven dead end
+      result.limited ||= Boolean(limited);
+      result.blocked = true;
       continue;
     }
-    const planned = Math.min(row.allocated - result.connected, tier, a.capacity, b.capacity);
-    grid.accept(path);
+    const planned = Math.min(row.allocated - result.connected, tier.rate, a.capacity, b.capacity);
+    grid.accept(path, tier);
     a.used = b.used = true;
-    result.routes.push({ path, planned, tier });
-    result.nominal += tier;
+    const chains = [a, b].filter((p) => p.modules?.length > 1).map((p) => chainLoads(p, planned));
+    // Entities are path.length. The run also covers the tiles between underground ends.
+    const length = path.reduce((n, t, i) => n + (i ? distance(path[i - 1], t) : 1), 0);
+    result.routes.push({ path, planned, tier: tier.rate, chains, length,
+      undergrounds: path.filter((t) => t.type === "input").length });
+    result.nominal += tier.rate;
     result.connected += planned;
     if (result.connected >= row.allocated - EPS) return finish("Insufficient allocated supply");
   }
-  return finish(failure ?? "Port limit · additional ports, splitter or merge required");
+  const lane = [[sink, "in"], [source, "out"]].find(([end, kind]) =>
+    end.site.layout?.separate?.some((r) => r.kind === kind && r.items.includes(row.item)));
+  return finish(failure ?? (lane ? apart(lane[0].site, lane[1], row.item) : NEEDS_MERGE));
 }
 
-export function routeBelts(plan, map, options, tier) {
-  const start = performance.now();
+const LIMITS = { total: 240000, each: 60000, orders: 6 };
+const sum = (rows, value) => rows.reduce((n, row) => n + value(row), 0);
+
+/**
+ * Accepted paths block later ones, so try a few fixed link orders and keep the best whole result:
+ * most connected throughput, then fewest entities, then the earlier order. Fixed orders are the
+ * engine's, its reverse and the largest links first. After each, links that found no path move to
+ * the front for a retry. Links waiting for a merge stay put, since no order helps them.
+ * One search budget covers every order.
+ */
+export function routeBelts(plan, map, options, tier, limits = {}) {
+  const start = performance.now(), { total, each, orders } = { ...LIMITS, ...limits };
   const sites = plan.placements.filter((p) => p.status === "placed");
-  const grid = occupancy(map, sites, options), budget = { left: 120000 };
-  const endpoints = new Map(sites.map((s) => [s.id, ports(s, plan.districts.policy.belt)]));
-  const rows = connections(plan).map((row) =>
-    connect(row, endpoints.get(row.from), endpoints.get(row.to), grid, budget, tier));
-  const routes = rows.flatMap((row) => row.routes);
-  return { rows, routes, count: routes.reduce((n, r) => n + r.path.length, 0), ms: performance.now() - start };
+  const grid = occupancy(map, sites, options), budget = { left: total, each };
+  const endpoints = new Map(sites.map((site) => [site.id, { site, ports: ports(site, plan.districts.policy.belt) }]));
+  const links = connections(plan), tried = new Set();
+  let best;
+  function attempt(order) {
+    const id = order.join();
+    if (tried.has(id) || tried.size >= orders || (best && budget.left <= 0)) return;
+    tried.add(id);
+    grid.reset();
+    for (const end of endpoints.values()) for (const p of end.ports) p.used = false;
+    const rows = [];
+    for (const i of order)
+      rows[i] = connect(links[i], endpoints.get(links[i].from), endpoints.get(links[i].to), grid, budget, tier);
+    const routes = rows.flatMap((row) => row.routes);
+    const result = { rows, routes, connected: sum(rows, (r) => r.connected), count: sum(routes, (r) => r.path.length) };
+    if (!best || result.connected > best.connected + EPS ||
+        (result.connected > best.connected - EPS && result.count < best.count)) best = result;
+    const front = order.filter((i) => rows[i].blocked);
+    attempt([...front, ...order.filter((i) => !front.includes(i))]);
+  }
+  const engine = links.map((_, i) => i);
+  attempt(engine);
+  attempt(engine.toReversed());
+  attempt(engine.toSorted((a, b) => links[b].allocated - links[a].allocated));
+  return { ...best, ms: performance.now() - start,
+    search: { orders: tried.size, visited: total - budget.left,
+      limited: budget.left <= 0 || best.rows.some((r) => r.limited) } };
+}
+
+/** What routing reads, without the entity lists, for a cheap copy into the worker. */
+export function routeJob({ placements, districts, production }, { terrain, resources, structures }, options, tier) {
+  return { map: { terrain, resources, structures }, options, tier, plan: { districts, production,
+    placements: placements.map(({ layout, ...p }) => ({ ...p, layout: layout && { ports: layout.ports, separate: layout.separate } })) } };
 }
 
 // Accepted plans are immutable snapshots, including moves, rotations and history replay.

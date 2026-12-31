@@ -52,23 +52,47 @@ async function verify(browser) {
     assert.equal(ref.targets["electronic-circuit"].requested, "900");
     await page.click("#focus-plan");
     await button("Generate Belt Routes");
+    await page.waitForSelector("#belt-report article");
     const report = page.locator("#belt-report");
     const rows = await report.locator(":scope > article").allInnerTexts();
-    console.log(await report.locator("p").first().innerText(), rows);
-    assert.ok(rows.some((r) => /plate-\d+ → electronic-circuit-1/.test(r) && /Connected [1-9]/.test(r)));
-    assert.ok(rows.some((r) => /Connected 0/.test(r) && /port|limit|path/i.test(r)));
+    console.log(await report.locator("p").allInnerTexts(), rows);
+    const connected = (row) => Number(row.match(/Connected ([\d,.]+)/)[1].replace(",", ""));
+    assert.equal(rows.reduce((n, r) => n + connected(r), 0), 1800);
+    assert.ok(rows.some((r) => /1 underground pair/.test(r)));
+    assert.ok(rows.some((r) => /270\/270, 270\/270, 270\/270, 90\/270, 0\/270 · busiest belt 900 of 900/.test(r)));
+    assert.ok(rows.some((r) => connected(r) === 0 && /unmet 450/.test(r) && /merge/.test(r)));
     await shot("belt-routes");
+    // Zoom at the tunnel, where the copper route passes under the iron route.
+    const tunnel = { x: -33.5, y: -36.5 }, area = await page.locator("#map").boundingBox();
+    await page.click("#fit");
+    const fit = Math.min((area.width - 48) / 384, (area.height - 48) / 256);
+    await page.mouse.move(area.x + area.width / 2 + tunnel.x * fit, area.y + area.height / 2 + tunnel.y * fit);
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(300);
+    await shot("belt-crossing");
     await button("Districts · " + ref.instances.length);
     await page.click('[data-id="electronic-circuit-1"]');
     await button("Zoom to district");
-    await page.locator("#belt-report .failure").first().scrollIntoViewIfNeeded();
-    await shot("belt-failure");
+    await shot("belt-bridges");
+    assert.deepEqual(await page.locator("#belt-tier option").allInnerTexts(),
+      ["Basic · 900/min", "Fast · 1,800/min", "Express · 2,700/min"]);
     await page.uncheck("#show-belts");
     await page.check("#show-belts");
-    await page.selectOption("#belt-tier", "1800");
+    await page.selectOption("#belt-tier", "Fast");
     assert.equal(await report.innerText(), "");
     await button("Generate Belt Routes");
+    await page.waitForSelector("#belt-report article");
     await field("targets.0", 2700);
+    assert.equal(await report.innerText(), "");
+    // An edit while routing runs drops the unfinished job.
+    await field("targets.0", 1800);
+    await page.evaluate(() => {
+      document.getElementById("generate-belts").click();
+      const input = document.querySelector('[data-field="targets.0"]');
+      input.value = "2700";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.waitForTimeout(500);
     assert.equal(await report.innerText(), "");
     assert.deepEqual(errors, []);
     return;

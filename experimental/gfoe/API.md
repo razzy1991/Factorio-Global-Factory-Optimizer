@@ -373,12 +373,17 @@ planned. These loads never change capacity or achievable output, and they do not
 
 For these sites, `layout.ports` and `layout.repeat_offset` use the gallery shapes
 in local unturned coordinates including access. Rotate the entire preview once.
+Where repeated modules line up, belts with `bridge:true` in `layout.entities` fill the
+gaps and the chain has one port at its open end. `modules` on each port lists the built
+modules behind it in flow order, counted from 0. The last one uses `last_utilization`.
+`layout.separate` lists lanes left apart as `{kind, items, reason}`. These keep a port
+per module. Reserved bays are never bridged.
 Missing matches retain the estimate and report `gaps.missing_layouts`.
 
 The validated index-0 plate bank also supplies `layout.ports`. Its belt input
 at [4, 10.5] and output at [4, 9.5] face west before rotation. Each lists
 the corresponding district flow items. The GUI reads `districts.links` and
-`districts.policy.belt` for [surface routing](../gui/README.md#belt-routing-v01).
+`districts.policy.belt` for [belt routing](../gui/README.md#belt-routing-v02a).
 Route proposals stay in the browser. The plan response and save format carry no routes.
 
 **Readiness.** `construction-ready` is the pinned plate bank that passed the geometry,
@@ -399,7 +404,9 @@ with 1/30 standby drain. Nothing is planned to supply them.
 
 HTTP 200 with what a target picker needs. `products` (category, ingredients, amount,
 seconds), `raw`, `machines` by category, request `defaults`, `layouts` (id, product,
-rate, machine, machines, core size) and `limits` (machines, districts).
+rate, machine, machines, core size), `limits` (machines, districts) and `belts`
+(belt name to items/min, every transport belt in the loaded game data, or only the
+ordinary belt with the built-in tables).
 
 ## GET /api/layout-references
 

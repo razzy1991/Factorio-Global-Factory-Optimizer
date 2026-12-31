@@ -6,8 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Belt routing v0.1 | Codex | Review | codex/belt-routing-v01 | GUI routing, checked bank ports, tests, docs | Baseline `1521472` including #29. Code `3d4a1b7`, 383 passed, 14 private skips. [Synthetic replay](experimental/gui/README.md#belt-routing-v01). Harry reviews [draft #36](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/36). Stop here. |
-| RC5 plan with exported data | Claude Code | Review | claude/snapshot-planning-v01 | experimental/gfoe (planner, layouts, API and tests), districts/adapter.py, Start-GFOE.ps1, gui/src/{identity,schema}.mjs, tests.yml, their docs, this row and the MASTER.md handoff | Baseline `1521472` (merged #34). Built-in tables stay the default. Harry reviews [draft #35](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/35). Last approved Rate Calculator milestone. Stop here. |
+| Belt routing v0.2a | Claude Code | Review | codex/belt-routing-v02a | GUI routing (belts, belt-grid, belt-worker, belt-view, app, renderer, schema), module bridges in experimental/gfoe layouts, belt list in the catalog API, tests, their docs | Baseline `01913f6` (merged #36). Code `83b2a39`. Reference connects 1,800 of 2,250/min. [Results and limits](experimental/gui/README.md#belt-routing-v02a). Harry reviews [draft #37](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/37). Splitters and merging are v0.2b and need separate approval. Stop here. |
 
 ### Graphical Preview 0.1 backend coordination
 

@@ -3,6 +3,7 @@ import json
 import random
 import unittest
 from collections import Counter, defaultdict
+from dataclasses import replace
 from fractions import Fraction
 from unittest.mock import patch
 
@@ -13,7 +14,7 @@ from .engine_fixtures import FOLDER, build
 from .engineering.cases import COPPER, IRON, fixture
 from .integrate import HERE
 from .preview_map import extent, masks, normalize
-from .recipes import RECIPES
+from .recipes import BUILT_IN, RECIPES
 from .spatial import PlacementError
 
 REFERENCE = {"iron-plate": 1800, "electronic-circuit": 900}
@@ -475,6 +476,10 @@ class ContractTests(unittest.TestCase):
         self.assertEqual((status, body), (200, catalog()))
         self.assertEqual(body["products"].keys(), RECIPES.keys())
         self.assertEqual(body["defaults"]["machines"]["smelting"], "stone-furnace")
+        self.assertEqual(body["belts"], {"transport-belt": 900})
+        listed = {"transport-belt": 900, "turbo-transport-belt": 3600, "odd-transport-belt": Fraction(1801, 2)}
+        belts = catalog(replace(BUILT_IN, belts=listed))["belts"]
+        self.assertEqual(json.loads(json.dumps(belts)), dict(listed, **{"odd-transport-belt": 900.5}))
         self.assertEqual({l["product"]: l["rate"] for l in body["layouts"]},
                          {"iron-plate": 900, "copper-plate": 900, "steel-plate": 180})
 

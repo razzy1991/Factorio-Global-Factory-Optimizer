@@ -5,35 +5,66 @@ export const steps = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 export const key = ({ x, y }) => x + "," + y;
 export const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
+const span = (a, b) => a.y === b.y ? { row: true, line: a.y, lo: Math.min(a.x, b.x), hi: Math.max(a.x, b.x) }
+  : { row: false, line: a.x, lo: Math.min(a.y, b.y), hi: Math.max(a.y, b.y) };
+const touches = (a, b) => a.row === b.row && a.line === b.line && a.lo <= b.hi && b.lo <= a.hi;
+
 export function occupancy(map, sites, options = {}) {
   // Mirror preview_map.masks, including protection beyond structure hitboxes.
-  const mask = new SparseRaster(), taken = new Set();
-  function paint(r, value, pad = 0) {
-    mask.fill(r.x - pad, r.y - pad, r.width + 2 * pad, r.height + 2 * pad, value);
+  // `mask` holds free surface tiles. `below` differs only under existing plain belts, which a tunnel may pass.
+  const mask = new SparseRaster(), below = new SparseRaster(), taken = new Set(), ends = [];
+  let pairs = [];
+  function paint(r, value, pad = 0, rasters = [mask, below]) {
+    for (const raster of rasters) raster.fill(r.x - pad, r.y - pad, r.width + 2 * pad, r.height + 2 * pad, value);
   }
   for (const r of map.terrain) if (r.kind === "generated") paint(r, 1);
   for (const r of map.terrain) {
     if (r.kind === "water" || (r.kind === "cliff" && !options.allow_cliff_removal)) paint(r, 0);
   }
-  for (const r of map.resources) mask.fill(r.x, r.y, 1, 1, 0);
+  for (const r of map.resources) paint({ x: r.x, y: r.y, width: 1, height: 1 }, 0);
   for (const r of map.structures) {
     const rail = r.kind === "rails" || (r.kind === "entity_ghosts" && r.name.includes("rail"));
-    paint(r, 0, rail ? 6 : r.kind === "enemy_spawners" ? 8 : r.kind === "reserved" ? 0 : 1);
+    const entity = r.kind === "structures" || r.kind === "entity_ghosts";
+    paint(r, 0, rail ? 6 : r.kind === "enemy_spawners" ? 8 : r.kind === "reserved" ? 0 : 1,
+      entity && r.name.endsWith("transport-belt") ? [mask] : undefined);
+    if (entity && r.name.endsWith("underground-belt")) ends.push(r);      // direction and partner are unknown
   }
   for (const r of options.reserved ?? []) paint(r, 0);
+  const built = new SparseRaster();
+  for (const r of sites) built.fill(r.x, r.y, r.width, r.height, 1);
   const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.width && p.y < r.y + r.height;
+  const outside = (p, owner) => !built.get(p.x, p.y) || Boolean(owner) && !sites.some((r) => r !== owner && inside(p, r));
   return {
-    free(p, owner) {
-      return mask.get(p.x, p.y) === 1 && !taken.has(key(p)) &&
-        !sites.some((r) => r !== owner && inside(p, r));
+    free: (p, owner) => mask.get(p.x, p.y) === 1 && !taken.has(key(p)) && outside(p, owner),
+    /** A tunnel may pass here. Only belts are ignored, proposed or existing. */
+    under: (p) => below.get(p.x, p.y) === 1 && outside(p),
+    /** Same-tier ends pair with the nearest one on their line, so two spans may never touch. */
+    pairFree(a, b, tier) {
+      const s = span(a, b);
+      if (pairs.some((q) => q.name === tier.underground && touches(q, s))) return false;
+      // Existing ends on both sides, near enough to be one pair, would be cut off from each other.
+      const on = ends.filter((e) => e.name === tier.underground && (s.row ? e.y : e.x) === s.line).map((e) => s.row ? e.x : e.y);
+      const before = Math.max(...on.filter((n) => n < s.lo)), after = Math.min(...on.filter((n) => n > s.hi));
+      return !(after - before - 1 <= tier.reach);
     },
-    accept(path) { for (const tile of path) taken.add(key(tile)); },
+    accept(path, tier) {
+      path.forEach((tile, i) => {
+        taken.add(key(tile));
+        if (tile.type === "input") pairs.push({ ...span(tile, path[i + 1]), name: tier.underground });
+      });
+    },
+    reset() { taken.clear(); pairs = []; },
   };
 }
 
 // Stable binary min-heap. Prefer progress towards the goal on equal scores.
 function before(a, b) {
   return a.f < b.f || (a.f === b.f && (a.g > b.g || (a.g === b.g && a.order < b.order)));
+}
+
+function passed(p, { x, y }) {
+  for (let q = p; q; q = q.prev) if (q.x === x && q.y === y) return true;
+  return false;
 }
 
 function push(heap, node) {
@@ -61,36 +92,54 @@ function pop(heap) {
   return first;
 }
 
+// A pair must save more than this, so a tunnel is used only where the surface costs over four more tiles.
+const PAIR = 40;
+
 // Each endpoint supplies its outward direction and a straight access strip,
 // ordered from the module to (but excluding) the first exterior tile.
-export function findPath(start, end, grid, budget) {
+// Moves are one surface tile, or an underground pair when `tier` is given.
+// An entrance is fed from behind and an exit runs straight on.
+export function findPath(start, end, grid, budget, tier) {
   if (!grid.free(start) || !grid.free(end))
     return { reason: "Port approach blocked · crossing or alternate port needed" };
   const heap = [], best = new Map();
   let order = 0;
-  function visit(x, y, dir, g, prev) {
-    const id = x + "," + y + "," + dir;
-    if (best.has(id) && best.get(id) <= g) return;
-    const p = { x, y, dir, g, prev, id, order: order++ };
-    if (!grid.free(p)) return;
+  // An exit keeps its entrance as `prev`.
+  function visit(x, y, dir, g, prev, exit = false) {
+    const id = x + "," + y + "," + dir + (exit ? "e" : "");
+    if (best.has(id) && best.get(id) <= g) return false;
+    const p = { x, y, dir, g, prev, id, exit, order: order++ };
+    if (!grid.free(p)) return false;
+    const own = exit && span(prev, p);
+    for (let q = prev; q; q = q.prev) {
+      if (q.x === x && q.y === y) return false;      // never through its own belts
+      if (own && q.exit && touches(own, span(q.prev, q))) return false;
+    }
+    if (exit && !grid.pairFree(prev, p, tier)) return false;
     best.set(id, g);
     // Weighted A* (1.2) trades optimality for progress within the search cap.
     p.f = g + 12 * distance(p, end);
     push(heap, p);
+    return true;
   }
   visit(start.x, start.y, start.dir, 0, null);
-  let limit = 24000;
+  let limit = budget.each ?? Infinity;
   while (heap.length) {
-    if (!limit-- || budget.left <= 0) return { reason: "Search limit reached" };
+    if (!limit-- || budget.left <= 0) return { limited: true, reason: "Search limit reached · a path may still exist" };
     budget.left--;
     const p = pop(heap);
     if (best.get(p.id) !== p.g) continue;
-    if (!distance(p, end) && p.dir !== end.dir) {
+    if (!distance(p, end)) {
+      // Running through the goal from its module can never end there. An exit cannot turn into it.
+      if (p.dir === end.dir || (p.exit && p.dir !== (end.dir + 2) % 4)) continue;
       const middle = [];
-      for (let q = p; q; q = q.prev) middle.push({ x: q.x, y: q.y });
+      for (let q = p, input = false; q; q = q.prev) {
+        middle.push({ x: q.x, y: q.y, dir: q.dir, type: q.exit ? "output" : input ? "input" : undefined });
+        input = q.exit;
+      }
       const tiles = [...start.strip, ...middle.reverse(), ...end.strip.slice().reverse()];
-      if (new Set(tiles.map(key)).size !== tiles.length) return { reason: "Path would overlap itself" };
-      const path = tiles.map(({ x, y }, i) => {
+      const path = tiles.map(({ x, y, dir: along, type }, i) => {
+        if (type) return { x, y, direction: along * 4, type };
         const next = tiles[i + 1];
         const dir = next ? steps.findIndex(([dx, dy]) => x + dx === next.x && y + dy === next.y)
           : (end.dir + 2) % 4;
@@ -98,10 +147,18 @@ export function findPath(start, end, grid, budget) {
       });
       return { path };
     }
-    for (const turn of [0, 1, 3]) {
+    for (const turn of p.exit ? [0] : [0, 1, 3]) {
       const dir = (p.dir + turn) % 4, [dx, dy] = steps[dir];
       visit(p.x + dx, p.y + dy, dir, p.g + (turn ? 14 : 10), p);
     }
+    // Tunnel only where the surface ahead is taken. Entering earlier never reaches further.
+    const [dx, dy] = steps[p.dir], ahead = (n) => ({ x: p.x + n * dx, y: p.y + n * dy });
+    if (!tier || p.exit || (grid.free(ahead(1)) && !passed(p, ahead(1)))) continue;
+    for (let n = 1; n <= tier.reach && grid.under(ahead(n)); n++) {
+      const { x, y } = ahead(n + 1);
+      // Surface at the first exit that can run on. Longer spans reach nothing more.
+      if (visit(x, y, p.dir, p.g + 10 * (n + 1) + PAIR, p, true) && grid.free(ahead(n + 2))) break;
+    }
   }
-  return { reason: "No surface path · blocked or crossing required" };
+  return { reason: "No path · blocked on the surface and underground" };
 }

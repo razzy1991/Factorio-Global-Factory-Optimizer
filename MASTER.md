@@ -1,14 +1,25 @@
 ﻿# GFOE - Current handoff
 
-## Current · Belt routing v0.1 in review
+## Current · Belt routing v0.2a in review
 
-[Draft PR #36](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/36) from `1521472` including merged #29. Code checked at `3d4a1b7`. [Replay and assumptions](experimental/gui/README.md#belt-routing-v01).
+[Draft PR #37](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/37) from `01913f6` (merged #36). Code checked at `83b2a39`. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v02a).
 
-- Chrome 159, synthetic 1,800 iron plates and 900 circuits/min net. [One 127-tile route](experimental/gui/screenshots/belt-routes.png) in 4.2 ms. One exposed module connects 270 copper plates/min on a nominal 900/min belt. Across three internal links, 1,080 copper and 900 iron plates/min remain unmet. [The second copper bank lacks a free input and the iron approach is blocked](experimental/gui/screenshots/belt-failure.png).
+- Reference target met. 1,800 of 2,250/min connect (iron 900, copper 900), up from 270. The other 450 copper is reported as needing a merge. [Two routes](experimental/gui/screenshots/belt-routes.png), [one tunnel](experimental/gui/screenshots/belt-crossing.png), [24 bridge belts](experimental/gui/screenshots/belt-bridges.png). No constraint was relaxed.
+- By step: joined modules 900, route order 1,800 with 438 belts, tunnels 1,800 with 309. The v0.1 cap of 24,000 steps per search was too low for the surface-only result. It is now 60,000, and 240,000 for a whole proposal.
+- Routing takes 21 ms on the reference and about 0.5 s on an 85-district synthetic map, where it hits the search limit and says so. It runs in a worker, and the longest frame there was 7.1 ms.
+- Passed 171 GUI tests, 289 Python tests (11 skipped, 9 of them for a missing jsonschema) and, in a separate Python that has it, all 24 game-data and catalog tests. All ran on Harry's PC with the pinned bank catalog and private maps. The three live Chrome checks passed on synthetic maps. The default and `--spatial` checks timed out once while a stress test ran beside them, then passed alone.
+- A seeded stress run outside the repo routed about 49,000 random maps and found no broken pairing, overlap or protected tile.
+- No splitters, merging, route export or in-game check. Nothing here shows sustained delivery.
+
+Stop for Harry's review. v0.2b needs separate approval.
+
+## Previous checkpoint · Belt routing v0.1 (merged #36)
+
+[Draft PR #36](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/36) from `1521472` including merged #29. Code checked at `3d4a1b7`. [Comparison](experimental/gui/README.md#results-against-v01).
+
+- Chrome 159, synthetic 1,800 iron plates and 900 circuits/min net. One 127-tile route in 4.2 ms. One exposed module connects 270 copper plates/min on a nominal 900/min belt. Across three internal links, 1,080 copper and 900 iron plates/min remain unmet. [The second copper bank lacks a free input and the iron approach is blocked](experimental/gui/screenshots/belt-failure.png).
 - Clean archive with pinned bank catalog. Passed 206 planner/district, 24 game-data/catalog, 8 Windows launcher and 145 GUI tests. Skipped 14 private-map tests. The targeted live check used ports 8865/8866 because another workspace used the defaults.
 - Bounded, ordered surface proposals only. No splitting, merging, underground crossing, route export or in-game verification. The existing production result is independent of connected throughput.
-
-Stop for Harry’s review. Use a fresh session only after approval of another milestone.
 
 ## Previous checkpoint · Spatial production layout integration (3B.2 merged)
 

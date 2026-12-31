@@ -110,6 +110,7 @@ export function validateCatalog(data) {
     defaults: (v, f) => fields(v, f, { target_basis: basis, machines: object, headroom: exact }),
     products: (v, f) => record(v, f, (r, k) => fields(r, k, { category: string, ingredients: object })),
     limits: (v, f) => fields(v, f, { machines: size, districts: size }),
+    belts: (v, f) => v === undefined || record(v, f, (n, k) => { if (!(number(n, k), n > 0)) fail(k, "expected a positive rate"); }),
   });
   if (!Object.keys(data.products).length) fail("products", "cannot be empty");
   for (const category of ["crafting", "smelting"])
@@ -231,7 +232,13 @@ export function validatePlan(data) {
         const [x, y] = port.position, [dx, dy] = port.normal;
         if (![x, y].every(Number.isFinite) || ![dx, dy].every(Number.isInteger) || Math.abs(dx) + Math.abs(dy) !== 1 ||
             x < 1 || y < 1 || x > w - 1 || y > h - 1) fail(k, "invalid port or access");
+        if (port.modules === undefined) return;
+        each(port.modules, k + ".modules", count);
+        if (!port.modules.length || new Set(port.modules).size !== port.modules.length ||
+            port.modules.some((m) => m >= (p.schematic?.repeats ?? 1))) fail(k + ".modules", "expected distinct built modules");
       });
+      if (p.layout.separate) each(p.layout.separate, `${f}.separate`, (row, k) =>
+        fields(row, k, { kind: (v, key) => oneOf(v, ["in", "out"], key), items: strings, reason: string }));
       each(p.layout.entities, f, (e, k) => {
         fields(e, k, { name: string, x: number, y: number, direction: (v, key) => oneOf(v, [0, 4, 8, 12], key) });
         if (e.x < 0 || e.y < 0 || e.x >= w || e.y >= h) fail(k, "outside district");

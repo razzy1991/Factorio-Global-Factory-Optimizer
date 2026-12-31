@@ -6,6 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
+| Blueprint annotations | Codex | Working | codex/blueprint-annotations | experimental/gfoe/ | From `e11edbc`. Add local annotations and opt-in production layouts for electric smelting and advanced circuits. |
 
 ### Graphical Preview 0.1 backend coordination
 

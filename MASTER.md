@@ -229,7 +229,7 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 ## Separate checkpoint · RC3 belt equivalents and port loads (Review)
 
-Branch `claude/port-loads-v01`, stacked on #32. [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+[Draft PR #33](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/33), stacked on #32. [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
 
 - `recipes.BELT` derives 900/min from the ordinary belt's speed, and the engine passes it to the district policy. A test keeps the policy default and research `LINE` equal to it.
 - Matched schematics gain `schematic.ports_required`, and the inspector shows it as **Belt load per port**. Loads are requirements. They never change capacity or achievable output.

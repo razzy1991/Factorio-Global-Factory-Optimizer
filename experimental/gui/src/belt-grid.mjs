@@ -12,7 +12,7 @@ const touches = (a, b) => a.row === b.row && a.line === b.line && a.lo <= b.hi &
 export function occupancy(map, sites, options = {}) {
   // Mirror preview_map.masks, including protection beyond structure hitboxes.
   // `mask` holds free surface tiles. `below` differs only under existing plain belts, which a tunnel may pass.
-  const mask = new SparseRaster(), below = new SparseRaster(), taken = new Set(), ends = [];
+  const mask = new SparseRaster(), below = new SparseRaster(), taken = new Set(), exits = new Set(), ends = [];
   let pairs = [];
   function paint(r, value, pad = 0, rasters = [mask, below]) {
     for (const raster of rasters) raster.fill(r.x - pad, r.y - pad, r.width + 2 * pad, r.height + 2 * pad, value);
@@ -35,7 +35,7 @@ export function occupancy(map, sites, options = {}) {
   const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.width && p.y < r.y + r.height;
   const outside = (p, owner) => !built.get(p.x, p.y) || Boolean(owner) && !sites.some((r) => r !== owner && inside(p, r));
   return {
-    free: (p, owner) => mask.get(p.x, p.y) === 1 && !taken.has(key(p)) && outside(p, owner),
+    free: (p, owner) => mask.get(p.x, p.y) === 1 && !taken.has(key(p)) && !exits.has(key(p)) && outside(p, owner),
     /** A tunnel may pass here. Only belts are ignored, proposed or existing. */
     under: (p) => below.get(p.x, p.y) === 1 && outside(p),
     /** Same-tier ends pair with the nearest one on their line, so two spans may never touch. */
@@ -60,7 +60,11 @@ export function occupancy(map, sites, options = {}) {
       taken.add(key(side));
       taken.add(key(ahead));
     },
-    reset() { taken.clear(); pairs = []; },
+    /** Keep the first tile outside a port clear until `open` gives it to the port's own route. Tunnels may pass. */
+    hold: (ports) => ports.forEach((p) => exits.add(key(p))),
+    /** Returns the ports whose exits were held. */
+    open: (ports) => ports.filter((p) => exits.delete(key(p))),
+    reset() { taken.clear(); exits.clear(); pairs = []; },
   };
 }
 

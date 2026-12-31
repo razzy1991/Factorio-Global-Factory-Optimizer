@@ -175,11 +175,13 @@ function connect(row, source, sink, grid, budget, tier) {
   function attempt(a, b, goals) {
     if (a.feeds.length || left() <= EPS || room(b) <= EPS) return;
     // Each belt leaving a port needs its strip clear. A merging belt needs only the source's.
-    const clear = [a, ...goals ? [] : [b]].every((p) => p.strip.every((t) => grid.free(t, p.site)));
+    const own = [a, ...goals ? [] : [b]], held = grid.open(own);
+    const clear = own.every((p) => p.strip.every((t) => grid.free(t, p.site)));
     const found = !clear ? { reason: "Port approach blocked · crossing or alternate port needed" }
       : goals && !goals.length ? { reason: "No room for a splitter · the shared belt has no straight stretch with free ground beside it" }
       : findPath(a, goals ?? b, grid, budget, tier);
     if (!found.path) {
+      grid.hold(held);
       const kind = found.limited ? "search" : "geometry";      // an unfinished search outranks a proven dead end
       if (failure?.kind !== "search") failure = { kind, reason: goals?.length ? `${found.reason} to a splitter on the shared belt` : found.reason };
       result.limited ||= Boolean(found.limited);
@@ -264,13 +266,18 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
   const grid = occupancy(map, sites, options), budget = { left: total, each };
   const endpoints = new Map(sites.map((site) => [site.id, { site, ports: ports(site, plan.districts.policy.belt, tier) }]));
   const links = connections(plan), tried = new Set();
+  // Ore entries and target outputs too, so routes leave room for the belts they will need.
+  const linked = new Set(links.flatMap(({ item, from, to }) => [flowKey(from, item), flowKey(to, item)]));
   let best;
   function attempt(order) {
     const id = order.join();
     if (tried.has(id) || tried.size >= orders || (best && budget.left <= 0)) return;
     tried.add(id);
     grid.reset();
-    for (const end of endpoints.values()) for (const p of end.ports) Object.assign(p, { load: 0, feeds: [] });
+    for (const end of endpoints.values()) for (const p of end.ports) {
+      Object.assign(p, { load: 0, feeds: [] });
+      if (linked.has(flowKey(p.site.id, p.item))) grid.hold([p]);
+    }
     const rows = [];
     for (const i of order)
       rows[i] = connect(links[i], endpoints.get(links[i].from), endpoints.get(links[i].to), grid, budget, tier);

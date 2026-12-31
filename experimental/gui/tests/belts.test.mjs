@@ -473,17 +473,25 @@ function network(...links) {
 const open = (x, y, width, height, ...blocks) =>
   ({ terrain: [rect(x, y, width, height), ...blocks], resources: [], structures: [] });
 
-test("a link whose approach was taken succeeds after a retry in another order", () => {
-  // The first link runs straight across the second one's only exit.
+test("a link keeps its only exit clear of a route that is laid first", () => {
+  // The first link would run straight across the second one's exit.
   const plan = network({ from: [0, 0, 1, 0], to: [30, 0, -1, 0] }, { from: [15, 0, 0, 1], to: [15, 20, 0, -1] });
-  const map = open(-20, -20, 70, 60);
-  const once = routeBelts(plan, map, {}, basic, { orders: 1 });
+  const { rows } = routeBelts(plan, open(-20, -20, 70, 60), {}, basic, { orders: 1 });
+  assert.deepEqual(rows.map((r) => [r.connected, r.reason]), [[900, ""], [900, ""]]);
+  assert.ok(!rows[0].routes[0].path.some((t) => key(t) === "15,0"));
+});
+
+test("a link that was cut off succeeds after a retry in another order", () => {
+  // The first link runs across the only way on from the second one's exit. Surface belts only.
+  const plan = network({ from: [0, 0, 1, 0], to: [30, 0, -1, 0] }, { from: [15, -1, 0, 1], to: [15, 20, 0, -1] });
+  const map = open(-20, -20, 70, 60, rect(14, -1, 1, 1, "water"), rect(16, -1, 1, 1, "water")), surface = { ...basic, reach: 0 };
+  const once = routeBelts(plan, map, {}, surface, { orders: 1 });
   assert.deepEqual(once.rows.map((r) => r.connected), [900, 0]);
-  assert.match(once.rows[1].reason, /approach blocked/);
-  const { rows, search } = routeBelts(plan, map, {}, basic);
+  assert.match(once.rows[1].reason, /No path/);
+  const { rows, search } = routeBelts(plan, map, {}, surface);
   assert.deepEqual(rows.map((r) => [r.item, r.connected, r.reason]), [["item0", 900, ""], ["item1", 900, ""]]);
   assert.ok(search.orders > 1);
-  assert.deepEqual(routeBelts(plan, map, {}, basic).rows, rows);
+  assert.deepEqual(routeBelts(plan, map, {}, surface).rows, rows);
 });
 
 test("at equal throughput the order with fewest entities wins", () => {

@@ -1,47 +1,66 @@
 // Drawing and wording for route proposals. No routing decisions here.
-const SURFACE = "#70efb4", ENTRANCE = "#ffb454", EXIT = "#65d8ff", ARROW = "#12382f";
+import { beltColor } from "./entities.mjs";
+
+const ENTRANCE = "#f4efe2", EXIT = "#b9aef5", SPLITTER = "#ff9ff3", ARROW = "#1c1622";
 const fmt = (n) => Number(n.toFixed(3)).toLocaleString("en-US");
 const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 
-/** Surface tiles, tunnel ends in their own colors and a dashed line over each tunnel. */
-export function drawRoutes(ctx, routes, toScreen, scale) {
+/**
+ * The proposed entities with their real sizes, in tier colors. Tunnel ends are lighter and a dashed
+ * line covers each tunnel. A splitter is a framed block two tiles wide.
+ */
+export function drawRoutes(ctx, entities, toScreen, scale) {
   const size = Math.max(2, scale);
-  for (const { path } of routes) for (const [i, tile] of path.entries()) {
-    const { x, y } = toScreen(tile.x + .5, tile.y + .5);
-    ctx.fillStyle = tile.type === "input" ? ENTRANCE : tile.type === "output" ? EXIT : SURFACE;
-    ctx.fillRect(x - size / 2, y - size / 2, size, size);
-    if (tile.type === "input") {
-      const exit = toScreen(path[i + 1].x + .5, path[i + 1].y + .5);
+  for (const { name, x, y, direction, type, to } of entities) {
+    const at = toScreen(x, y), splitter = name.endsWith("splitter"), w = splitter ? 2 * size : size;
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    ctx.rotate(direction * Math.PI / 8);
+    ctx.fillStyle = splitter ? SPLITTER : type === "input" ? ENTRANCE : type === "output" ? EXIT : beltColor(name);
+    ctx.fillRect(-w / 2, -size / 2, w, size);
+    if (size >= 5) {
+      if (splitter || type) {
+        // The tier shows as a band. On a tunnel end it marks the side that goes underground.
+        ctx.fillStyle = beltColor(name);
+        ctx.fillRect(-.44 * w, (type === "input" ? -.46 : type === "output" ? .2 : -.18) * size, .88 * w, (splitter ? .36 : .26) * size);
+      }
+      ctx.fillStyle = ARROW;
+      for (const side of splitter ? [-.5, .5] : [0]) {
+        ctx.beginPath();
+        ctx.moveTo(side * size, -.36 * size);
+        ctx.lineTo((side + .3) * size, .22 * size);
+        ctx.lineTo((side - .3) * size, .22 * size);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    if (type === "input") {
+      const exit = toScreen(to.x, to.y);
       ctx.strokeStyle = ENTRANCE;
       ctx.lineWidth = Math.max(1, scale / 6);
       ctx.setLineDash([Math.max(2, scale / 3), Math.max(2, scale / 4)]);
       ctx.beginPath();
-      ctx.moveTo(x, y);
+      ctx.moveTo(at.x, at.y);
       ctx.lineTo(exit.x, exit.y);
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (size < 5) continue;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(tile.direction * Math.PI / 8);
-    ctx.fillStyle = ARROW;
-    // The mouth of a tunnel: a dark bar on the side that goes underground.
-    if (tile.type) ctx.fillRect(-.5 * size, (tile.type === "input" ? -.5 : .28) * size, size, .22 * size);
-    ctx.beginPath();
-    ctx.moveTo(0, -.36 * size);
-    ctx.lineTo(.3 * size, .22 * size);
-    ctx.lineTo(-.3 * size, .22 * size);
-    ctx.fill();
-    ctx.restore();
   }
 }
+
+const CAUSES = { belt: "belt capacity", "fixed-belt": "unchanged basic belts", module: "module capacity",
+  supply: "allocated supply", port: "port availability", geometry: "blocked ground", search: "search limit" };
+/** Unmet items/min by cause, largest first. */
+export const unmetText = (unmet) => Object.entries(unmet).sort((a, b) => b[1] - a[1])
+  .map(([kind, n]) => `${fmt(n)} ${CAUSES[kind] ?? kind}`).join(", ");
 
 export function routeText(routes) {
   if (!routes.length) return "No route";
   const list = (value) => routes.map((r) => value(r).toLocaleString("en-US")).join(" + ");
+  const splitters = routes.filter((r) => r.join).length;
   return `${list((r) => r.path.length)} belts · ${list((r) => r.length)} tiles · ` +
-    plural(routes.reduce((n, r) => n + r.undergrounds, 0), "underground pair");
+    plural(routes.reduce((n, r) => n + r.undergrounds, 0), "underground pair") +
+    (splitters ? " · " + plural(splitters, "splitter") : "");
 }
 
 export function chainText({ kind, limit, modules }) {

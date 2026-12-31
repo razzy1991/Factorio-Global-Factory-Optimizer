@@ -139,7 +139,7 @@ function referencesView(references, products) {
       ids.map((id) => el("option", { value: id, selected: id === match }, itemName(id)))), graphic);
 }
 
-function engineDistricts(plan, { selected, onSelect, decisions, references, map, planned }) {
+function engineDistricts(plan, { selected, onSelect, decisions, references, map, planned, beltTier }) {
   const active = plan.instances.find((i) => i.id === selected);
   const sites = new Map(plan.placements.map((p) => [p.id, p]));
   const dimensions = (i) => {
@@ -147,7 +147,7 @@ function engineDistricts(plan, { selected, onSelect, decisions, references, map,
     return (p.status === "placed" ? [p.width, p.height] : i.layout.size).join(" × ");
   };
   const detail = active && describePlan(plan).districts.find((d) => d.id === selected);
-  const match = detail?.schematic, loads = match ? portLoads(match) : [];
+  const match = detail?.schematic, loads = match ? portLoads(match, beltTier ? beltTier.rate / plan.districts.policy.belt : 1) : [];
   const fallback = plan.gaps.missing_layouts.find((g) => g.districts.includes(selected));
   return [
     active && [
@@ -165,7 +165,7 @@ function engineDistricts(plan, { selected, onSelect, decisions, references, map,
           el("h3", {}, "Belt load per port"),
           table(["Port", "Planned", "Full use", "Belt limit", ""], loads.map((p) =>
             [p.label, rate(p.planned), rate(p.full), rate(p.limit), el("span", { className: p.status === "Over the limit" ? "short" : "" }, p.status)])),
-          el("p", { className: "dim" }, "What the busiest module needs at each port. Delivery is not verified. Belts between modules are not planned."),
+          el("p", { className: "dim" }, "What the busiest module needs at each port" + (beltTier ? `, on ${beltTier.name.toLowerCase()} logistics belts` : "") + ". Delivery is not verified."),
         ] : []),
       ],
       referencesView(references, active.products),

@@ -1,4 +1,4 @@
-import { distance, findPath, occupancy, steps } from "./belt-grid.mjs";
+import { distance, findPath, mergePoints, occupancy, steps } from "./belt-grid.mjs";
 
 const EPS = 1e-7;
 // Tiles between underground ends. The game export has belt speeds but not this distance.
@@ -6,10 +6,21 @@ const TIERS = [["Basic", "", 4], ["Fast", "fast-", 6], ["Express", "express-", 8
 
 /** Route tiers with their items/min. `listed` holds belt rates from the loaded game data. */
 export function beltTiers(basic, listed = {}) {
-  return TIERS.map(([name, prefix, reach], i) => ({ name, reach, underground: prefix + "underground-belt",
+  return TIERS.map(([name, prefix, reach], i) => ({ name, reach,
+    belt: prefix + "transport-belt", underground: prefix + "underground-belt", splitter: prefix + "splitter",
     rate: i ? listed[prefix + "transport-belt"] ?? (name === "Turbo" ? 0 : basic * (i + 1)) : basic })).filter((t) => t.rate);
 }
-const NEEDS_MERGE = "Port limit · the entry is already fed, more needs a splitter or merge (v0.2b)";
+/** Logistics belts start at the fast tier. `policy.belt`, the planner's own unit, stays basic. */
+export const defaultTier = (tiers) => (tiers.find((t) => t.name === "Fast") ?? tiers[0]).name;
+
+/**
+ * A layout entity as built at the logistics tier. Lanes and bridges of matched schematic modules
+ * follow it. Checked banks and estimated rows keep the belts they came with.
+ */
+export const tierEntity = (site, entity, tier) => tier && site.schematic && entity.name === "transport-belt"
+  ? { ...entity, name: tier.belt } : entity;
+
+const sum = (rows, value) => rows.reduce((n, row) => n + value(row), 0);
 const flowKey = (id, item) => JSON.stringify([id, item]);
 const rate = (value) => {
   const [n, d = 1] = String(value).split("/");
@@ -48,18 +59,21 @@ export function connections(plan) {
 // Only straight approaches through the four-tile access margin. A chain of
 // joined modules has one port. A module left apart cannot borrow another's
 // belt or punch through a growth bay.
-export function ports(site, belt) {
+// `limit` is what the belt inside the district carries, `demand` what its modules use or make.
+// Belts inside schematic modules follow the logistics tier. All others stay at `belt`, the basic rate.
+export function ports(site, belt, tier) {
   const { layout, schematic } = site;
   const result = [];
   for (const port of layout?.ports ?? []) {
     if (port.medium !== "belt" || port.items?.length !== 1) continue;
     const { kind, items: [item] } = port;
     const load = schematic?.ports_required?.find((r) => r.kind === kind && r.item === item);
-    const limit = Math.min(belt, port.capacity ?? belt, load?.capacity ?? belt);
+    const tiered = Boolean(load), share = load ? load.capacity / belt : 1;
+    const limit = Math.min(tier.rate, port.capacity ?? Infinity, (tiered ? tier.rate : belt) * share);
     // Flow order, from the entry inward or from the far module to the exit.
     const modules = load && (port.modules ?? [0]).map((module) => ({ module,
       demand: load.planned * (module && module === schematic.repeats - 1 ? schematic.last_utilization : 1) }));
-    const capacity = Math.min(limit, modules ? modules.reduce((n, m) => n + m.demand, 0) : belt);
+    const demand = modules ? sum(modules, (m) => m.demand) : Infinity, capacity = Math.min(limit, demand);
     if (!(capacity > 0)) continue;
     let [u, v] = port.position, [dx, dy] = port.normal;
     if (site.orientation) {
@@ -75,7 +89,8 @@ export function ports(site, belt) {
       x += dx;
       y += dy;
     }
-    if (strip.length === 4) result.push({ site, item, kind, x, y, dir, strip, capacity, limit, modules });
+    if (strip.length === 4)
+      result.push({ site, item, kind, x, y, dir, strip, capacity, limit, demand, tiered, modules, load: 0, feeds: [] });
   }
   return result;
 }
@@ -91,78 +106,163 @@ function chainLoads({ site, item, kind, limit, modules }, rate) {
   }) };
 }
 
+const carries = (kind, item) => (p) => p.kind === kind && p.items?.length === 1 && p.items[0] === item;
+const separate = (site, kind, item) => site.layout?.separate?.find(carries(kind, item));
+
 /** Why a district has no usable port for this flow, or why its other modules cannot share one. */
 function apart(site, kind, item) {
-  const same = (p) => p.kind === kind && p.items?.length === 1 && p.items[0] === item;
-  const lane = site.layout?.separate?.find(same);
+  const same = carries(kind, item), lane = separate(site, kind, item);
   if (lane) return `Modules not joined · ${lane.reason}`;
   return site.layout?.ports?.some(same) ? "The port faces a growth bay or another module · no straight approach"
     : "No compatible surface port · mixed lanes and distribution unsupported";
 }
 
+const room = (p) => Math.max(0, p.capacity - p.load);
+const num = (n) => Number(n.toFixed(3)).toLocaleString("en-US");
+
+/** Split what a full end leaves unmet into its belt and what lies behind it. */
+function atCapacity(rest, end, list, kind, item) {
+  const parts = [], id = end.site.id;
+  for (const tiered of [true, false]) {
+    const full = list.filter((p) => p.tiered === tiered && p.demand > p.limit);
+    const part = Math.min(rest, sum(full, (p) => p.demand - p.limit));
+    if (!(part > EPS)) continue;
+    const carried = num(sum(full, (p) => p.limit));
+    parts.push(tiered ? { kind: "belt", rate: part, reason: `Belt capacity · the belt ${kind === "in" ? "into" : "out of"} ` +
+        `${id} is full at ${carried} of ${carried}/min, its modules ${kind === "in" ? "use" : "make"} ${num(sum(full, (p) => p.demand))}` }
+      : { kind: "fixed-belt", rate: part, reason: `Unchanged belt · the basic belt inside ${id} is full at ${carried}/min in every tier` });
+    rest -= part;
+  }
+  if (!(rest > EPS)) return parts;
+  return [...parts, separate(end.site, kind, item) ? { kind: "port", rate: rest, reason: apart(end.site, kind, item) }
+    : { kind: "module", rate: rest, reason: `Module capacity · the modules in ${id} ${kind === "in" ? "use" : "make"} no more than ` +
+        `${num(sum(list, (p) => p.demand))}/min here` }];
+}
+
+/**
+ * Why a link is short. Supply first, then what stopped the rest. Only `belt` shortfalls sit on belts
+ * that follow the logistics tier, so only those may be answered with a faster one.
+ */
+function shortfalls(row, connected, source, sink, failure) {
+  const unmet = row.requested - connected;
+  if (!(unmet > EPS)) return [];
+  if (!source || !sink) return [{ kind: "endpoint", rate: unmet, reason: "External or unplaced endpoint · no district port" }];
+  const supply = row.requested - row.allocated, parts = [];
+  if (supply > EPS) parts.push({ kind: "supply", rate: supply, reason: "Insufficient allocated supply" });
+  let rest = row.allocated - connected;
+  if (!(rest > EPS)) return parts;
+  const ends = [[sink, "in"], [source, "out"]].map(([end, kind]) => {
+    const list = end.ports.filter((p) => p.kind === kind && p.item === row.item);
+    return { end, kind, list, room: sum(list, room) };
+  });
+  const closed = ends.find((e) => !e.list.length);
+  if (closed) return [...parts, { kind: "port", rate: rest, reason: apart(closed.end.site, closed.kind, row.item) }];
+  // Room at both ends means the way between them failed. Otherwise the fuller end is the limit.
+  const between = Math.min(rest, ends[0].room, ends[1].room);
+  if (between > EPS) parts.push({ rate: between, ...failure ?? { kind: "port",
+    reason: "Output in use · splitting one output between belts is not supported" } });
+  rest -= between;
+  const [first, second] = ends, full = first.room <= second.room ? first : second;
+  return rest > EPS ? [...parts, ...atCapacity(rest, full.end, full.list, full.kind, row.item)] : parts;
+}
+
 function connect(row, source, sink, grid, budget, tier) {
-  const result = { ...row, required: Math.ceil(row.requested / tier.rate), routes: [], nominal: 0, connected: 0,
-    limited: false, blocked: false };
-  function finish(reason) {
-    result.unmet = Math.max(0, row.requested - result.connected);
-    result.reason = result.unmet > EPS ? reason : "";
-    return result;
-  }
-  if (!source || !sink) return finish("External or unplaced endpoint · no district port");
-  if (!row.allocated) return finish("Insufficient allocated supply");
-  const sources = source.ports, sinks = sink.ports;
-  const available = (p) => !p.used && p.item === row.item && p.strip.every((t) => grid.free(t, p.site));
-  const outputs = sources.filter((p) => p.kind === "out" && available(p));
-  const inputs = sinks.filter((p) => p.kind === "in" && available(p));
-  if (!outputs.length || !inputs.length) {
-    const [end, list, kind] = outputs.length ? [sink, sinks, "in"] : [source, sources, "out"];
-    const fed = list.some((p) => p.used && p.kind === kind && p.item === row.item);
-    return finish(fed ? NEEDS_MERGE : apart(end.site, kind, row.item));
-  }
-  const pairs = outputs.flatMap((a) => inputs.map((b) => ({ a, b, length: distance(a, b) })));
-  pairs.sort((a, b) => a.length - b.length);
+  const result = { ...row, required: Math.ceil(row.requested / tier.rate), routes: [], connected: 0, limited: false, blocked: false };
   let failure;
-  for (const { a, b } of pairs) {
-    if (!available(a) || !available(b)) continue;
-    const { path, reason, limited } = findPath(a, b, grid, budget, tier);
-    if (!path) {
-      if (!result.limited) failure = reason;      // an unfinished search outranks a proven dead end
-      result.limited ||= Boolean(limited);
+  const left = () => row.allocated - result.connected;
+  const list = (end, kind) => end?.ports.filter((p) => p.kind === kind && p.item === row.item) ?? [];
+  const outputs = list(source, "out"), inputs = list(sink, "in");
+  function attempt(a, b, goals) {
+    if (a.feeds.length || left() <= EPS || room(b) <= EPS) return;
+    // Each belt leaving a port needs its strip clear. A merging belt needs only the source's.
+    const clear = [a, ...goals ? [] : [b]].every((p) => p.strip.every((t) => grid.free(t, p.site)));
+    const found = !clear ? { reason: "Port approach blocked · crossing or alternate port needed" }
+      : goals && !goals.length ? { reason: "No room for a splitter · the shared belt has no straight stretch with free ground beside it" }
+      : findPath(a, goals ?? b, grid, budget, tier);
+    if (!found.path) {
+      const kind = found.limited ? "search" : "geometry";      // an unfinished search outranks a proven dead end
+      if (failure?.kind !== "search") failure = { kind, reason: goals?.length ? `${found.reason} to a splitter on the shared belt` : found.reason };
+      result.limited ||= Boolean(found.limited);
       result.blocked = true;
-      continue;
+      return;
     }
-    const planned = Math.min(row.allocated - result.connected, tier.rate, a.capacity, b.capacity);
+    const { path, goal } = found, planned = Math.min(left(), a.capacity, room(b));
     grid.accept(path, tier);
-    a.used = b.used = true;
-    const chains = [a, b].filter((p) => p.modules?.length > 1).map((p) => chainLoads(p, planned));
     // Entities are path.length. The run also covers the tiles between underground ends.
-    const length = path.reduce((n, t, i) => n + (i ? distance(path[i - 1], t) : 1), 0);
-    result.routes.push({ path, planned, tier: tier.rate, chains, length,
-      undergrounds: path.filter((t) => t.type === "input").length });
-    result.nominal += tier.rate;
+    const route = { path, planned, tier: tier.rate, source: a, sink: b,
+      length: path.reduce((n, t, i) => n + (i ? distance(path[i - 1], t) : 1), 0),
+      undergrounds: path.filter((t) => t.type === "input").length };
+    if (goals) {
+      grid.merge(goal);
+      goal.route.path[goal.at] = { ...goal.route.path[goal.at], type: "splitter" };
+      route.join = goal;
+    }
+    a.load += planned;
+    b.load += planned;
+    a.feeds.push(route);
+    b.feeds.push(route);
+    result.routes.push(route);
     result.connected += planned;
-    if (result.connected >= row.allocated - EPS) return finish("Insufficient allocated supply");
   }
-  const lane = [[sink, "in"], [source, "out"]].find(([end, kind]) =>
-    end.site.layout?.separate?.some((r) => r.kind === kind && r.items.includes(row.item)));
-  return finish(failure ?? (lane ? apart(lane[0].site, lane[1], row.item) : NEEDS_MERGE));
+  if (source && sink) {
+    const pairs = outputs.flatMap((a) => inputs.map((b) => ({ a, b, length: distance(a, b) })));
+    pairs.sort((a, b) => a.length - b.length);
+    for (const { a, b } of pairs) if (!b.feeds.length) attempt(a, b);
+    // Entries already fed take more through a splitter on any belt that leads to them.
+    for (const { a, b } of pairs) if (b.feeds.length && !a.feeds.length && left() > EPS && room(b) > EPS)
+      attempt(a, b, b.feeds.flatMap((route) => mergePoints(route.path, grid).map((goal) => ({ ...goal, route }))));
+  }
+  result.unmet = Math.max(0, row.requested - result.connected);
+  result.shortfalls = shortfalls(row, result.connected, source, sink, failure);
+  result.reason = result.shortfalls.map((s) => s.reason).join(" · also ");
+  return result;
+}
+
+/** Loads per tile, then plain route records without the search's own objects. */
+function settle(rows) {
+  const routes = rows.flatMap((row) => row.routes);
+  for (const route of routes) route.loads = route.path.map(() => 0);
+  for (const route of routes) for (let on = route, from = 0; on; from = on.join?.at, on = on.join?.route)
+    for (let i = from; i < on.path.length; i++) on.loads[i] += route.planned;
+  const plain = new Map(routes.map(({ source, sink, join, ...route }) => [route.path, { ...route,
+    // A shared entry is reported once, with everything that reaches it.
+    chains: [source, ...join ? [] : [sink]].filter((p) => p.modules?.length > 1).map((p) => chainLoads(p, p.load)),
+    ...join && { join: { route: routes.indexOf(join.route), at: join.at, side: join.side } } }]));
+  return rows.map((row) => ({ ...row, routes: row.routes.map((r) => plain.get(r.path)) }));
+}
+
+/** Every proposed entity with its center, as the preview draws it. */
+function entities(routes, tier) {
+  const joins = new Map(routes.filter((r) => r.join).map(({ join }) => [routes[join.route].path[join.at], join.side]));
+  return routes.flatMap(({ path }) => path.map((t, i) => {
+    const { x, y, direction, type } = t, side = joins.get(t);
+    if (side) return { name: tier.splitter, x: (x + side.x + 1) / 2, y: (y + side.y + 1) / 2, direction };
+    return { name: type ? tier.underground : tier.belt, x: x + .5, y: y + .5, direction,
+      ...type && { type }, ...type === "input" && { to: { x: path[i + 1].x + .5, y: path[i + 1].y + .5 } } };
+  }));
+}
+
+/** Requested and connected items/min between placed districts, with the unmet part by cause. */
+function totals(rows) {
+  const inside = rows.filter((r) => !r.shortfalls.some((s) => s.kind === "endpoint")), unmet = {};
+  for (const { kind, rate } of inside.flatMap((r) => r.shortfalls)) unmet[kind] = (unmet[kind] ?? 0) + rate;
+  return { requested: sum(inside, (r) => r.requested), connected: sum(inside, (r) => r.connected), unmet };
 }
 
 const LIMITS = { total: 240000, each: 60000, orders: 6 };
-const sum = (rows, value) => rows.reduce((n, row) => n + value(row), 0);
 
 /**
  * Accepted paths block later ones, so try a few fixed link orders and keep the best whole result:
  * most connected throughput, then fewest entities, then the earlier order. Fixed orders are the
  * engine's, its reverse and the largest links first. After each, links that found no path move to
- * the front for a retry. Links waiting for a merge stay put, since no order helps them.
+ * the front for a retry. Links that met a full belt or module stay put, since no order helps them.
  * One search budget covers every order.
  */
 export function routeBelts(plan, map, options, tier, limits = {}) {
   const start = performance.now(), { total, each, orders } = { ...LIMITS, ...limits };
   const sites = plan.placements.filter((p) => p.status === "placed");
   const grid = occupancy(map, sites, options), budget = { left: total, each };
-  const endpoints = new Map(sites.map((site) => [site.id, { site, ports: ports(site, plan.districts.policy.belt) }]));
+  const endpoints = new Map(sites.map((site) => [site.id, { site, ports: ports(site, plan.districts.policy.belt, tier) }]));
   const links = connections(plan), tried = new Set();
   let best;
   function attempt(order) {
@@ -170,14 +270,14 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
     if (tried.has(id) || tried.size >= orders || (best && budget.left <= 0)) return;
     tried.add(id);
     grid.reset();
-    for (const end of endpoints.values()) for (const p of end.ports) p.used = false;
+    for (const end of endpoints.values()) for (const p of end.ports) Object.assign(p, { load: 0, feeds: [] });
     const rows = [];
     for (const i of order)
       rows[i] = connect(links[i], endpoints.get(links[i].from), endpoints.get(links[i].to), grid, budget, tier);
     const routes = rows.flatMap((row) => row.routes);
     const result = { rows, routes, connected: sum(rows, (r) => r.connected), count: sum(routes, (r) => r.path.length) };
     if (!best || result.connected > best.connected + EPS ||
-        (result.connected > best.connected - EPS && result.count < best.count)) best = result;
+        (result.connected > best.connected - EPS && result.count < best.count)) best = { ...result, rows: settle(rows) };
     const front = order.filter((i) => rows[i].blocked);
     attempt([...front, ...order.filter((i) => !front.includes(i))]);
   }
@@ -185,14 +285,48 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
   attempt(engine);
   attempt(engine.toReversed());
   attempt(engine.toSorted((a, b) => links[b].allocated - links[a].allocated));
-  return { ...best, ms: performance.now() - start,
+  const routes = best.rows.flatMap((row) => row.routes);
+  return { ...best, routes, entities: entities(routes, tier), totals: totals(best.rows), ms: performance.now() - start,
     search: { orders: tried.size, visited: total - budget.left,
       limited: budget.left <= 0 || best.rows.some((r) => r.limited) } };
 }
 
+/**
+ * The selected tier first, then every other tier for comparison. Each is a complete routing of its
+ * own, since a longer tunnel or a wider belt can change the paths.
+ */
+export function* proposals({ plan, map, options, tiers, selected }) {
+  for (const tier of tiers.toSorted((a, b) => (b.name === selected) - (a.name === selected)))
+    yield { tier, ...routeBelts(plan, map, options, tier) };
+}
+
+/**
+ * Compare finished tiers. A link short of belt capacity gets the lowest tier at which none of the
+ * links it shares an end with is short of belt capacity, judged by that tier's own routing. Other
+ * causes get no advice.
+ */
+export function advise(results, selected) {
+  const sorted = results.toSorted((a, b) => a.tier.rate - b.tier.rate), from = sorted.findIndex((r) => r.tier.name === selected);
+  const short = (row) => row.shortfalls.some((s) => s.kind === "belt"), { rows } = sorted[from];
+  const label = ({ name, rate }) => `${name} (${num(rate)}/min)`;
+  return {
+    tiers: sorted.map(({ tier, totals, search }) => ({ name: tier.name, rate: tier.rate, ...totals, limited: search.limited })),
+    enough: sorted.find((r) => !r.rows.some(short))?.tier.name ?? null,
+    rows: rows.map((row) => {
+      if (!short(row)) return null;
+      const group = rows.flatMap((r, i) => r.item === row.item && (r.to === row.to || r.from === row.from) ? [i] : []);
+      const better = sorted.slice(from + 1).find((r) => !group.some((i) => short(r.rows[i])));
+      if (!better) return { tier: null, resolved: false, text: "No available tier removes this belt limit" };
+      const rest = sum(group, (i) => better.rows[i].unmet);
+      return { tier: better.tier.name, resolved: rest <= EPS, text: rest <= EPS ? `${label(better.tier)} connects all of it`
+        : `${label(better.tier)} removes the belt limit, but ${num(rest)}/min here would stay unmet for other reasons` };
+    }),
+  };
+}
+
 /** What routing reads, without the entity lists, for a cheap copy into the worker. */
-export function routeJob({ placements, districts, production }, { terrain, resources, structures }, options, tier) {
-  return { map: { terrain, resources, structures }, options, tier, plan: { districts, production,
+export function routeJob({ placements, districts, production }, { terrain, resources, structures }, options, tiers, selected) {
+  return { map: { terrain, resources, structures }, options, tiers, selected, plan: { districts, production,
     placements: placements.map(({ layout, ...p }) => ({ ...p, layout: layout && { ports: layout.ports, separate: layout.separate } })) } };
 }
 

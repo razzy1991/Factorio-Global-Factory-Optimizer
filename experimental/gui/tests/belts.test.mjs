@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { beltTiers, connections, currentRoutes, ports, routeBelts, routeJob } from "../src/belts.mjs";
-import { findPath, key, occupancy, steps } from "../src/belt-grid.mjs";
+import { advise, beltTiers, connections, currentRoutes, defaultTier, ports, proposals, routeBelts, routeJob, tierEntity }
+  from "../src/belts.mjs";
+import { findPath, key, mergePoints, occupancy, steps } from "../src/belt-grid.mjs";
 
 const rect = (x, y, width, height, kind = "generated") => ({ x, y, width, height, kind });
 const world = () => ({ terrain: [rect(-10, -10, 70, 50)], resources: [], structures: [] });
@@ -72,13 +73,13 @@ test("protected strips, unknown terrain, structures, resource tiles and cliff po
 test("parallel requirements, tier, endpoint load and remaining demand", () => {
   const plan = fixture(2, 1500);
   const slow = run(plan), quick = run(plan, world(), fast);
-  assert.deepEqual([slow.required, slow.connected, slow.nominal], [2, 1500, 1800]);
-  assert.deepEqual([quick.required, quick.routes.length, quick.nominal], [1, 2, 3600]);
+  assert.deepEqual([slow.required, slow.connected, slow.routes.length], [2, 1500, 2]);
+  assert.deepEqual([quick.required, quick.connected, quick.routes.length], [1, 1500, 2]);      // basic belts at both ends
   plan.placements[1].layout.ports.pop();
   plan.placements[1].layout.ports[0].capacity = 270;
   const partial = run(plan);
   assert.deepEqual([partial.connected, partial.unmet], [270, 1230]);
-  assert.match(partial.reason, /splitter/);
+  assert.deepEqual(partial.shortfalls.map((s) => [s.kind, s.rate]), [["fixed-belt", 1230]]);
 });
 
 test("supply and demand are consumed once, including achievable production limits", () => {
@@ -111,7 +112,7 @@ test("an unjoined inner module stays unreachable and a partial last module caps 
     { ...site.layout.ports[0], modules: [1] }];
   site.schematic = { repeats: 2, last_utilization: .5,
     ports_required: [{ item: "plate", kind: "out", ports: 1, planned: 180, capacity: 900 }] };
-  assert.deepEqual(ports(site, 900).map((p) => p.capacity), [90]);
+  assert.deepEqual(ports(site, 900, basic).map((p) => p.capacity), [90]);
 });
 
 test("a chain under, at and over one belt", () => {
@@ -119,7 +120,8 @@ test("a chain under, at and over one belt", () => {
   assert.deepEqual([under.connected, under.unmet], [600, 300]);
   assert.deepEqual([at.connected, at.unmet, at.reason], [900, 0, ""]);
   assert.deepEqual([over.connected, over.unmet], [900, 450]);
-  assert.match(over.reason, /merge/);
+  assert.deepEqual(over.shortfalls.map((s) => [s.kind, s.rate]), [["belt", 450]]);
+  assert.match(over.reason, /900 of 900/);
   const [chain] = over.routes[0].chains;
   assert.deepEqual(chain.modules, [
     { module: 4, demand: 270, served: 270, load: 900 }, { module: 3, demand: 270, served: 270, load: 630 },
@@ -128,10 +130,31 @@ test("a chain under, at and over one belt", () => {
   assert.equal(chain.limit, 900);
 });
 
-test("a faster route does not raise the belts inside the modules", () => {
-  const row = run(chained(5, 270, { requested: 1350 }), world(), fast);
-  assert.deepEqual([row.connected, row.routes[0].tier], [900, 1800]);
-  assert.ok(row.routes[0].chains[0].modules.every((m) => m.load <= 900));
+test("the logistics tier sets the belts inside schematic modules and their bridges", () => {
+  // Two basic outputs feed one chain, whose own belts are the only other limit.
+  const plan = chained(5, 270, { requested: 1350 });
+  plan.placements[0].layout.ports = fixture(2).placements[0].layout.ports;
+  for (const [tier, connected, limit] of [[basic, 900, 900], [fast, 1350, 1800], [express, 1350, 2700]]) {
+    const row = run(plan, world(), tier);
+    assert.deepEqual([row.connected, row.routes[0].chains[0].limit], [connected, limit], tier.name);
+  }
+  const [entry] = ports(plan.placements[1], 900, fast);
+  assert.deepEqual([entry.capacity, entry.limit, entry.demand], [1350, 1800, 1350]);
+  plan.placements[1].schematic.ports_required[0].capacity = 450;      // one lane of a shared belt
+  assert.deepEqual([basic, fast].map((t) => ports(plan.placements[1], 900, t)[0].limit), [450, 900]);
+});
+
+test("a checked bank keeps its basic belt in every tier", () => {
+  const plan = chained(5, 270, { requested: 1350 }), [bank] = plan.placements;
+  bank.catalog = { index: 0, core: [4, 4], access: 4 };
+  for (const tier of [basic, fast, express]) {
+    assert.deepEqual(ports(bank, 900, tier).map((p) => [p.capacity, p.tiered]), [[900, false]]);
+    assert.equal(run(plan, world(), tier).connected, 900);
+  }
+  assert.deepEqual(run(plan).shortfalls.map((s) => s.kind), ["belt"]);          // both ends full, the chain is asked first
+  const [short] = run(plan, world(), fast).shortfalls;
+  assert.deepEqual([short.kind, short.rate], ["fixed-belt", 450]);
+  assert.match(short.reason, /basic belt .*a is full at 900/i);
 });
 
 test("a partial last module takes less, at whichever end of the chain it sits", () => {
@@ -148,15 +171,233 @@ test("an output chain fills its belt from the far end and leaves the rest unmet"
   assert.deepEqual(chain.modules.map((m) => [m.served, m.load]), [[300, 300], [300, 600], [300, 900], [0, 900]]);
 });
 
-test("a second source for a fed chain is unmet, names the merge and is not counted twice", () => {
-  const plan = chained(5, 270, { requested: 900 });
-  plan.districts.districts[1].inputs[0].rate = 1350;
-  plan.districts.districts.push({ id: "c", inputs: [], outputs: [{ item: "plate", rate: 450, medium: "belt" }] });
-  plan.placements.push({ ...structuredClone(plan.placements[0]), id: "c", y: 20 });
-  plan.districts.links.push({ from: "c", to: "b", item: "plate", rate: 450 });
-  const { rows } = routeBelts(plan, world(), {}, basic);
+const wide = () => open(-20, -40, 90, 110);
+// Several districts supplying one chain. Rates in items/min, one site each, stacked at the given rows.
+function merging(rates, { repeats = 5, planned = 270, rows = [0, 20, -20, 40] } = {}) {
+  const plan = chained(repeats, planned, { requested: rates[0] });
+  plan.districts.districts[1].inputs[0].rate = rates.reduce((a, b) => a + b);
+  rates.slice(1).forEach((rate, i) => {
+    const id = "c" + i;
+    plan.districts.districts.push({ id, inputs: [], outputs: [{ item: "plate", rate, medium: "belt" }] });
+    plan.placements.push({ ...structuredClone(plan.placements[0]), id, y: rows[i + 1] });
+    plan.districts.links.push({ from: id, to: "b", item: "plate", rate });
+  });
+  return plan;
+}
+
+test("at one full belt a second source stays unmet, names belt capacity and is not counted twice", () => {
+  const { rows, routes, totals } = routeBelts(merging([900, 450]), wide(), {}, basic);
   assert.deepEqual(rows.map((r) => [r.connected, r.unmet]), [[900, 0], [0, 450]]);
-  assert.match(rows[1].reason, /merge/);
+  assert.deepEqual(rows[1].shortfalls.map((s) => s.kind), ["belt"]);
+  assert.equal(routes.length, 1);
+  assert.deepEqual([totals.requested, totals.connected, totals.unmet], [1350, 900, { belt: 450 }]);
+});
+
+test("two and three sources merge into one chain through splitters", () => {
+  for (const rates of [[900, 450], [600, 450, 300]]) {
+    const plan = merging(rates), result = routeBelts(plan, wide(), {}, fast);
+    assert.deepEqual(result.rows.map((r) => [r.connected, r.reason]), rates.map((r) => [r, ""]));
+    assert.equal(result.connected, 1350);
+    assert.equal(result.routes.filter((r) => r.join).length, rates.length - 1);
+    const trunk = result.routes.find((r) => !r.join);
+    assert.equal(trunk.loads.at(-1), 1350);
+    assert.deepEqual(trunk.chains[0].modules.map((m) => m.served), [270, 270, 270, 270, 270]);
+    assert.equal(result.routes.filter((r) => r.chains.length).length, 1);      // the chain is reported once
+    const { splitters } = checkFlow(plan, result, fast);
+    assert.equal(splitters, rates.length - 1);
+    assert.deepEqual(routeBelts(plan, wide(), {}, fast).routes, result.routes);
+  }
+});
+
+test("a merge respects the room left on the belt and in the modules", () => {
+  const full = routeBelts(merging([900, 900, 900], { planned: 540 }), wide(), {}, fast);
+  assert.deepEqual(full.rows.map((r) => r.connected), [900, 900, 0]);
+  assert.deepEqual(full.rows[2].shortfalls.map((s) => [s.kind, s.rate]), [["belt", 900]]);
+  const partly = routeBelts(merging([900, 900], { planned: 200 }), wide(), {}, fast);
+  assert.deepEqual(partly.rows.map((r) => r.connected), [900, 100]);
+  assert.deepEqual(partly.rows[1].shortfalls.map((s) => [s.kind, s.rate]), [["module", 800]]);
+});
+
+test("two outputs of one district may share its belt", () => {
+  const plan = chained(5, 270, { requested: 1350 });
+  plan.placements[0].layout.ports = fixture(2).placements[0].layout.ports;
+  const result = routeBelts(plan, wide(), {}, fast);
+  assert.deepEqual([result.rows[0].connected, result.rows[0].routes.length], [1350, 2]);
+  assert.equal(checkFlow(plan, result, fast).splitters, 1);
+});
+
+test("one output is not split between two destinations, and the report says so", () => {
+  const plan = chained(2, 270), [a, b] = plan.placements;
+  plan.placements.push({ ...structuredClone(b), id: "c", y: 20 });
+  plan.districts.districts.push({ ...structuredClone(plan.districts.districts[1]), id: "c" });
+  for (const d of plan.districts.districts.slice(1)) d.inputs[0].rate = 450;
+  plan.districts.links = ["b", "c"].map((to) => ({ from: a.id, to, item: "plate", rate: 450 }));
+  const { rows } = routeBelts(plan, wide(), {}, fast);
+  assert.deepEqual(rows.map((r) => r.connected), [450, 0]);
+  assert.deepEqual(rows[1].shortfalls.map((s) => s.kind), ["port"]);
+  assert.match(rows[1].reason, /splitting one output/);
+});
+
+test("every direction of flow gives a legal splitter", () => {
+  // Turn the whole two-source plan a quarter at a time around the origin.
+  const turnRect = (r) => ({ ...r, x: -r.y - r.height, y: r.x, width: r.height, height: r.width });
+  let plan = merging([900, 450]), map = wide();
+  for (let turn = 0; turn < 4; turn++) {
+    const result = routeBelts(plan, map, {}, fast), [splitter] = result.entities.filter((e) => e.name.endsWith("splitter"));
+    assert.equal(result.connected, 1350, `turn ${turn}`);
+    checkFlow(plan, result, fast);
+    assert.equal(splitter.name, "fast-splitter");
+    assert.equal(splitter.direction % 4, 0);
+    // Two tiles wide across the flow, so exactly one center coordinate is whole.
+    assert.equal(Number.isInteger(splitter.direction % 8 ? splitter.y : splitter.x), true);
+    assert.equal(Number.isInteger(splitter.direction % 8 ? splitter.x : splitter.y), false);
+    map = { ...map, terrain: map.terrain.map(turnRect) };
+    plan = { ...plan, placements: plan.placements.map((p) => ({ ...p, ...turnRect(p), layout: { ...p.layout,
+      ports: p.layout.ports.map((q) => ({ ...q, position: [p.height - q.position[1], q.position[0]],
+        normal: [0 - q.normal[1], q.normal[0]] })) } })) };
+  }
+});
+
+test("a splitter needs free ground beside the belt and nothing in front of its idle side", () => {
+  const flat = [{ x: 0, y: 0, direction: 4 }, { x: 1, y: 0, direction: 4 }, { x: 2, y: 0, direction: 4 }];
+  const goals = (path, map = open(-5, -5, 20, 20), sites = [], taken = []) => {
+    const grid = occupancy(map, sites);
+    grid.accept([...path, ...taken], basic);
+    return mergePoints(path, grid).map((g) => [g.at, g.x, g.y, g.dir, g.side.x, g.side.y]);
+  };
+  assert.deepEqual(goals(flat), [[1, 0, -1, 3, 1, -1], [1, 0, 1, 3, 1, 1]]);
+  assert.deepEqual(goals(flat, open(-5, -5, 20, 20, rect(1, 1, 1, 1, "water"))).map((g) => g[5]), [-1]);      // the side tile
+  assert.deepEqual(goals(flat, open(-5, -5, 20, 20, rect(0, 1, 1, 1, "water"))).map((g) => g[5]), [-1]);      // its feed
+  assert.deepEqual(goals(flat, undefined, [rect(1, 1, 9, 2)]).map((g) => g[5]), [-1]);                       // a district
+  assert.deepEqual(goals(flat, undefined, [], [{ x: 2, y: 1, direction: 0 }]).map((g) => g[5]), [-1]);       // would take items
+  const bend = [flat[0], { x: 1, y: 0, direction: 8 }, { x: 1, y: 1, direction: 8 }, { x: 1, y: 2, direction: 4 }];
+  assert.deepEqual(goals(bend), []);                       // fed or left sideways on every tile
+  const tunnel = [flat[0], { x: 1, y: 0, direction: 4, type: "input" }, { x: 4, y: 0, direction: 4, type: "output" },
+    { x: 5, y: 0, direction: 4 }, { x: 6, y: 0, direction: 4 }];
+  assert.deepEqual([...new Set(goals(tunnel).map((g) => g[0]))], [3]);
+});
+
+test("a blocked merge is a geometry problem that no tier is said to solve", () => {
+  // The only ground beside the belt is water, from bank to modules.
+  const map = open(-20, -40, 90, 110, rect(12, 4, 14, 1, "water"), rect(12, 6, 14, 1, "water"));
+  const results = [fast, express].map((tier) => ({ tier, ...routeBelts(merging([900, 450]), map, {}, tier) }));
+  for (const { rows } of results) {
+    assert.deepEqual(rows.map((r) => r.connected), [900, 0]);
+    assert.deepEqual(rows[1].shortfalls.map((s) => [s.kind, s.rate]), [["geometry", 450]]);
+    assert.match(rows[1].reason, /splitter/);
+  }
+  assert.deepEqual(advise(results, "Fast").rows, [null, null]);
+});
+
+test("a later route cannot use the ground a splitter needs", () => {
+  const grid = occupancy(open(-5, -5, 20, 20), []);
+  const path = [0, 1, 2].map((x) => ({ x, y: 0, direction: 4 }));
+  grid.accept(path);
+  grid.merge(mergePoints(path, grid)[1]);
+  for (const p of [{ x: 1, y: 1 }, { x: 2, y: 1 }]) assert.ok(!grid.free(p));
+  assert.ok(grid.free({ x: 0, y: 1 }));
+  grid.reset();
+  assert.ok(grid.free({ x: 1, y: 1 }));
+});
+
+test("a merging belt can tunnel under another belt on its way", () => {
+  const plan = merging([900, 450]), map = wide();
+  map.structures.push({ ...rect(-20, 15, 90, 1, "structures"), name: "transport-belt" });      // an existing belt in between
+  const result = routeBelts(plan, map, {}, fast);
+  assert.equal(result.connected, 1350);
+  assert.equal(result.routes.find((r) => r.join).undergrounds, 1);
+  checkFlow(plan, result, fast);
+});
+
+test("tier comparison names the tier that removes a belt limit and nothing else", () => {
+  const tiers = [basic, fast, express], names = (plan, selected) => {
+    const results = [...proposals(routeJob(plan, wide(), {}, tiers, selected))];
+    assert.equal(results[0].tier.name, selected);
+    assert.deepEqual(results.map((r) => r.tier.name).sort(), ["Basic", "Express", "Fast"]);
+    return advise(results, selected);
+  };
+  const solved = names(merging([900, 450]), "Basic");
+  assert.deepEqual(solved.tiers.map((t) => [t.name, t.connected, t.requested]),
+    [["Basic", 900, 1350], ["Fast", 1350, 1350], ["Express", 1350, 1350]]);
+  assert.deepEqual(solved.rows.map((r) => r && [r.tier, r.resolved]), [null, ["Fast", true]]);
+  assert.equal(solved.enough, "Fast");
+  // 2,400/min on one chain needs express. The first tier up is not named.
+  const twice = names(merging([900, 900, 600], { planned: 480 }), "Basic");
+  assert.deepEqual(twice.rows.map((r) => r && [r.tier, r.resolved]), [null, ["Express", true], ["Express", true]]);
+  assert.deepEqual([twice.enough, twice.tiers.map((t) => t.connected)], ["Express", [900, 1800, 2400]]);
+  // The belt limit goes away but the modules still cannot take it all.
+  const modules = names(merging([900, 900], { planned: 200 }), "Basic");
+  assert.deepEqual([modules.rows[1].tier, modules.rows[1].resolved], ["Fast", false]);
+  assert.match(modules.rows[1].text, /800.*unmet/);
+  assert.deepEqual(names(merging([900, 900], { planned: 200 }), "Fast").rows, [null, null]);
+  const never = names(merging([900, 900, 900, 900], { planned: 720 }), "Basic");
+  assert.equal(never.enough, null);
+  assert.deepEqual(never.rows.map((r) => r && r.tier), [null, null, null, null]);
+  assert.match(never.rows[1].text, /No available tier/);
+});
+
+test("shortfalls add up to what is unmet, with supply kept apart from transport", () => {
+  const plan = merging([900, 900], { planned: 200 });
+  plan.production = { required: { products: { plate: { operating: "900" } } }, achievable: { products: { plate: { operating: "600" } } } };
+  const { rows } = routeBelts(plan, wide(), {}, fast);
+  for (const r of rows) assert.ok(Math.abs(r.shortfalls.reduce((n, s) => n + s.rate, 0) - r.unmet) < 1e-6);
+  assert.deepEqual(rows.map((r) => r.shortfalls.map((s) => [s.kind, s.rate])), [[["supply", 300]], [["supply", 300], ["module", 200]]]);
+});
+
+test("changing the tier leaves districts, sizes, identities and the plan untouched", () => {
+  const plan = merging([900, 450]), before = structuredClone(plan);
+  for (const _ of proposals(routeJob(plan, wide(), {}, [basic, fast, express], "Fast")));
+  assert.deepEqual(plan, before);
+});
+
+test("preview entities carry the tier that was calculated, except inside checked banks", () => {
+  const plan = merging([900, 450]), map = wide();
+  map.structures.push({ ...rect(-20, 15, 90, 1, "structures"), name: "transport-belt" });
+  for (const [tier, prefix] of [[basic, ""], [fast, "fast-"], [express, "express-"]]) {
+    const names = new Set(routeBelts(merging([450, 300]), map, {}, tier).entities.map((e) => e.name));
+    assert.deepEqual([...names].sort(), ["splitter", "transport-belt", "underground-belt"].map((n) => prefix + n));
+    const name = (site) => tierEntity(site, { name: "transport-belt", bridge: true }, tier).name;
+    assert.equal(name(plan.placements[1]), prefix + "transport-belt");
+    assert.equal(name({ catalog: { index: 0 }, layout: {} }), "transport-belt");
+    assert.equal(tierEntity(plan.placements[1], { name: "inserter" }, tier).name, "inserter");
+  }
+  assert.equal(tierEntity(plan.placements[1], { name: "transport-belt" }, null).name, "transport-belt");
+});
+
+test("the reference plan connects every requested item on fast belts and explains the rest on basic ones", () => {
+  // The GUI's sample map with stand-in bank drawings. Written by fixtures/standin.py.
+  const { plan, map } = JSON.parse(readFileSync(new URL("belt-reference.json", import.meta.url)));
+  const sites = structuredClone(plan.placements);
+  const results = [...proposals(routeJob(plan, map, {}, [basic, fast, express], "Fast"))];
+  const { tiers, rows, enough } = advise(results, "Basic");
+  assert.deepEqual(tiers.map((t) => [t.name, t.connected, t.requested, t.unmet]),
+    [["Basic", 1800, 2250, { belt: 450 }], ["Fast", 2250, 2250, {}], ["Express", 2250, 2250, {}]]);
+  assert.equal(enough, "Fast");
+  assert.deepEqual(rows.filter(Boolean).map((r) => [r.tier, r.resolved]), [["Fast", true]]);
+  assert.deepEqual(plan.placements, sites);
+  const full = routeBelts(plan, map, {}, fast), flow = checkFlow(plan, full, fast);
+  assert.deepEqual([full.connected, flow.splitters], [2250, 1]);
+  const copper = full.rows.filter((r) => r.item === "copper-plate" && r.connected);
+  assert.deepEqual(copper.map((r) => r.connected).sort(), [450, 900]);
+});
+
+// STRESS=20000 node --test tests/belts.test.mjs runs more maps.
+test("seeded random merges are always legal and never over capacity", () => {
+  const maps = Number(process.env.STRESS ?? 250);
+  let seed = 7, merged = 0;
+  const random = (n) => (seed = seed * 48271 % 2147483647) % n;
+  for (let i = 0; i < maps; i++) {
+    const map = wide();
+    for (let n = 0; n < 25; n++) map.terrain.push(rect(random(80) - 15, random(95) - 35, 1 + random(4), 1 + random(4), "water"));
+    if (i % 3 === 0) map.structures.push({ ...rect(13 + random(12), -40, 1, 110, "structures"), name: "transport-belt" });
+    const plan = merging([900, 300 + random(600), 300 + random(600)], { planned: 200 + random(400) });
+    const tier = [basic, fast, express, turbo][random(4)], result = routeBelts(plan, map, {}, tier);
+    const grid = occupancy(map, []), { splitters } = checkFlow(plan, result, tier, (p) => grid.free(p));
+    merged += splitters;
+    for (const r of result.rows)
+      assert.ok(Math.abs(r.connected + r.shortfalls.reduce((n, s) => n + s.rate, 0) - r.requested) < 1e-6);
+  }
+  assert.ok(merged > maps / 5, `${merged} merges`);
 });
 
 test("a port nobody can reach says what stands in the way", () => {
@@ -179,7 +420,7 @@ test("the backend's repeated circuit modules expose one reachable entry per lane
   const site = JSON.parse(readFileSync(file)).placements.find((p) => p.schematic);
   for (const orientation of [0, 90]) {
     const [width, height] = orientation ? [20, 91] : [91, 20];
-    const open = ports({ ...site, orientation, width, height }, 900);
+    const open = ports({ ...site, orientation, width, height }, 900, basic);
     assert.deepEqual(open.map((p) => [p.item, p.capacity, p.modules.length, p.dir]), [
       ["copper-plate", 900, 5, orientation ? 2 : 1], ["iron-plate", 900, 5, orientation ? 2 : 1],
       ["electronic-circuit", 900, 5, orientation ? 0 : 3]]);
@@ -282,10 +523,10 @@ test("a budget spent before every order was tried is reported, even when the bes
 test("the worker's trimmed job routes exactly like the full plan", () => {
   const plan = chained(5, 270, { requested: 1350 }), map = { ...world(), bounds: {}, dataset_id: "x" };
   for (const p of plan.placements) p.layout.entities = [{ name: "transport-belt" }];
-  const job = structuredClone(routeJob(plan, map, {}, basic));
-  assert.ok(!JSON.stringify(job).includes("transport-belt"));
-  const strip = ({ ms, ...rest }) => rest;
-  assert.deepEqual(strip(routeBelts(job.plan, job.map, job.options, job.tier)), strip(routeBelts(plan, map, {}, basic)));
+  const job = structuredClone(routeJob(plan, map, {}, [basic, fast], "Basic"));
+  assert.ok(!JSON.stringify(job.plan).includes("transport-belt"));
+  const strip = ({ ms, tier, ...rest }) => rest, [first] = proposals(job);
+  assert.deepEqual(strip(first), strip(routeBelts(plan, map, {}, basic)));
 });
 
 test("the whole search is bounded and says when the limit, not the map, stopped it", () => {
@@ -325,6 +566,74 @@ function checkPath(path, tier, blocked = () => false) {
   });
   return spans;
 }
+
+/**
+ * Independent check of a whole result. Builds the world from the reported entities alone, then
+ * follows each source by Factorio's rules: belts take items from behind or the sides, tunnels and
+ * splitters only from behind, and a splitter offers items to anything in front of either half.
+ */
+function checkFlow(plan, result, tier, legal = () => true) {
+  const world = new Map(), loads = new Map(), delivered = new Map();
+  for (const e of result.entities) {
+    const across = e.direction % 8 ? [0, 1] : [1, 0], wide = e.name === tier.splitter;
+    for (const side of wide ? [-.5, .5] : [0]) {
+      const p = { x: Math.floor(e.x + side * across[0]), y: Math.floor(e.y + side * across[1]) };
+      assert.ok(!world.has(key(p)), "overlap at " + key(p));
+      if (wide) assert.ok(legal(p) && !plan.placements.some((s) => p.x >= s.x && p.y >= s.y && p.x < s.x + s.width && p.y < s.y + s.height));
+      world.set(key(p), { e, p, wide });
+    }
+    assert.ok([tier.belt, tier.underground, tier.splitter].includes(e.name), e.name);
+  }
+  assert.equal(result.count, result.entities.length);
+  const step = (p, direction, n = 1) => ({ x: p.x + n * steps[direction / 4][0], y: p.y + n * steps[direction / 4][1] });
+  const takes = (from, direction, to) => {
+    if (!to || to.e.direction === (direction + 8) % 16) return false;
+    if (to.wide || to.e.type === "input") return to.e.direction === direction;
+    return to.e.type !== "output";
+  };
+  for (const row of result.rows) for (const route of row.routes) {
+    let at = world.get(key(route.path[0])), hops = 0;
+    while (at) {
+      assert.ok(++hops < 5000, "loop");
+      const carry = ({ p }) => loads.set(key(p), (loads.get(key(p)) ?? 0) + route.planned);
+      if (!at.wide) carry(at);
+      const { direction, type } = at.e;
+      let next;
+      if (type === "input") {
+        for (let n = 1; n <= tier.reach + 1 && !next; n++) {
+          const there = world.get(key(step(at.p, direction, n)));
+          if (there?.e.name === tier.underground && there.e.direction === direction) next = there;
+        }
+        assert.equal(next?.e.type, "output");
+      } else if (at.wide) {
+        const halves = [...world.values()].filter((q) => q.e === at.e);
+        const front = (q) => world.get(key(step(q.p, direction))), busy = halves.filter((q) => takes(q.p, direction, front(q)));
+        assert.deepEqual([halves.length, busy.length], [2, 1]);
+        carry(busy[0]);      // everything leaves through one half
+        for (const q of halves) {      // both inputs are belts that run straight in
+          const back = world.get(key(step(q.p, direction, -1)));
+          assert.ok(back && back.e.direction === direction && back.e.type !== "input");
+        }
+        next = front(busy[0]);
+      } else {
+        const there = world.get(key(step(at.p, direction)));
+        if (there) assert.ok(takes(at.p, direction, there), "blocked at " + key(at.p));
+        next = there;
+      }
+      if (!next) delivered.set(key(at.p), (delivered.get(key(at.p)) ?? 0) + route.planned);
+      at = next;
+    }
+  }
+  for (const [tile, load] of loads) assert.ok(load <= tier.rate + 1e-6, `${load} on ${tile}`);
+  // Every end is the belt in front of a real entry, and gets no more than that entry takes.
+  const entries = new Map(plan.placements.flatMap((s) => ports(s, plan.districts.policy.belt, tier))
+    .filter((p) => p.kind === "in").map((p) => [key(p.strip[0]), p]));
+  for (const [tile, load] of delivered) assert.ok(load <= entries.get(tile).capacity + 1e-6, `${load} into ${tile}`);
+  assert.ok(Math.abs([...delivered.values()].reduce((a, b) => a + b, 0) - result.connected) < 1e-6);
+  for (const route of result.routes) route.path.forEach((t, i) =>
+    assert.ok(Math.abs(route.loads[i] - loads.get(key(t))) < 1e-6, `modeled load at ${key(t)}`));
+  return { splitters: result.entities.filter((e) => e.name === tier.splitter).length };
+}
 const at = (x, y, dir) => ({ x, y, dir, strip: [] });
 const lane = (length, ...structures) => ({ terrain: [rect(0, 0, length, 1)], resources: [], structures });
 const existing = (name, x, y = 0, width = 1, height = 1) => ({ ...rect(x, y, width, height, "structures"), name });
@@ -335,7 +644,10 @@ const along = (map, tier, length = map.terrain[0].width, grid = occupancy(map, [
 test("belt tiers carry their span, and turbo needs game data that lists it", () => {
   assert.deepEqual(beltTiers(900).map((t) => [t.name, t.rate, t.reach]),
     [["Basic", 900, 4], ["Fast", 1800, 6], ["Express", 2700, 8]]);
-  assert.deepEqual([turbo.name, turbo.rate, turbo.reach, turbo.underground], ["Turbo", 3600, 10, "turbo-underground-belt"]);
+  assert.deepEqual([turbo.name, turbo.rate, turbo.reach, turbo.belt, turbo.underground, turbo.splitter],
+    ["Turbo", 3600, 10, "turbo-transport-belt", "turbo-underground-belt", "turbo-splitter"]);
+  assert.equal(defaultTier(beltTiers(900)), "Fast");
+  assert.equal(defaultTier([basic]), "Basic");
   assert.deepEqual(beltTiers(600, { "transport-belt": 600, "fast-transport-belt": 1500 }).map((t) => t.rate), [600, 1500, 1800]);
 });
 

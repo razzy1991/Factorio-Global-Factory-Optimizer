@@ -50,11 +50,12 @@ function shortages({ production, districts }) {
 const mentions = (warning, id) => new RegExp(`(^|[^\\w-])${id.replace(/[^\w-]/g, "\\$&")}(?![\\w-])`).test(warning);
 
 // One module's required belt load per port. These are needs of the plan, not observed delivery.
-export function portLoads(schematic) {
+// `faster` is the logistics tier's speed over the basic belt the plan was checked with.
+export function portLoads(schematic, faster = 1) {
   return (schematic.ports_required ?? []).map((p) => ({
     label: `${p.kind === "in" ? "In" : "Out"} · ${itemName(p.item)}${p.ports > 1 ? ` × ${p.ports}` : ""}`,
-    planned: p.planned, full: p.full, limit: p.capacity,
-    status: p.full === null ? "Not planned" : !p.enough ? "Over the limit" : p.full > p.capacity ? "Full use is over" : "Fits",
+    planned: p.planned, full: p.full, limit: p.capacity * faster,
+    status: p.full === null ? "Not planned" : p.planned > p.capacity * faster ? "Over the limit" : p.full > p.capacity * faster ? "Full use is over" : "Fits",
   }));
 }
 

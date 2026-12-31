@@ -6,7 +6,6 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Blueprint Intelligence v0.1 | Claude Code | Review | claude/blueprint-intelligence-v01 | `experimental/gfoe/intelligence/`, `test_intelligence.py` | [Draft #45](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/45) from `2d43935`. Codex reviews, then Harry. The importer (#44) has merged. Next, follow [its integration steps](experimental/gfoe/intelligence/README.md#after-the-importer-merges). |
 
 ### Graphical Preview 0.1 backend coordination
 

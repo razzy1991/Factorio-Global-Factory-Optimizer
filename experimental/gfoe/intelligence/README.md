@@ -136,13 +136,11 @@ Categories for the whole library were compared with book names only in bulk, not
 - `belt-over-capacity` compares full use with nominal belt speed at the ports, not inside the blueprint.
 - Tunnel ports assume a partner in a neighboring copy.
 
-## After the importer merges
+## Integration with the importer
 
-1. Resolve `TASKS.md` and `MASTER.md` by keeping both rows and both checkpoints. No code file conflicts at `4c7b795`.
-2. Load `Prototypes` once from the selected snapshot. Call `analyze(from_importer(library.get(id, ref)), game, annotations)`.
-3. Store results apart from the entry, keyed by blueprint ID, `schema`, `prototypes.sha256` and the annotations. Labels differ between copies of one ID and can raise a low confidence, so add `ref` if that matters.
-4. Add `experimental.gfoe.test_intelligence` to the `fresh-clone` job in `.github/workflows/tests.yml`. It was left out to avoid a shared file, so **CI does not run it yet**.
-5. Show `candidates` as unconfirmed, and `rate` as installed capacity.
+1. Load `Prototypes` once from the selected snapshot. Call `analyze(from_importer(library.get(id, ref)), game, annotations)`.
+2. Store results apart from the entry, keyed by blueprint ID, `schema`, `prototypes.sha256` and the annotations. Labels differ between copies of one ID and can raise a low confidence, so add `ref` if that matters.
+3. Show `candidates` as unconfirmed, and `rate` as installed capacity.
 
 **Smallest next milestone:** save annotations (furnace recipe and port materials) for one catalog entry, and let the planner match a `ready` proposal as a `blueprint-backed` layout behind an opt-in. Start with one electric smelting column and one advanced circuit module, and import both in Factorio before offering more.
 

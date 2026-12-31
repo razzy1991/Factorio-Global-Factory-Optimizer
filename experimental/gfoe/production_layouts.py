@@ -1,8 +1,9 @@
 """Schematic modules shared by the gallery and spatial planner. Never validated banks."""
 from collections import Counter
+from dataclasses import dataclass
 from fractions import Fraction
 
-from .rates import output_per_min
+from .rates import MachineConfig, output_per_min
 from .recipes import RECIPES, Recipe, machine_config
 
 # Preview-only additions from Factorio base 2.1.25, prototypes/recipe.lua.
@@ -86,11 +87,38 @@ def strip(product):
     return width, height, entities, ports
 
 
+@dataclass(frozen=True)
+class ModuleStep:
+    recipe: Recipe
+    machine: MachineConfig
+    count: int
+    output: Fraction        # items/min, everything supplied
+
+
+def geometry(product):
+    return fluid_cell() if product == "processing-unit" else strip(product)
+
+
+def exact_steps(entities):
+    steps = {}
+    counts = Counter((e["recipe"], e["name"]) for e in entities if "recipe" in e)
+    for (item, machine), count in counts.items():
+        recipe = RECIPES_BY_PRODUCT[item]
+        config = machine_config("smelting" if recipe.category == "smelting" else "crafting", machine)
+        steps[item] = ModuleStep(recipe, config, count, output_per_min(recipe, config, count))
+    return steps
+
+
+def module_steps(product):
+    """Exact machines and rates of one module. layout() shows the same values as floats."""
+    return exact_steps(geometry(product)[2])
+
+
 def layout(product, orientation=0):
     """Return fresh preview geometry and craft-only upper bounds per recipe."""
     if product not in PRODUCTS or orientation not in ORIENTATIONS:
         raise ValueError("Unsupported schematic product or orientation")
-    w, h, entities, ports = fluid_cell() if product == "processing-unit" else strip(product)
+    w, h, entities, ports = geometry(product)
     if orientation:
         for e in entities:
             e["x"], e["y"] = h - e["y"], e["x"]
@@ -101,14 +129,10 @@ def layout(product, orientation=0):
             p.update(position=[h - y, x], normal=[-dy, dx])
         w, h = h, w
 
-    steps = {}
-    counts = Counter((e["recipe"], e["name"]) for e in entities if "recipe" in e)
-    for (item, machine), count in counts.items():
-        recipe = RECIPES_BY_PRODUCT[item]
-        config = machine_config("smelting" if recipe.category == "smelting" else "crafting", machine)
-        steps[item] = dict(machine=machine, machines=count, ingredients=recipe.ingredients.copy(),
-                           amount=recipe.amount, seconds=float(recipe.seconds), category=recipe.category,
-                           craft_ceiling_per_min=float(output_per_min(recipe, config, count)))
+    steps = {item: dict(machine=s.machine.name, machines=s.count, ingredients=s.recipe.ingredients.copy(),
+                        amount=s.recipe.amount, seconds=float(s.recipe.seconds), category=s.recipe.category,
+                        craft_ceiling_per_min=float(s.output))
+             for item, s in exact_steps(entities).items()}
     return dict(status="schematic", product=product, orientation=orientation, width=w, height=h,
                 entities=entities, reserves=[], ports=ports, steps=steps,
                 output="chests" if product in MALL else "belt",

@@ -1,7 +1,7 @@
 import { createApi, MAX_BYTES } from "./api.mjs";
 import { createControls } from "./controls.mjs";
-import { chainText, routeText, searchText } from "./belt-view.mjs";
-import { beltTiers, currentRoutes, routeJob } from "./belts.mjs";
+import { chainText, routeText, searchText, unmetText } from "./belt-view.mjs";
+import { advise, beltTiers, currentRoutes, defaultTier, routeJob } from "./belts.mjs";
 import { demoFetch, SCENARIOS, showsDemoData } from "./demo.mjs";
 import { markAt, pinAt } from "./destinations.mjs";
 import { el } from "./dom.mjs";
@@ -221,7 +221,7 @@ function isStale() {
 
 function updateInspector() {
   renderInspector($("inspector"), {
-    ...state, stale: isStale(), onSelect: (id) => select(id, true),
+    ...state, stale: isStale(), beltTier: beltTier(), onSelect: (id) => select(id, true),
     onPanel: (panel) => {
       state.panel = panel;
       select(null);
@@ -234,24 +234,30 @@ function updateInspector() {
 let proposal = null, routing = null, router = null;
 const tiers = () => beltTiers(state.plan.districts.policy.belt, state.catalog?.belts);
 const tier = () => $("belt-tier").value;
+const beltTier = () => ($("belts").hidden ? undefined : tiers().find((t) => t.name === tier()));
+const perMin = (n) => Number(n.toFixed(3)).toLocaleString("en-US");
 $("show-belts").addEventListener("change", draw);
 $("belt-tier").addEventListener("change", update);
 $("generate-belts").addEventListener("click", () => {
   if (!editable() || routing) return;
   // Off the main thread, so the map stays usable. A job whose plan or tier changed is dropped.
-  const job = routing = { plan: state.plan, tier: tier() };
+  const job = routing = { plan: state.plan, tier: tier() }, available = tiers(), results = [];
   router = new Worker(new URL("./belt-worker.mjs", import.meta.url), { type: "module" });
   router.onmessage = ({ data }) => {
     if (routing !== job) return;
-    endRouting();
-    showRoutes({ ...job, ...data });
+    results.push(data);
+    if (results.length === 1) showRoutes({ ...data, ...job });
+    if (results.length === available.length) {
+      endRouting();
+      showComparison(advise(results, job.tier));
+    }
   };
   router.onerror = (event) => {
     if (routing !== job) return;
     endRouting();
     $("belt-report").replaceChildren(el("p", { className: "failure" }, "Routing failed. ", event.message));
   };
-  router.postMessage(routeJob(state.plan, state.map, state.planned.options, tiers().find((t) => t.name === tier())));
+  router.postMessage(routeJob(state.plan, state.map, state.planned.options, available, job.tier));
   proposal = null;
   $("belt-report").replaceChildren(el("p", { className: "dim" }, "Routing…"));
   update();
@@ -266,31 +272,51 @@ function endRouting() {
 function showRoutes(result) {
   proposal = result;
   $("show-belts").checked = true;
-  const fmt = (n) => Number(n.toFixed(3)).toLocaleString("en-US");
-  const external = el("details", {}, el("summary", {}, "External and unplaced endpoints"));
-  const report = $("belt-report");
-  const count = proposal.routes.length;
+  const fmt = perMin, external = el("details", {}, el("summary", {}, "External and unplaced endpoints"));
+  const report = $("belt-report"), swatch = (className, text) => [el("i", { className }), text];
+  const count = proposal.routes.length, { requested, connected, unmet } = proposal.totals;
   report.replaceChildren(
-    el("p", {}, el("strong", {}, `${count} route${count === 1 ? "" : "s"} · ${proposal.count} belts`),
-      ` · ${proposal.ms.toFixed(1)} ms`),
+    el("p", {}, el("strong", {}, `Connected ${fmt(connected)} of ${fmt(requested)}/min`),
+      ` · ${count} route${count === 1 ? "" : "s"} · ${proposal.count} belts · ${proposal.ms.toFixed(1)} ms`),
+    unmetText(unmet) && el("p", { className: "partial" }, "Unmet: ", unmetText(unmet)),
+    el("p", { className: "dim" }, "Between placed districts. Production is not reduced by missing belts, and sustained delivery is unverified."),
+    el("div", { id: "belt-comparison" }, el("p", { className: "dim" }, "Comparing the other tiers…")),
     el("p", { className: "dim" }, searchText(proposal.search)),
-    el("p", { className: "legend" }, el("i", { className: "in" }), "Tunnel entrance ", el("i", { className: "out" }), "Exit ",
-      el("i", { className: "bridge" }), "Bridge between modules"),
-    el("p", { className: "dim" }, "Planned items/min · sustained delivery unverified"));
+    el("p", { className: "legend" }, swatch("tier-" + proposal.tier.toLowerCase(), proposal.tier + " belt"), swatch("in", "Tunnel entrance"),
+      swatch("out", "Exit"), swatch("splitter", "Splitter"), swatch("bridge", "Bridge between modules")));
   const placed = new Set(state.plan.placements.filter((s) => s.status === "placed").map((s) => s.id));
-  for (const r of proposal.rows) {
+  const owner = new Map(proposal.rows.flatMap((r) => r.routes.map((b) => [b, r.from])));
+  proposal.rows.forEach((r, i) => {
     const parent = placed.has(r.from) && placed.has(r.to) ? report : external;
-    parent.append(el("article", {},
+    parent.append(el("article", { "data-row": i },
       el("b", {}, itemName(r.item)), el("div", {}, r.from, " → ", r.to),
       el("div", {}, `Requested ${fmt(r.requested)} · allocated ${fmt(r.allocated)}`),
-      el("div", {}, `${r.required} needed · ${r.routes.length} routed · nominal ${fmt(r.nominal)}`),
       el("strong", {}, `Connected ${fmt(r.connected)} · unmet ${fmt(r.unmet)}`),
       el("div", {}, routeText(r.routes)),
+      ...r.routes.filter((b) => b.join).map((b) => {
+        const trunk = proposal.routes[b.join.route], { x, y } = trunk.path[b.join.at];
+        return el("div", {}, `Merges into the belt from ${owner.get(trunk)} at ${x}, ${y}. ` +
+          `Together ${fmt(Math.max(...trunk.loads))} of ${fmt(b.tier)}/min`);
+      }),
       ...r.routes.flatMap((b) => b.chains.map((c) => el("div", { className: "dim" }, `${c.site} · ${chainText(c)}`))),
-      r.reason && el("div", { className: r.connected ? "partial" : "failure" }, r.reason)));
-  }
+      ...r.shortfalls.map((s) => el("div", { className: r.connected ? "partial" : "failure" }, `${fmt(s.rate)} unmet · ${s.reason}`))));
+  });
   if (external.childElementCount > 1) report.append(external);
   draw();
+}
+
+/** Connected items/min for every tier, and advice only for links that lack belt capacity. */
+function showComparison({ tiers, rows, enough }) {
+  const short = (t) => Object.values(t.unmet).some((n) => n > 1e-6);
+  $("belt-comparison").replaceChildren(
+    el("table", {}, el("thead", {}, el("tr", {}, ["Tier", "Belt / min", "Connected", "Unmet"].map((h) => el("th", { scope: "col" }, h)))),
+      el("tbody", {}, tiers.map((t) => el("tr", { "aria-current": t.name === proposal.tier ? "true" : undefined },
+        el("td", {}, t.name), el("td", {}, perMin(t.rate)), el("td", {}, `${perMin(t.connected)} / ${perMin(t.requested)}`),
+        el("td", {}, (short(t) ? unmetText(t.unmet) : "none") + (t.limited ? " · search limit reached" : "")))))),
+    el("p", { className: "dim" }, enough ? `${enough} is the lowest tier where belt capacity limits no link here.` :
+      "Belt capacity limits a link in every available tier.", " Checked banks keep basic belts in all of them."));
+  rows.forEach((advice, i) => advice &&
+    $("belt-report").querySelector(`[data-row="${i}"]`).append(el("div", { className: "advice" }, advice.text)));
 }
 
 function update() {
@@ -298,7 +324,7 @@ function update() {
   $("belts").hidden = !policy?.belt || !state.plan.districts.links || state.demoMode;
   const choices = $("belts").hidden ? [] : tiers().map((t) => [t.name, `${t.name} · ${t.rate.toLocaleString("en-US")}/min`]);
   if (choices.length && choices.join() !== [...$("belt-tier").options].map((o) => [o.value, o.text]).join())
-    $("belt-tier").replaceChildren(...choices.map(([value, text]) => el("option", { value }, text)));
+    $("belt-tier").replaceChildren(...choices.map(([value, text]) => el("option", { value, selected: value === defaultTier(tiers()) }, text)));
   if (routing && !currentRoutes(routing, state.plan, isStale(), tier())) {
     endRouting();
     $("belt-report").replaceChildren();
@@ -585,7 +611,7 @@ function draw() {
   requestAnimationFrame(() => {
     queued = false;
     renderer.draw({ ...state, entityView: $("view-mode").value === "entity",
-      belts: $("show-belts").checked ? proposal?.routes : undefined,
+      belts: $("show-belts").checked ? proposal?.entities : undefined, beltTier: beltTier(),
       placements: state.plan?.placements ?? [], ...pinsAndLegs() });
     readout();
   });

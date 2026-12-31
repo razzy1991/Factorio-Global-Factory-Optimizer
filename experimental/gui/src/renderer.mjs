@@ -1,5 +1,6 @@
 // Draws everything on one canvas. Terrain, resources and structures are prepared once as images.
 import { drawRoutes } from "./belt-view.mjs";
+import { tierEntity } from "./belts.mjs";
 import { PIN_HEIGHT, pinTip } from "./destinations.mjs";
 import { drawEntities } from "./entities.mjs";
 import { CHUNK, PALETTE } from "./raster.mjs";
@@ -97,7 +98,7 @@ export function createRenderer(canvas) {
     ctx.fillText(text, x, y);
   }
 
-  function drawDistricts(view, visible, placements, selected, entityView) {
+  function drawDistricts(view, visible, placements, selected, entityView, beltTier) {
     // At overview scales a frame can contain 200 copies of the exact same pinned
     // plate bank. Paint it once per orientation at this zoom and device resolution.
     const banks = new Map();
@@ -122,7 +123,7 @@ export function createRenderer(canvas) {
           banks.set(p.orientation, image);
         }
         ctx.drawImage(banks.get(p.orientation), ...box);
-      } else if (detailed) drawEntities(ctx, p, box, view.scale);
+      } else if (detailed) drawEntities(ctx, p, box, view.scale, (e) => tierEntity(p, e, beltTier));
       ctx.strokeStyle = color;
       ctx.lineWidth = p.id === selected ? 3 : 2;
       ctx.setLineDash([8, 5]);
@@ -238,7 +239,7 @@ export function createRenderer(canvas) {
       canvas.width = Math.round(canvas.clientWidth * ratio);
       canvas.height = Math.round(canvas.clientHeight * ratio);
     },
-    draw({ view, layers, placements, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true, belts = [] }) {
+    draw({ view, layers, placements, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true, belts = [], beltTier }) {
       const width = canvas.clientWidth, height = canvas.clientHeight, visible = visibleBounds(view, width, height);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -250,7 +251,7 @@ export function createRenderer(canvas) {
         drawStructureDetail(view, visible);
       }
       const placed = placements.filter((p) => p.status === "placed");
-      if (layers.has("districts")) drawDistricts(view, visible, placed, selected, entityView);
+      if (layers.has("districts")) drawDistricts(view, visible, placed, selected, entityView, beltTier);
       if (layers.has("districts")) drawLegs(view, legs);
       drawRoutes(ctx, belts, (x, y) => worldToScreen(view, x, y), view.scale);
       if (layers.has("grid")) drawGrid(view, width, height, visible);
@@ -264,7 +265,7 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = ghost.pending ? "#fff" : "#ff655c";
         ctx.lineWidth = 3;
         ctx.fillRect(...box);
-        if (entityView) drawEntities(ctx, ghost, box, view.scale);
+        if (entityView) drawEntities(ctx, ghost, box, view.scale, (e) => tierEntity(ghost, e, beltTier));
         ctx.strokeRect(...box);
       }
     },

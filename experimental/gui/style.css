@@ -72,8 +72,17 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(310px
 #belt-report .partial { color: var(--warn); }
 #belt-report p { margin-top: 5px; }
 #belt-report .legend i { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 8px; }
-#belt-report .legend .in { background: #ffb454; margin-left: 0; }
-#belt-report .legend .out { background: #65d8ff; }
+#belt-report .legend i:first-child { margin-left: 0; }
+#belt-report .legend .tier-basic { background: #ffca54; }
+#belt-report .legend .tier-fast { background: #ff6a5e; }
+#belt-report .legend .tier-express { background: #5db4ff; }
+#belt-report .legend .tier-turbo { background: #9be05a; }
+#belt-report .legend .in { background: #f4efe2; }
+#belt-report .legend .out { background: #b9aef5; }
+#belt-report .legend .splitter { background: #ff9ff3; }
+#belt-report table { margin-top: 6px; }
+#belt-report tr[aria-current] { background: var(--raised); font-weight: 600; }
+#belt-report .advice { color: var(--info); }
 #belt-report .legend .bridge { background: #9a6be0; }
 #editor select { width: 100%; margin-top: 4px; }
 #feedback { position: absolute; left: 10px; bottom: 42px; max-width: calc(100% - 80px); padding: 8px 12px; background: #22252aef; border-left: 3px solid var(--info); pointer-events: none; }

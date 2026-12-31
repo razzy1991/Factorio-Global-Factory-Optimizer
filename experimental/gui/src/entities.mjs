@@ -13,7 +13,13 @@ const colors = {
   "iron-gear-wheel": "#cfdee7", "transport-belt": gold, inserter: "#ffa745",
 };
 
-export function drawEntities(ctx, p, [x, y, width], scale) {
+const tiers = { "": "#ffca54", "fast-": "#ff6a5e", "express-": "#5db4ff", "turbo-": "#9be05a" };
+
+/** Game-like tier color for any belt, underground belt or splitter name. */
+export const beltColor = (name) => tiers[name.match(/^(fast-|express-|turbo-)?/)[0]];
+
+/** `as` may return an entity as built at another belt tier. It never changes the layout itself. */
+export function drawEntities(ctx, p, [x, y, width], scale, as = (e) => e) {
   if (!p.layout || scale < 1) return;
   ctx.save();
   ctx.translate(x + (p.orientation ? width : 0), y);
@@ -37,7 +43,8 @@ export function drawEntities(ctx, p, [x, y, width], scale) {
     ctx.strokeRect(r.x, r.y, r.width, r.height);
     ctx.setLineDash([]);
   }
-  for (const e of p.layout.entities) {
+  for (const planned of p.layout.entities) {
+    const e = as(planned);
     const { name, recipe } = e;
     const furnace = name.endsWith("furnace"), assembler = name.startsWith("assembling");
     if (scale < 3 && !assembler && !furnace) continue;
@@ -74,13 +81,15 @@ export function drawEntities(ctx, p, [x, y, width], scale) {
           }
         }
       }
-    } else if (name.includes("belt") || name === "splitter") {
-      const w = name === "splitter" ? 2 : 1;
+    } else if (name.includes("belt") || name.endsWith("splitter")) {
+      const w = name.endsWith("splitter") ? 2 : 1, color = beltColor(name);
       rect(ink, -w/2, -.51, w, 1.02);
       rect(e.bridge ? "#9a6be0" : "#5b6366", -w/2 + .11, -.51, w - .22, 1.02);
-      if (name !== "transport-belt") rect(gold, -w/2, .23, w, .18);
+      if (!name.endsWith("transport-belt")) rect(color, -w/2, .23, w, .18);
+      // Tier marks along both edges stay visible when the arrow is too small.
+      for (const side of [-w/2 + .11, w/2 - .2]) rect(color, side, -.51, .09, 1.02);
       if (scale >= 7) {
-        ctx.strokeStyle = gold;
+        ctx.strokeStyle = color;
         ctx.lineWidth = .16;
         ctx.beginPath();
         ctx.moveTo(-.3, .12);

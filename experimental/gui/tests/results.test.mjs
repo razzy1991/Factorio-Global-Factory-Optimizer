@@ -28,6 +28,9 @@ test("port loads separate the plan from full use, and leave fuel unplanned", () 
     { label: "Out · Copper cable", planned: 1000, full: 1080, limit: 900, status: "Over the limit" },
     { label: "In · Coal × 2", planned: null, full: null, limit: 450, status: "Not planned" },
     { label: "Out · Copper cable", planned: 900, full: 900, limit: 900, status: "Fits" }]);
+  // Fast belts double what the port carries. The need stays the same.
+  assert.deepEqual(portLoads({ ports_required: [{ ...row, planned: 1000, enough: false }] }, 2),
+    [{ label: "Out · Copper cable", planned: 1000, full: 1080, limit: 1800, status: "Fits" }]);
   assert.deepEqual(portLoads({}), []);
 });
 

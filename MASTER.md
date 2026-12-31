@@ -8,9 +8,24 @@
 - 196 tests passed including 12 focused tests. Four skipped for absent private maps and pinned banks. The existing GUI schema and belt allocation reader accepted all five responses. No construction or sustained delivery check.
 - [Claude confirmed the existing contract](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38#issuecomment-8258120206). Unequal circuit districts at 900, 450 and 90/min used five, three and one modules with final utilization of 100%, 50% and 50%. The GUI allocation reader reported 450, 225 and 45/min at half copper supply using one product-wide factor. No routing or GUI changes. Independent Claude review then Harry's decision.
 
-## Current · Belt routing v0.2a in review
+## Current · Belt routing v0.2b in review
 
-[Draft PR #37](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/37) from `01913f6` (merged #36). Code checked at `83b2a39`. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v02a).
+[Draft PR #38](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38) from `4bc9b13` (merged #37). Code checked at `7cb1b49`. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v02b).
+
+- Reference target met. Fast belts connect 2,250 of 2,250/min. [Two copper banks merge through one splitter](experimental/gui/screenshots/belt-splitter.png). Basic belts still connect 1,800, and [the report explains the other 450](experimental/gui/screenshots/belt-tiers.png) as belt capacity that fast resolves. Express also connects 2,250.
+- One logistics tier, fast by default, covers routes, tunnels, splitters, schematic module belts and bridges. Checked banks keep basic belts, 900/min per port. `policy.belt`, the planner's own unit, stays basic. District sizes, identities, locks and saves do not depend on the tier.
+- Unmet throughput is split into belt capacity, unchanged basic belts, module capacity, ports, blocked ground, search limit and supply. Only belt capacity gets a tier recommendation, taken from a complete routing in that tier.
+- 28 districts went from 7,200 to 8,100 (basic) and 8,550 (fast) of 11,250. 85 districts stay at 2,250 of 49,500, mostly for missing ports. Routing the reference takes about 100 ms in Node, up from 26. The page kept its frame rate while the largest plan routed.
+- Passed 189 GUI tests, 264 Python tests (16 skipped without private inputs) and 20,000 random merge maps. The three live Chromium checks ran in a cloud container with stand-in bank drawings. **Not repeated with the pinned bank catalog or private maps.**
+- Splitters only merge. No split outputs, second feed points, route export or in-game check. No shared contract changed.
+
+Independent Codex review, then Harry.
+
+**In-game status.** Harry confirmed that the earlier plate bank test in Factorio was completed. No measurements were recorded here. It covers that one bank. Newer layouts, bridges, routes and splitters are not validated in the game.
+
+## Previous checkpoint · Belt routing v0.2a (merged #37)
+
+[PR #37](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/37) from `01913f6` (merged #36). Code checked at `83b2a39`. [Comparison](experimental/gui/README.md#results-against-earlier-versions).
 
 - Reference target met. 1,800 of 2,250/min connect (iron 900, copper 900), up from 270. The other 450 copper is reported as needing a merge. [Two routes](experimental/gui/screenshots/belt-routes.png), [one tunnel](experimental/gui/screenshots/belt-crossing.png), [24 bridge belts](experimental/gui/screenshots/belt-bridges.png). No constraint was relaxed.
 - By step: joined modules 900, route order 1,800 with 438 belts, tunnels 1,800 with 309. The v0.1 cap of 24,000 steps per search was too low for the surface-only result. It is now 60,000, and 240,000 for a whole proposal.
@@ -19,11 +34,11 @@
 - A seeded stress run outside the repo routed about 49,000 random maps and found no broken pairing, overlap or protected tile.
 - No splitters, merging, route export or in-game check. Nothing here shows sustained delivery.
 
-Stop for Harry's review. v0.2b needs separate approval.
+v0.2b followed above.
 
 ## Previous checkpoint · Belt routing v0.1 (merged #36)
 
-[Draft PR #36](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/36) from `1521472` including merged #29. Code checked at `3d4a1b7`. [Comparison](experimental/gui/README.md#results-against-v01).
+[PR #36](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/36) from `1521472` including merged #29. Code checked at `3d4a1b7`. [Comparison](experimental/gui/README.md#results-against-earlier-versions).
 
 - Chrome 159, synthetic 1,800 iron plates and 900 circuits/min net. One 127-tile route in 4.2 ms. One exposed module connects 270 copper plates/min on a nominal 900/min belt. Across three internal links, 1,080 copper and 900 iron plates/min remain unmet. [The second copper bank lacks a free input and the iron approach is blocked](experimental/gui/screenshots/belt-failure.png).
 - Clean archive with pinned bank catalog. Passed 206 planner/district, 24 game-data/catalog, 8 Windows launcher and 145 GUI tests. Skipped 14 private-map tests. The targeted live check used ports 8865/8866 because another workspace used the defaults.
@@ -31,7 +46,7 @@ Stop for Harry's review. v0.2b needs separate approval.
 
 ## Previous checkpoint · Spatial production layout integration (3B.2 merged)
 
-[Draft PR #29](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/29) from `3f0f1ce` (merged #24–28). Code checked at `eecc11c`. [Replay](experimental/gui/README.md#verify-3b2) · [Layout accounting](experimental/gfoe/PRODUCTION_LAYOUTS.md).
+[PR #29](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/29) from `3f0f1ce` (merged #24–28). Code checked at `eecc11c`. [Replay](experimental/gui/README.md#verify-3b2) · [Layout accounting](experimental/gfoe/PRODUCTION_LAYOUTS.md).
 
 - The synthetic 1,800 iron plate and 900 circuit net plan placed all six districts. [Five paired modules](experimental/gui/screenshots/spatial-repeats.png) install 1,350 circuits/min nominal, with 450 surplus and 900 achievable after cable. [Machine mismatch](experimental/gui/screenshots/spatial-fallback.png) retained estimated rows. Screenshots predate the header bump. One local engine call each took 135 ms before and 143 ms after, excluding map file loading and GUI.
 - Whole repeats, growth, access and ports turn together. Checked banks retain priority. Saved format 0.2 is unchanged. A changed locked footprint rejects replay. Unsupported recipes stay outside production and export. No in-game, routing or sustained throughput verification.
@@ -41,7 +56,7 @@ Stop for Harry's review. v0.2b needs separate approval.
 
 ## Previous checkpoint · Production-driven factory workspace (3B.1 merged)
 
-[Draft PR #27](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/27) from `f4c3149` (merged #24–26). Code verified at `0a25d0a`. [Start](experimental/gui/README.md#run) · [Replay and timings](experimental/gui/README.md#verify-3b1) · [Workspace](experimental/gui/screenshots/workspace.png) · [Held site rejection](experimental/gui/screenshots/workspace-lock.png).
+[PR #27](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/27) from `f4c3149` (merged #24–26). Code verified at `0a25d0a`. [Start](experimental/gui/README.md#run) · [Replay and timings](experimental/gui/README.md#verify-3b1) · [Workspace](experimental/gui/screenshots/workspace.png) · [Held site rejection](experimental/gui/screenshots/workspace-lock.png).
 
 - Live catalog and engine planning, repeated districts, net/gross goals, supply, idle capacity, gaps, installed and placed capacity. The inspector reads twelve independent schematic examples. No planner or export algorithm changes.
 - Sessions use `gfoe-planner/0.2`. Old IDs cannot safely map to repeated sites. Opening 0.1 checks the map and asks before restoring inputs without old sites, locks or source overrides. Replans hold manual and locked sites and report rejected IDs.

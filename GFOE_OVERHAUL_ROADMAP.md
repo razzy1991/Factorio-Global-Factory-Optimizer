@@ -5,24 +5,29 @@
 Harry approved this three-milestone sequence after #20, later added 2.1, and then split the production engine (3A) from the interface that uses it (3B). Land a usable planning workflow first. Let gameplay problems determine which [V2 architecture](GFOE_ARCHITECTURE_V2.md) ideas, advanced optimization and larger benchmarks to revisit. Each milestone needs its own implementation approval and review.
 
 1. **Practical Factory Planner v0.1** (merged #21). Edit, rotate and lock districts, choose ore on the map, recover simple placement conflicts and reopen decisions safely. Use existing catalog dimensions for exact matches. [Instructions and checks](experimental/gui/README.md).
-2. **Entity-Based Factory Preview** (merged #22). Show the existing catalog banks and schematic rows. [Export one checked plate bank](experimental/gui/README.md#try-one-plate-bank-in-factorio) for Harry’s first test. Test its actual construction in Factorio **before expanding the module catalog**. Check placement, orientation, access and interfaces against the preview. Record failures and resolve them before adding more layouts.
+2. **Entity-Based Factory Preview** (merged #22). Show the existing catalog banks and schematic rows. [Export one checked plate bank](experimental/gui/README.md#try-one-plate-bank-in-factorio) for Harry’s first test. Test its actual construction in Factorio **before expanding the module catalog**. Harry confirmed this test was completed. No measurements were recorded, and newer layouts are not covered by it. Check placement, orientation, access and interfaces against the preview. Record failures and resolve them before adding more layouts.
    - **2.1 Application Usability & Planning Workflow** (merged #23). One launcher, app identity and connection status, stricter saved plans, redo. No planner changes. [Instructions](experimental/gui/README.md#run).
 3. **Production-driven planning.** Targets decide the districts. Each step needs separate approval.
    - **3A Production-Driven Planning Engine** (merged #24). Net targets to upstream production, repeated districts, catalog layouts, sites and explicit gaps, behind a new endpoint. Backend, fixtures and documentation only. [Design and limits](GFOE_PRODUCTION_ENGINE.md).
-   - **3B.1 Production-driven graphical workspace** (Codex, [draft #27](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/27)). [Plan from goals](experimental/gui/README.md), inspect capacity and gaps, edit sites and restore decisions. The twelve gallery layouts are schematic references only.
-   - **3B.2 Spatial production layout catalog integration** (Codex, [draft #29](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/29), in review). Match recipe, selected machine and available inputs. Check ingredient-limited rates and machine ratios before counting capacity. Calculate module repetitions, partial use and surplus installed capacity. Reserve the entire repeated footprint, access and growth space **before** placement. Rotate entities, input/output ports and repeat offsets together. Preserve compatible checked banks. For incompatible layouts, explain the mismatch and fall back to the existing estimate and schematic rows. Test both orientations, supply constraints, locks and protected-land rejection. Keep preview-only recipes outside production and export.
+   - **3B.1 Production-driven graphical workspace** (merged #27). [Plan from goals](experimental/gui/README.md), inspect capacity and gaps, edit sites and restore decisions. The twelve gallery layouts are schematic references only.
+   - **3B.2 Spatial production layout catalog integration** (merged #29). Match recipe, selected machine and available inputs. Check ingredient-limited rates and machine ratios before counting capacity. Calculate module repetitions, partial use and surplus installed capacity. Reserve the entire repeated footprint, access and growth space **before** placement. Rotate entities, input/output ports and repeat offsets together. Preserve compatible checked banks. For incompatible layouts, explain the mismatch and fall back to the existing estimate and schematic rows. Test both orientations, supply constraints, locks and protected-land rejection. Keep preview-only recipes outside production and export.
    - **Belt Routing v0.1 · Throughput-aware point-to-point routing** (merged #36). Route allocated flows between exposed ports with bounded surface search.
-   - **Belt Routing v0.2a · Module pass-through, route ordering, underground crossings** (Claude Code, [draft #37](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/37), in review). Join repeated modules with bridge belts, try several link orders and tunnel under belts. [Rules, limits and results](experimental/gui/README.md#belt-routing-v02a).
+   - **Belt Routing v0.2a · Module pass-through, route ordering, underground crossings** (merged #37). Join repeated modules with bridge belts, try several link orders and tunnel under belts.
+   - **Belt Routing v0.2b · Splitters, merging and belt tiers** (Claude Code, [draft #38](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38), in review). Merge several sources into one chain and use one logistics tier, fast by default, for routes, module belts and bridges. `policy.belt` stays basic. [Rules, limits and results](experimental/gui/README.md#belt-routing-v02b).
    - **3C Manual district management and production reconciliation** (separate approval). Add explicit create, duplicate and remove operations. Reconcile capacity, ingredients, upstream dependencies and target gaps with player decisions and locks.
 4. **Validated Construction Exports and in-game testing.** Validate each proposed construction group and its dependencies, require player approval and test imports and operation in Factorio. Keep geometry, connectivity and observed sustained delivery separate.
 
 ### Future belt milestones · each requires separate approval
 
-- **Belt Routing v0.2b · Splitters and merging** — feed one chain from several sources. The reference plan needs it for its last 450 copper/min.
-- **Distribution networks** — allocate loads across districts and parallel chains.
+- **Second feed points along a module chain** — deferred from v0.2b.
+- **Distribution networks** — split one output between destinations and allocate loads across districts and parallel chains.
 - **Shared logistics corridors** — reserve lanes and account for shared capacity.
 - **Routing-aware placement** — compare access and congestion while protecting manual positions and locks.
 - **Validated blueprint export** — verify complete entity groups, seek player approval and test import and operation separately.
+
+### Deferred
+
+- **Mining Patch Planner research** — deferred by Harry. No agent should start it without a new approval.
 
 ## Historical V2 schedule · reference only
 

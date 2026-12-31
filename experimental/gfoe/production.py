@@ -76,19 +76,25 @@ def machine_rate(request, item, game):
 
 
 def balances(request, order, scale, game):
-    """Gross demand and its right-hand slope as the uniform target fraction grows."""
+    """Gross demand and right-hand slope of production at a uniform plan fraction.
+
+    Directed work satisfies demand first. Only the residual can consume finished
+    supply. Both automatic and directed work require the same recipe inputs.
+    """
     slope = defaultdict(Fraction, request["targets"])
     demand = defaultdict(Fraction, {k: v * scale for k, v in slope.items()})
     for item in order:
-        yield item, demand[item], slope[item]
+        floor = request["directed"].get(item, 0)
+        residual = demand[item] - floor * scale
+        change = slope[item] - floor
+        yield item, demand[item], residual, change
         if item in RAW:
             continue
-        made = demand[item] - supplied(request, item)
-        if made < 0:
-            continue
+        made = residual - supplied(request, item)
+        active = made > 0 or (made == 0 and change > 0)
         for ingredient, ratio in input_ratios(game.recipes[item]).items():
-            demand[ingredient] += made * ratio
-            slope[ingredient] += slope[item] * ratio
+            demand[ingredient] += (floor * scale + max(0, made)) * ratio
+            slope[ingredient] += (floor + (change if active else 0)) * ratio
 
 
 def maximum(request, order, game):
@@ -101,27 +107,32 @@ def maximum(request, order, game):
     while scale < 1:
         step = 1 - scale
         limiting = []
-        for item, demand, slope in balances(request, order, scale, game):
-            if not slope:
-                continue
-            if item not in RAW:
-                demand -= supplied(request, item)
+        for item, demand, residual, change in balances(request, order, scale, game):
             if item in RAW:
                 remaining = request["raw_limits"][item] - demand
-            elif demand < 0:
-                step = min(step, -demand / slope)
-                continue
-            elif demand < surplus(request, item):
-                step = min(step, (surplus(request, item) - demand) / slope)
-                continue
-            elif item in request["machine_caps"]:
-                capacity = request["machine_caps"][item] * machine_rate(request, item, game)
-                remaining = surplus(request, item) + capacity - demand
+                slope = change
             else:
-                continue
-            if remaining == 0:
-                limiting.append(item)
-            step = min(step, remaining / slope)
+                # Advance to the next finished-supply breakpoint. Idle machines
+                # still need inputs, so exhausting them changes only the cap.
+                extra = residual - supplied(request, item)
+                if extra < 0 and change > 0:
+                    step = min(step, -extra / change)
+                if item not in request["machine_caps"]:
+                    continue
+                floor = request["directed"].get(item, 0)
+                capacity = request["machine_caps"][item] * machine_rate(request, item, game)
+                # max(directed, demand - supply - idle) must fit the cap.
+                if floor:
+                    step = min(step, capacity / floor - scale)
+                    if capacity == floor * scale:
+                        limiting.append(item)
+                        continue
+                remaining = capacity + surplus(request, item) - extra - floor * scale
+                slope = change + floor
+            if slope > 0:
+                if remaining == 0:
+                    limiting.append(item)
+                step = min(step, remaining / slope)
         if limiting:
             return scale, sorted(limiting)
         scale += step
@@ -130,15 +141,19 @@ def maximum(request, order, game):
 
 def requirements(request, order, scale, game):
     products, raw = {}, {}
-    for item, demand, _ in balances(request, order, scale, game):
+    for item, demand, residual, _ in balances(request, order, scale, game):
         if item in RAW:
             limit = request["raw_limits"][item]
             raw[item] = dict(required=demand, limit=limit, deficit=max(Fraction(0), demand - limit))
             continue
         recipe = game.recipes[item]
         available = surplus(request, item)
-        made = max(Fraction(0), demand - supplied(request, item))
-        used = min(available, made)
+        directed = request["directed"].get(item, 0) * scale
+        remaining = max(Fraction(0), residual - supplied(request, item))
+        made = directed + remaining
+        used = min(available, remaining)
+        excess = max(Fraction(0), -residual)
+        demand += excess
         operating = made - used
         per_machine = machine_rate(request, item, game)
         count = units_needed(operating, per_machine)
@@ -154,6 +169,8 @@ def requirements(request, order, scale, game):
             excess_capacity=planned - operating, reserved_machines=expanded - count,
             machine_cap=cap, machine_deficit=max(0, count - cap) if cap is not None else 0,
             inputs={k: made * ratio for k, ratio in input_ratios(recipe).items()})
+        if item in request["directed"]:
+            products[item].update(directed=directed, excess_output=excess)
         if request["existing_supply"]:
             products[item].update(existing_supply=supplied(request, item), existing_supply_used=demand - made)
     return dict(products=products, raw=raw)
@@ -167,8 +184,11 @@ def data_source(game):
             f"{limits} Fuel and power estimates use built-in values.")
 
 
-def plan(data, game=BUILT_IN):
+def plan(data, game=BUILT_IN, *, directed=None):
     request, order = validate(data, game)
+    request["directed"] = directed or {}
+    if directed:
+        order = production_order(request["targets"].keys() | directed.keys(), game.recipes)
     fraction, limiting = maximum(request, order, game)
     targets = {item: dict(requested=value, achieved=value * fraction, deficit=value * (1 - fraction))
                for item, value in request["targets"].items()}

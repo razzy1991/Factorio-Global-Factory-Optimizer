@@ -1,5 +1,13 @@
 ﻿# GFOE - Current handoff
 
+## Verified checkpoint · Manual district management 3C.1 backend
+
+[Draft #39](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/39) from `4bc9b13` (merged #37). Code checked at `b3367ff`. [API and replay](experimental/gfoe/API.md#manual-district-management-3c1).
+
+- The synthetic 1,800 plate and 900 circuit/min net plan held iron-plate-1 across two additions, duplication and removal. Each 900/min addition replaced automatic work. Copying the circuit district raised iron and copper ore from 2,700 and 1,350/min to 3,600 and 2,700. Removal restored both. All five plans placed completely.
+- 196 tests passed including 12 focused tests. Four skipped for absent private maps and pinned banks. The existing GUI schema and belt allocation reader accepted all five responses. No construction or sustained delivery check.
+- [Claude confirmed the existing contract](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38#issuecomment-8258120206). Unequal circuit districts at 900, 450 and 90/min used five, three and one modules with final utilization of 100%, 50% and 50%. The GUI allocation reader reported 450, 225 and 45/min at half copper supply using one product-wide factor. No routing or GUI changes. Independent Claude review then Harry's decision.
+
 ## Current · Belt routing v0.2b in review
 
 [Draft PR #38](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38) from `4bc9b13` (merged #37). Code checked at `7cb1b49`. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v02b).

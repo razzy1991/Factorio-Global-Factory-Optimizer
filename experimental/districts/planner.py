@@ -59,6 +59,9 @@ class Planner:
         self.steps = {s["id"]: s for s in self.plan["steps"]}
         unknown = set(policy.placement) - set(self.steps)
         check(not unknown, f"Placement for unknown step {', '.join(sorted(unknown))}")
+        self.unavailable = set()
+        self.frozen = set()
+        self.prior_order = ()
         self.homes = {}             # district id -> {"kind", "parts": [part]}
         self.left = {id: 1 for id in self.steps}
         self.idle, self.consumed = {}, Counter()
@@ -159,9 +162,28 @@ class Planner:
         whole = max(0, math.ceil(share / full) - 1)
         return [full] * whole + [share - full * whole]
 
+    def names(self, base):
+        ordinal = 1
+        while True:
+            key = f"{base}-{ordinal}"
+            if key not in self.unavailable:
+                yield key
+            ordinal += 1
+
+    def assign(self, management):
+        """Reserve exact shares before distributing remaining work."""
+        self.unavailable = management.retired | management.assignments.keys()
+        self.frozen = management.frozen
+        self.prior_order = management.previous
+        for key, rates in management.assignments.items():
+            for item, amount in rates.items():
+                step = self.steps[item]
+                self.put(key, step["category"], step, amount / step["outputs"][item])
+
     def spread(self, step, share):
-        for k, part in enumerate(self.split(step, share), 1):
-            self.put(f"{step['id']}-{k}" if self.instances else step["id"], step["category"], step, part)
+        names = self.names(step["id"])
+        for part in self.split(step, share):
+            self.put(next(names) if self.instances else step["id"], step["category"], step, part)
 
     def reuse(self):
         """Idle machines at every matching site first, then empty slots. Nothing is ever removed."""
@@ -185,22 +207,23 @@ class Planner:
 
     def seed(self):
         """Mines stand alone. Science packs and mall products share a district up to a size limit."""
-        load = {}
+        load, names = {}, {}
         for s in self.plan["steps"]:
             kind, share = s["category"], self.left[s["id"]]
-            if kind in HOSTS or share <= EPS:
+            if kind in HOSTS or not positive(share):
                 continue
             if kind == "extraction":
                 self.put(s["id"], kind, s, share)
                 continue
+            pool = names.setdefault(kind, self.names(kind))
             for part in self.split(s, share, self.policy.seed_machines):
                 n = up(s["machines"] * part)
                 bins = load.setdefault(kind, [])
-                k = next((k for k, used in enumerate(bins) if used + n <= self.policy.seed_machines), len(bins))
+                k = next((k for k, (_, used) in enumerate(bins) if used + n <= self.policy.seed_machines), len(bins))
                 if k == len(bins):
-                    bins.append(0)
-                bins[k] += n
-                self.put(f"{kind}-{k + 1}", kind, s, part)
+                    bins.append([next(pool), 0])
+                bins[k][1] += n
+                self.put(bins[k][0], kind, s, part)
 
     def order(self):
         """Consumers before their suppliers, so each supplier sees where its output is needed."""
@@ -223,7 +246,7 @@ class Planner:
     def place(self, step, loop):
         """Compare one shared district with production beside each consumer."""
         id, share, kind = step["id"], self.left[step["id"]], step["category"]
-        if share <= EPS:
+        if not positive(share):
             return
         items = list(step["outputs"])
         makers = [s for s in self.plan["steps"] if set(s["outputs"]) & set(items)]
@@ -273,7 +296,7 @@ class Planner:
             rate = self.net(home).get(item, 0)
             if rate > 0:
                 fixed += rate
-            elif d["kind"] in HOSTS[kind]:
+            elif home not in self.frozen and d["kind"] in HOSTS[kind]:
                 if rate:
                     local[home] = -rate
             else:
@@ -452,6 +475,9 @@ class Planner:
         self.seed()
         for step, loop in self.order():
             self.place(step, loop)
+        if self.prior_order:
+            # Source order breaks allocation ties. Keep surviving sources in order.
+            self.homes = {k: self.homes[k] for k in self.prior_order if k in self.homes} | self.homes
         links, unmet = self.links()
         districts = [self.describe(h) for h in self.homes]
         if unmet:
@@ -500,13 +526,15 @@ def arrange(modules, *, origins=False):
     return box, [(left[index], y) for index, y in offsets]
 
 
-def plan_districts(raw, policy=None, *, instances=False, beside=()):
+def plan_districts(raw, policy=None, *, instances=False, beside=(), management=None):
     """With instances, demand beyond one district adds districts named after their product.
 
     Steps in beside are made next to their consumers where possible, to match a combined layout.
     """
     check(isinstance(raw, dict), "Invalid plan")
     planner = Planner(raw, policy or Policy(growth=raw.get("growth", Policy.growth)), instances, beside)
+    if management:
+        planner.assign(management)
     result = planner.run()
     if "reused" in planner.plan:
         result.update(reused=planner.plan["reused"], shortages=planner.plan["shortages"])

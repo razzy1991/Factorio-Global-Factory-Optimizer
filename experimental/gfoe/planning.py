@@ -112,3 +112,20 @@ def site_warnings(options, districts, placements, destinations):
         if row["basis"] == "none":
             warnings.append(f"{row['item']} has no located ore or destination. Its position is arbitrary.")
     return warnings
+
+
+def resite(world, districts, options, products, game, previous):
+    """Try prior automatic sites first. Only soft preferences can be relaxed."""
+    prior = {d["id"]: previous[d["id"]]["point"] for d in districts["districts"]
+             if previous.get(d["id"], {}).get("point") and d["id"] not in options["fixed"]}
+    if not prior:
+        return sited(world, districts, options, products, game)
+    preferred = preferences(dict(options, fixed={**prior, **options["fixed"]}))
+    try:
+        held = sited(world, districts, preferred, products, game)
+    except PlacementError:
+        return sited(world, districts, options, products, game)
+    if all(p["status"] == "placed" for p in held[0]):
+        return held
+    retry = sited(world, districts, options, products, game)
+    return max((held, retry), key=lambda result: sum(p["status"] == "placed" for p in result[0]))

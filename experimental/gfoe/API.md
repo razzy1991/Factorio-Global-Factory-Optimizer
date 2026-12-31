@@ -289,6 +289,7 @@ need, with layouts, sites and explicit gaps. [Design, limits and handoff](../../
 
 ```ts
 type EngineRequest = {
+  management?: Management,
   map: object, options?: object, // as in /api/plan. fixed and ore use engine district IDs
   production_request: {
     targets: Record<string,Rate>,
@@ -304,6 +305,7 @@ type EngineRequest = {
 type Readiness = "construction-ready"|"blueprint-backed"|"schematic"
 type EnginePlan = Plan & {                  // every /api/plan field, same shapes
   engine:"gfoe-engine/0.1",
+  management?: ManagementResult,
   targets:Record<string,{
     basis:"net"|"gross", requested:Exact, net:Exact|null, gross:Exact|null,
     achieved:Exact, deficit:Exact, status:"planned"|"short"|"incomplete"|"unsupported"
@@ -402,6 +404,107 @@ reduce it and `incomplete` when any district in its chain has no site.
 **Unmodeled needs.** Estimates for new production only. Fuel assumes 90 kW per working
 stone or steel furnace and 4 MJ coal. Power covers assemblers and electric furnaces,
 with 1/30 standby drain. Nothing is planned to supply them.
+
+### Manual district management (3C.1)
+
+Opt in with a top-level `management` object on the same engine endpoint. Omit
+it for the original request and response. The endpoint remains stateless.
+Start with `management: {}` on the current factory, including its options,
+then pass the returned `management.state` unchanged with each edit or replan.
+Keep sending the map and full production request. Use at least one supported target.
+
+```ts
+type Management = {
+  state?: object,                           // opaque previous management.state
+  locked?: string[], built?: string[], protected?: string[], // IDs to hold
+  operation?: {action:"add", product:string, rate:Rate}
+            | {action:"duplicate"|"remove", id:string}
+}
+type ManagementResult = {
+  state:object,
+  changed:string[],                        // includes removed IDs
+  affected_links:{item:string, from:string, to:string}[]
+}
+```
+
+- Add one supported product at a positive items/min rate. Duplicate copies the
+  source's exact production steps including local ingredients, retaining the
+  original. A copy gets a fresh `manual-N` ID and its own proposed site. Machine
+  choices and headroom are plan-wide. Retired IDs stay retired in this history.
+  Each instance gains `explicit:boolean` for player additions and copies.
+- Remove a proposal by ID. If the net goal still requires the work, the engine
+  may propose replacement capacity with another ID. Reducing a net goal is a
+  separate edit. The source of a duplicate stays committed until removed.
+- Declare built, protected and locked IDs when adopting the plan. These holds
+  persist, as do fixed positions, ore selections and approved reservations.
+  Supply `fixed` when adopting an existing position. Otherwise a lock takes the
+  returned site. Protecting an unplaced ID, moving a lock, changing a held
+  footprint, removing a held ID or obstructing its site rejects the edit (400).
+  Options carry forward. Fixed entries merge by ID, reserved rectangles accumulate,
+  and other supplied fields replace their previous values. Ordinary sites are
+  tried again before automatic placement. The server cannot infer unreported
+  locks or built assets from a prior session.
+- Independent rounding that breaks a pooled machine cap rejects an edit.
+  Keep the previous state on rejection. Review `gaps` and the full plan for
+  partial placement (200) or constrained production (422) before accepting it.
+
+**Capacity and demand.** Adding a district commits planned work. It does not
+increase the net goal. Directed work (explicit districts, retained sources and
+held configurations) meets demand first. Finished supply, idle capacity and
+automatic new work cover the remainder in that order. All work except finished
+supply draws ingredients. A directed minimum above demand creates excess output
+with no invented target or logistics link. Raw limits and machine caps scale
+directed work and net goals together using the existing uniform fraction.
+
+For directed products, `requirements.products[item]` adds three exact rates.
+`new_production = directed + automatic` and
+`gross_required = net_target + internal_consumption + excess_output`.
+`spare_capacity` is unused nameplate capacity after rounding. It differs from
+`excess_output`, which consumes ingredients. Production rows also expose
+`directed` and `excess_output`. Installed capacity and placement remain separate.
+
+**Unequal producers.** Districts making the same product can run at different
+requested rates. Each district's `inputs`, `outputs`, schematic `ports_required`,
+`repeats` and `last_utilization` reflect its own rate. For example, 900 and
+450 circuits/min require five and three modules respectively, with final modules
+at 100% and 50%. Both have a busiest output port load of 180/min. A 90/min
+district has one half-used module and a busiest output load of 90/min.
+
+`districts.links[].rate` is the allocated flow. Under constraints, the router
+scales supply only, using one factor per product across all its districts
+(`production.achievable.products[item].operating` divided by
+`production.required.products[item].operating`). Requested inputs and link
+allocations stay at their planned rates. No district-specific factor is sent.
+
+**GUI handoff.** Store the accepted state alongside the plan. Send one operation
+per request and omit it on replay. Match instances by ID. Invalidate routes
+touching changed sites and the reported old or new link keys. Recheck crossings
+against all changed footprints. The first response reports all sites and links.
+The normal links, flows, module port loads and basic belt policy remain authoritative.
+
+Run from the repository root to replay the synthetic reference via the API dispatcher.
+
+```python
+import json
+from experimental.gfoe.api import dispatch
+from experimental.gfoe.engine_fixtures import requests
+
+body = next(requests())[1]
+body["management"] = {"locked": ["iron-plate-1"]}
+for op in [None, dict(action="add", product="iron-plate", rate=900),
+           dict(action="add", product="electronic-circuit", rate=900),
+           dict(action="duplicate", id="manual-2"), dict(action="remove", id="manual-3")]:
+    if op:
+        body["management"]["operation"] = op
+    code, plan = dispatch("POST", "/api/engine/plan", json.dumps(body).encode())
+    assert code == 200 and plan["status"] == "complete"
+    print({k: v["required"] for k, v in plan["requirements"]["raw"].items()})
+    body["management"] = {"state": plan["management"]["state"]}
+```
+
+With 1,800 plates and 900 circuits/min net, each addition replaces equivalent
+automatic work. Duplicating circuits raises ore demand from 2,700 iron and
+1,350 copper/min to 3,600 and 2,700. Removing the copy restores the first balance.
 
 ## GET /api/catalog
 

@@ -70,6 +70,7 @@ test("the report names lengths, tunnels, each module's share and the busiest bel
   assert.equal(routeText([route, { path: Array(10), length: 10, undergrounds: 0 }]), "130 + 10 belts · 131 + 10 tiles · 1 underground pair");
   assert.equal(routeText([]), "No route");
   assert.equal(routeText([{ ...route, join: {} }]), "130 belts · 131 tiles · 1 underground pair · 1 splitter");
+  assert.match(routeText([{ ...route, from: {}, join: {} }, { ...route, from: {} }]), /3 splitters$/);
   assert.equal(unmetText({ belt: 450, port: 1200.5 }), "1,200.5 port availability, 450 belt capacity");
   assert.equal(unmetText({}), "");
   const modules = [[4, 270, 900], [3, 270, 630], [2, 270, 360], [1, 90, 90], [0, 0, 0]]

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { advise, beltTiers, connections, currentRoutes, defaultTier, ports, proposals, routeBelts, routeJob, tierEntity }
   from "../src/belts.mjs";
-import { findPath, key, mergePoints, occupancy, steps } from "../src/belt-grid.mjs";
+import { findPath, key, mergePoints, occupancy, splitPoints, steps } from "../src/belt-grid.mjs";
 
 const rect = (x, y, width, height, kind = "generated") => ({ x, y, width, height, kind });
 const world = () => ({ terrain: [rect(-10, -10, 70, 50)], resources: [], structures: [] });
@@ -226,16 +226,112 @@ test("two outputs of one district may share its belt", () => {
   assert.equal(checkFlow(plan, result, fast).splitters, 1);
 });
 
-test("one output is not split between two destinations, and the report says so", () => {
-  const plan = chained(2, 270), [a, b] = plan.placements;
-  plan.placements.push({ ...structuredClone(b), id: "c", y: 20 });
-  plan.districts.districts.push({ ...structuredClone(plan.districts.districts[1]), id: "c" });
-  for (const d of plan.districts.districts.slice(1)) d.inputs[0].rate = 450;
-  plan.districts.links = ["b", "c"].map((to) => ({ from: a.id, to, item: "plate", rate: 450 }));
-  const { rows } = routeBelts(plan, wide(), {}, fast);
-  assert.deepEqual(rows.map((r) => r.connected), [450, 0]);
-  assert.deepEqual(rows[1].shortfalls.map((s) => s.kind), ["port"]);
-  assert.match(rows[1].reason, /splitting one output/);
+// Banks on the left, chains on the right. `needs` is what each chain uses, filled from the banks in order as the engine does.
+function supplied(banks, needs) {
+  const plan = chained(5, 1), [bank, chain] = plan.placements, left = [...banks];
+  const flow = (rate) => [{ item: "plate", rate, medium: "belt" }];
+  const load = (rate) => ({ ...chain.schematic, ports_required: chain.schematic.ports_required.map((r) => ({ ...r, planned: rate / 5 })) });
+  plan.placements = [...banks.map((_, i) => ({ ...structuredClone(bank), id: "s" + i, y: i * 24 - 24 })),
+    ...needs.map((n, i) => ({ ...structuredClone(chain), id: "d" + i, x: 46, y: i * 24 - 24, schematic: load(n) }))];
+  plan.districts.districts = [...banks.map((n, i) => ({ id: "s" + i, inputs: [], outputs: flow(n) })),
+    ...needs.map((n, i) => ({ id: "d" + i, inputs: flow(n), outputs: [] }))];
+  plan.districts.links = needs.flatMap((n, to) => banks.flatMap((_, from) => {
+    const rate = Math.min(n, left[from]);
+    n -= rate;
+    left[from] -= rate;
+    return rate > 0 ? [{ from: "s" + from, to: "d" + to, item: "plate", rate }] : [];
+  }));
+  return plan;
+}
+const field = () => open(-40, -60, 200, 220);
+
+test("one output feeds two destinations through one splitter", () => {
+  const plan = supplied([900], [450, 450]), result = routeBelts(plan, field(), {}, fast);
+  assert.deepEqual(result.rows.map((r) => [r.connected, r.reason]), [[450, ""], [450, ""]]);
+  const { splitters } = checkFlow(plan, result, fast), branch = result.routes.find((r) => r.from);
+  assert.equal(splitters, 1);
+  assert.equal(result.routes[branch.from.route].loads[0], 900);      // the shared stretch carries both
+  assert.equal(result.routes[branch.from.route].loads.at(-1), 450);
+  assert.deepEqual(delivery(plan, result, fast), { d0: 450, d1: 450 });
+});
+
+test("one output feeds both entries of a module with two lanes", () => {
+  const plan = supplied([450], [450]), [, site] = plan.placements;
+  site.schematic.ports_required[0].planned = 225;
+  site.layout.ports = [0, 5].map((n) => ({ ...site.layout.ports[0], modules: [0], position: [4, 2.5 + n] }));
+  site.schematic.repeats = 1;
+  const result = routeBelts(plan, field(), {}, fast);
+  assert.deepEqual(result.rows.map((r) => [r.connected, r.routes.length]), [[450, 2]]);
+  checkFlow(plan, result, fast);
+});
+
+test("splitter priorities deliver unequal rates that even splitters would not", () => {
+  const plan = supplied([900, 900], [1200, 600]), result = routeBelts(plan, field(), {}, fast);
+  assert.equal(result.totals.connected, 1800);
+  checkFlow(plan, result, fast);
+  assert.deepEqual(delivery(plan, result, fast), { d0: 1200, d1: 600 });
+  const even = { ...result, entities: result.entities.map(({ input_priority, output_priority, ...e }) => e) };
+  assert.deepEqual(delivery(plan, even, fast), { d0: 1200, d1: 450 });
+});
+
+test("unequal district rates keep their own links, also when supply is short", () => {
+  const plan = supplied([900, 900, 360], [1350, 675, 135]);      // copper for circuits at 900, 450 and 90/min
+  const full = routeBelts(plan, field(), {}, fast);
+  assert.deepEqual(full.rows.map((r) => r.connected), plan.districts.links.map((l) => l.rate));
+  checkFlow(plan, full, fast);
+  assert.deepEqual(delivery(plan, full, fast), { d0: 1350, d1: 675, d2: 135 });
+  plan.production = { required: { products: { plate: { operating: "2160" } } }, achievable: { products: { plate: { operating: "1080" } } } };
+  const half = routeBelts(plan, field(), {}, fast);
+  assert.equal(half.connected, 1080);
+  checkFlow(plan, half, fast);
+});
+
+test("a branch without room for its splitter is blocked ground, not a tier or port problem", () => {
+  const map = field();
+  map.terrain.push(rect(12, -20, 34, 1, "water"), rect(12, -18, 34, 1, "water"));      // both sides of the only belt
+  const plan = supplied([900], [450, 450]), results = [fast, express].map((tier) => ({ tier, ...routeBelts(plan, map, {}, tier) }));
+  for (const { rows } of results) {
+    assert.deepEqual(rows.map((r) => r.connected), [450, 0]);
+    assert.deepEqual(rows[1].shortfalls.map((s) => [s.kind, s.rate]), [["geometry", 450]]);
+    assert.match(rows[1].reason, /splitter/);
+  }
+  assert.deepEqual(advise(results, "Fast").rows, [null, null]);
+});
+
+test("a branch point needs free ground on the exit side and nothing feeding its idle half", () => {
+  const flat = [0, 1, 2].map((x) => ({ x, y: 0, direction: 4 }));
+  const starts = (map = open(-5, -5, 20, 20), taken = []) => {
+    const grid = occupancy(map, []);
+    grid.accept([...flat, ...taken], basic);
+    return splitPoints(flat, grid).map((s) => [s.at, s.x, s.y, s.dir, s.side.y]);
+  };
+  assert.deepEqual(starts(), [[1, 2, -1, 1, -1], [1, 2, 1, 1, 1]]);
+  assert.deepEqual(starts(open(-5, -5, 20, 20, rect(2, 1, 1, 1, "water"))).map((s) => s[4]), [-1]);
+  assert.deepEqual(starts(undefined, [{ x: 0, y: 1, direction: 4 }]).map((s) => s[4]), [-1]);
+});
+
+test("routes keep clear of exits that other links need", () => {
+  const map = field(), grid = occupancy(map, []), exit = { x: 5, y: 0 };
+  grid.hold([exit]);
+  assert.ok(!grid.free(exit));
+  assert.ok(grid.under(exit));      // a tunnel may still pass
+  grid.open([exit]);
+  assert.ok(grid.free(exit));
+  // The first link would run straight over the exit of the bank below it.
+  const plan = supplied([900, 900], [900, 900]);
+  plan.placements[1].y = plan.placements[0].y + 12;
+  const result = routeBelts(plan, map, {}, fast), port = ports(plan.placements[1], 900, fast)[0];
+  assert.equal(result.connected, 1800);
+  for (const r of result.rows[0].routes) assert.ok(!r.path.some((t) => key(t) === key(port)));
+  // An ore entry is held too, though nothing connects it yet.
+  const ore = supplied([900], [900]);
+  ore.placements[0].layout.ports.push({ kind: "in", items: ["ore"], medium: "belt", position: [8, 7.5], normal: [1, 0] });
+  ore.districts.districts[0].inputs = [{ item: "ore", rate: 900, medium: "belt" }];
+  const entry = ports(ore.placements[0], 900, fast).find((p) => p.item === "ore");
+  ore.placements[1].y += 30;
+  const routed = routeBelts(ore, map, {}, fast);
+  assert.equal(routed.connected, 900);
+  assert.ok(!routed.routes[0].path.some((t) => key(t) === key(entry)));
 });
 
 test("every direction of flow gives a legal splitter", () => {
@@ -293,7 +389,7 @@ test("a later route cannot use the ground a splitter needs", () => {
   const grid = occupancy(open(-5, -5, 20, 20), []);
   const path = [0, 1, 2].map((x) => ({ x, y: 0, direction: 4 }));
   grid.accept(path);
-  grid.merge(mergePoints(path, grid)[1]);
+  grid.splitter(mergePoints(path, grid)[1]);
   for (const p of [{ x: 1, y: 1 }, { x: 2, y: 1 }]) assert.ok(!grid.free(p));
   assert.ok(grid.free({ x: 0, y: 1 }));
   grid.reset();
@@ -379,6 +475,31 @@ test("the reference plan connects every requested item on fast belts and explain
   assert.deepEqual([full.connected, flow.splitters], [2250, 1]);
   const copper = full.rows.filter((r) => r.item === "copper-plate" && r.connected);
   assert.deepEqual(copper.map((r) => r.connected).sort(), [450, 900]);
+});
+
+test("seeded random networks branch and merge legally and deliver every district its rate", () => {
+  const maps = Number(process.env.STRESS ?? 250);
+  let seed = 11, branches = 0, checked = 0;
+  const random = (n) => (seed = seed * 48271 % 2147483647) % n;
+  for (let i = 0; i < maps; i++) {
+    const map = field(), needs = Array.from({ length: 1 + random(4) }, () => 90 * (1 + random(20)));
+    for (let n = 0; n < 30; n++) map.terrain.push(rect(random(90) - 25, random(130) - 40, 1 + random(4), 1 + random(4), "water"));
+    if (i % 3 === 0) map.structures.push({ ...rect(13 + random(30), -60, 1, 220, "structures"), name: "transport-belt" });
+    let rest = needs.reduce((a, b) => a + b);
+    const banks = [];
+    for (; rest > 0; rest -= banks.at(-1)) banks.push(Math.min(rest, i % 2 ? 900 : 90 * (2 + random(9))));
+    const plan = supplied(banks, needs), tier = [fast, express, turbo][random(3)];
+    const result = routeBelts(plan, map, {}, tier), grid = occupancy(map, []);
+    checkFlow(plan, result, tier, (p) => grid.free(p));
+    branches += result.routes.filter((r) => r.from).length;
+    for (const r of result.rows)
+      assert.ok(Math.abs(r.connected + r.shortfalls.reduce((n, s) => n + s.rate, 0) - r.requested) < 1e-6);
+    if (result.totals.connected < result.totals.requested - 1e-6) continue;
+    checked++;
+    const got = delivery(plan, result, tier);
+    needs.forEach((n, d) => assert.equal(got["d" + d], n, `map ${i}: ${banks} to ${needs}, got ${JSON.stringify(got)}`));
+  }
+  assert.ok(branches > maps / 4 && checked > maps / 4, `${branches} branches, ${checked} complete`);
 });
 
 // STRESS=20000 node --test tests/belts.test.mjs runs more maps.
@@ -600,7 +721,11 @@ function checkFlow(plan, result, tier, legal = () => true) {
     return to.e.type !== "output";
   };
   for (const row of result.rows) for (const route of row.routes) {
-    let at = world.get(key(route.path[0])), hops = 0;
+    // A branch starts at its source's port. `turns` are the splitters where it leaves the belt it shares.
+    const turns = new Set();
+    let first = route;
+    for (; first.from; first = result.routes[first.from.route]) turns.add(key(first.from.side));
+    let at = world.get(key(first.path[0])), hops = 0;
     while (at) {
       assert.ok(++hops < 5000, "loop");
       const carry = ({ p }) => loads.set(key(p), (loads.get(key(p)) ?? 0) + route.planned);
@@ -614,15 +739,20 @@ function checkFlow(plan, result, tier, legal = () => true) {
         }
         assert.equal(next?.e.type, "output");
       } else if (at.wide) {
-        const halves = [...world.values()].filter((q) => q.e === at.e);
-        const front = (q) => world.get(key(step(q.p, direction))), busy = halves.filter((q) => takes(q.p, direction, front(q)));
-        assert.deepEqual([halves.length, busy.length], [2, 1]);
-        carry(busy[0]);      // everything leaves through one half
-        for (const q of halves) {      // both inputs are belts that run straight in
+        const halves = [...world.values()].filter((q) => q.e === at.e), front = (q) => world.get(key(step(q.p, direction)));
+        const busy = halves.filter((q) => takes(q.p, direction, front(q)));
+        const fed = halves.filter((q) => {      // inputs are belts that run straight in
           const back = world.get(key(step(q.p, direction, -1)));
-          assert.ok(back && back.e.direction === direction && back.e.type !== "input");
+          return back && back.e.direction === direction && back.e.type !== "input";
+        });
+        for (const q of halves) if (!fed.includes(q)) {      // nothing may enter an idle half
+          const back = world.get(key(step(q.p, direction, -1)));
+          assert.ok(!back || !takes(back.p, back.e.direction, q) || key(step(back.p, back.e.direction)) !== key(q.p));
         }
-        next = front(busy[0]);
+        assert.ok(busy.length === 1 && fed.length === 2 || busy.length === 2 && fed.length === 1, "splitter joins or branches");
+        carry(busy.length === 1 ? busy[0] : fed[0]);      // the half everything passes through
+        const out = busy.length === 1 ? busy[0] : busy.find((q) => (q !== fed[0]) === busy.some((h) => turns.has(key(h.p))));
+        next = front(out);
       } else {
         const there = world.get(key(step(at.p, direction)));
         if (there) assert.ok(takes(at.p, direction, there), "blocked at " + key(at.p));
@@ -641,6 +771,68 @@ function checkFlow(plan, result, tier, legal = () => true) {
   for (const route of result.routes) route.path.forEach((t, i) =>
     assert.ok(Math.abs(route.loads[i] - loads.get(key(t))) < 1e-6, `modeled load at ${key(t)}`));
   return { splitters: result.entities.filter((e) => e.name === tier.splitter).length };
+}
+/**
+ * Items/min each district settles at, by Factorio's splitter rules: an even share, what the other side
+ * leaves over, or all of it for the priority side. Banks push all they make and modules take all they can.
+ */
+function delivery(plan, result, tier) {
+  const made = new Map(plan.districts.districts.map((d) => [d.id, d.outputs[0]?.rate]));
+  const owner = new Map(result.rows.flatMap((row) => row.routes.map((r) => [r, row])));
+  const splitters = result.entities.filter((e) => e.name === tier.splitter);
+  const entry = (r) => plan.placements.flatMap((s) => ports(s, plan.districts.policy.belt, tier))
+    .find((p) => p.kind === "in" && key(p.strip[0]) === key(r.path.at(-1)));
+  const arcs = [], nodes = [], ends = new Map(), begins = new Map();
+  for (const r of result.routes) {
+    const events = result.routes.flatMap((q) => ["from", "join"].flatMap((kind) =>
+      q[kind] && result.routes[q[kind].route] === r ? [{ kind, at: q[kind].at, side: q[kind].side, q }] : [])).sort((a, b) => a.at - b.at);
+    let arc = { offer: 0, accept: tier.rate };
+    arcs.push(arc);
+    begins.set(r, arc);
+    for (const e of events) {
+      const next = { offer: 0, accept: tier.rate }, { x, y, direction } = r.path[e.at], [lx, ly] = steps[(direction / 4 + 3) % 4];
+      const left = e.side.x === x + lx && e.side.y === y + ly;
+      const body = splitters.find((s) => Math.abs(s.x - (x + e.side.x + 1) / 2) < .1 && Math.abs(s.y - (y + e.side.y + 1) / 2) < .1);
+      const priority = body[e.kind === "from" ? "output_priority" : "input_priority"];
+      nodes.push({ ...e, trunk: [arc, next], first: priority && ((priority === "left") === left ? "side" : "trunk") });
+      arcs.push(arc = next);
+    }
+    ends.set(r, arc);
+  }
+  const share = (total, mine, other, first) => first === mine ? total : first ? Math.max(0, total - other) : Math.max(total / 2, total - other);
+  const took = (a) => Math.min(a.offer, a.accept);
+  for (let n = 0; n < 3000; n++) {
+    const now = new Map(arcs.map((a) => [a, {}]));
+    for (const r of result.routes) {
+      if (!r.from) now.get(begins.get(r)).offer = made.get(owner.get(r).from);
+      if (!r.join) now.get(ends.get(r)).accept = entry(r).capacity;
+    }
+    for (const { kind, q, trunk: [before, after], first } of nodes) {
+      const side = kind === "from" ? begins.get(q) : ends.get(q);
+      if (kind === "from") {
+        now.get(before).accept = Math.min(tier.rate, after.accept + side.accept);
+        now.get(after).offer = share(before.offer, "trunk", took(side), first);
+        now.get(side).offer = share(before.offer, "side", took(after), first);
+      } else {
+        now.get(after).offer = Math.min(tier.rate, before.offer + side.offer);
+        now.get(before).accept = share(after.accept, "trunk", took(side), first);
+        now.get(side).accept = share(after.accept, "side", took(before), first);
+      }
+    }
+    let moved = 0;
+    for (const [a, to] of now) for (const k of ["offer", "accept"]) {
+      const step = (to[k] - a[k]) / 2;
+      moved = Math.max(moved, Math.abs(step));
+      a[k] += step;
+    }
+    if (moved < 1e-9) break;
+  }
+  const got = {};
+  for (const r of result.routes) if (!r.join) {
+    const { id } = entry(r).site;
+    got[id] = Math.round(((got[id] ?? 0) + took(ends.get(r))) * 1e3) / 1e3;
+  }
+  return got;
 }
 const at = (x, y, dir) => ({ x, y, dir, strip: [] });
 const lane = (length, ...structures) => ({ terrain: [rect(0, 0, length, 1)], resources: [], structures });

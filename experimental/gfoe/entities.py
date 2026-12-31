@@ -9,6 +9,8 @@ from itertools import islice
 from experimental.districts.planner import ACCESS, arrange
 from .integrate import ROOT, check_geometry
 from .production_layouts import repeated
+from .rates import input_ratios, output_per_min
+from .recipes import BUILT_IN, machine_config
 
 # Catalog origins in the original Factorio coordinate system. Never load a
 # blueprint from a request, saved plan or map.
@@ -16,6 +18,23 @@ BANKS = {
     0: (206, -215, "08fff14fe9acee59a0037cc800bfaa6667154ddd7982af041f199e534f0b9a6b"),
     4: (167, -215, "6df127f3c3cbbe1d9f8a27724303b1e2f8f2599444700e8103b9ed35a19913a1"),
 }
+
+
+def bank_mismatch(items, game):
+    """Why a checked bank making these plates cannot be used with this game data, or None.
+
+    The banks were checked at the built-in rates: 48 stone furnaces per plate on full ordinary belts.
+    """
+    if game.belt < BUILT_IN.belt:
+        return f"The checked bank needs {BUILT_IN.belt} items/min on one belt. This game data gives {game.belt}."
+    for item in items:
+        checked, now = (output_per_min(c.recipes[item], machine_config("smelting", "stone-furnace", c.speeds), 48)
+                        for c in (BUILT_IN, game))
+        if now != checked:
+            return f"The checked bank makes {checked} {item}/min. With this game data it makes {now}."
+        if input_ratios(game.recipes[item]) != input_ratios(BUILT_IN.recipes[item]):
+            return f"The checked bank was built for a different {item} recipe."
+    return None
 
 
 @lru_cache(maxsize=2)
@@ -89,9 +108,9 @@ def rows(x, y, width, height, machine, recipes, storage):
             yield tile("steel-chest", u, mid + side)
 
 
-def preview(district, site):
+def preview(district, site, game=BUILT_IN):
     if "schematic" in district:
-        return repeated(district["schematic"], ACCESS)
+        return repeated(district["schematic"], ACCESS, game)
     modules = district["modules"]
     entities, reserves = [], []
     catalog = site.get("catalog")
@@ -136,7 +155,8 @@ def preview(district, site):
             if not batch:
                 continue
             if (m["machine"] == "stone-furnace" and len(batch) == 48 and (w, h) == (55, 11)
-                    and batch[0] in ("iron-plate", "copper-plate") and blueprint(0)):
+                    and batch[0] in ("iron-plate", "copper-plate") and not bank_mismatch(batch[:1], game)
+                    and blueprint(0)):
                 entities.extend(bank(0, x, y))
             else:
                 backed = False

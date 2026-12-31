@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from .rates import MachineConfig, output_per_min
-from .recipes import RECIPES, Recipe, machine_config
+from .recipes import BUILT_IN, Recipe, machine_config
 
 # Preview-only additions from Factorio base 2.1.25, prototypes/recipe.lua.
 ASSEMBLER = "assembling-machine-2"
@@ -12,8 +12,7 @@ CABLE, CIRCUIT = "copper-cable", "electronic-circuit"
 MALL = ("transport-belt", "inserter", "assembling-machine-1", ASSEMBLER)
 PRODUCTS = ("iron-gear-wheel", CABLE, CIRCUIT, "advanced-circuit", "processing-unit",
             "steel-plate", "automation-science-pack", "logistic-science-pack", *MALL)
-RECIPES_BY_PRODUCT = {
-    **RECIPES,
+PREVIEW_RECIPES = {
     "advanced-circuit": Recipe({CIRCUIT: 2, "plastic-bar": 2, CABLE: 4}, seconds=Fraction(6)),
     "processing-unit": Recipe({CIRCUIT: 20, "advanced-circuit": 2, "sulfuric-acid": 5},
                               seconds=Fraction(10), category="crafting-with-fluid"),
@@ -41,13 +40,17 @@ def fluid_cell():
     return 7, 7, entities, ports
 
 
-def strip(product):
+def recipes_for(game):
+    return {**game.recipes, **PREVIEW_RECIPES}
+
+
+def strip(product, game):
     from .entities import rows
     mall, paired = product in MALL, product == CIRCUIT
     machine = "steel-furnace" if product == "steel-plate" else ASSEMBLER
     size = 2 if machine == "steel-furnace" else 3
     columns = 1 if mall else 3
-    inputs = list(RECIPES_BY_PRODUCT[product].ingredients)
+    inputs = list(recipes_for(game)[product].ingredients)
     if machine == "steel-furnace":
         inputs.append("coal")
     extra = len(inputs) > 2
@@ -95,30 +98,30 @@ class ModuleStep:
     output: Fraction        # items/min, everything supplied
 
 
-def geometry(product):
-    return fluid_cell() if product == "processing-unit" else strip(product)
+def geometry(product, game):
+    return fluid_cell() if product == "processing-unit" else strip(product, game)
 
 
-def exact_steps(entities):
-    steps = {}
+def exact_steps(entities, game):
+    steps, recipes = {}, recipes_for(game)
     counts = Counter((e["recipe"], e["name"]) for e in entities if "recipe" in e)
     for (item, machine), count in counts.items():
-        recipe = RECIPES_BY_PRODUCT[item]
-        config = machine_config("smelting" if recipe.category == "smelting" else "crafting", machine)
+        recipe = recipes[item]
+        config = machine_config("smelting" if recipe.category == "smelting" else "crafting", machine, game.speeds)
         steps[item] = ModuleStep(recipe, config, count, output_per_min(recipe, config, count))
     return steps
 
 
-def module_steps(product):
+def module_steps(product, game=BUILT_IN):
     """Exact machines and rates of one module. layout() shows the same values as floats."""
-    return exact_steps(geometry(product)[2])
+    return exact_steps(geometry(product, game)[2], game)
 
 
-def layout(product, orientation=0):
+def layout(product, orientation=0, game=BUILT_IN):
     """Return fresh preview geometry and craft-only upper bounds per recipe."""
     if product not in PRODUCTS or orientation not in ORIENTATIONS:
         raise ValueError("Unsupported schematic product or orientation")
-    w, h, entities, ports = geometry(product)
+    w, h, entities, ports = geometry(product, game)
     if orientation:
         for e in entities:
             e["x"], e["y"] = h - e["y"], e["x"]
@@ -132,16 +135,16 @@ def layout(product, orientation=0):
     steps = {item: dict(machine=s.machine.name, machines=s.count, ingredients=s.recipe.ingredients.copy(),
                         amount=s.recipe.amount, seconds=float(s.recipe.seconds), category=s.recipe.category,
                         craft_ceiling_per_min=float(s.output))
-             for item, s in exact_steps(entities).items()}
+             for item, s in exact_steps(entities, game).items()}
     return dict(status="schematic", product=product, orientation=orientation, width=w, height=h,
                 entities=entities, reserves=[], ports=ports, steps=steps,
                 output="chests" if product in MALL else "belt",
                 repeat_offset=[0, h + 2] if orientation else [w + 2, 0])
 
 
-def repeated(match, access):
+def repeated(match, access, game):
     """Local tile coordinates. The map rotates this entire envelope once."""
-    spec = layout(match["product"])
+    spec = layout(match["product"], game=game)
     entities, ports, reserves = [], [], []
     dx, dy = spec["repeat_offset"]
     for i in range(match["repeats"] + match["reserved"]):

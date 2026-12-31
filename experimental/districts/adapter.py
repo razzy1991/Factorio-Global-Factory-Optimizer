@@ -1,12 +1,12 @@
 """Translate a Production Planner v0.1 result without re-solving or scaling its targets."""
 from fractions import Fraction
 
-from experimental.gfoe.recipes import RECIPES, SPEEDS
+from experimental.gfoe.recipes import BUILT_IN
 
 from .contract import FORMAT, check
 
 
-def adapt(result):
+def adapt(result, game=BUILT_IN):
     """Accept either the in-memory result or its fraction-string JSON representation."""
     check(result.get("version") == "gfoe-production-plan/0.1", "Expected a v0.1 production plan")
     try:
@@ -36,9 +36,9 @@ def adapt(result):
             if not new:
                 continue
             machine = row["machine"]
-            check(machine in SPEEDS[RECIPES[item].category], f"Unsupported machine for {item}")
+            check(machine in game.speeds[game.recipes[item].category], f"Unsupported machine for {item}")
             size = 2 if machine in ("stone-furnace", "steel-furnace") else 3
-            if RECIPES[item].category == "smelting":
+            if game.recipes[item].category == "smelting":
                 kind = "processing"
             elif item.endswith("-science-pack"):
                 kind = "science"

@@ -40,10 +40,33 @@ RECIPES = {
 }
 
 
-def machine_config(category, name):
-    if name not in SPEEDS.get(category, {}):
+@dataclass(frozen=True)
+class Source:
+    kind: str                   # "built-in" or "snapshot"
+    game_version: str
+    sha256: str | None = None
+
+
+@dataclass(frozen=True)
+class Catalog:
+    """Game values for one plan. Pass it on, so no plan mixes two sources."""
+    recipes: dict               # product -> Recipe
+    speeds: dict                # category -> machine -> crafting speed
+    belts: dict                 # belt -> items/min
+    source: Source
+
+    @property
+    def belt(self):
+        return self.belts["transport-belt"]
+
+
+BUILT_IN = Catalog(RECIPES, SPEEDS, {"transport-belt": BELT}, Source("built-in", "2.1.23"))
+
+
+def machine_config(category, name, speeds=SPEEDS):
+    if name not in speeds.get(category, {}):
         raise ValueError(f"No {category} machine named {name}")
-    return MachineConfig(name, SPEEDS[category][name])
+    return MachineConfig(name, speeds[category][name])
 
 
 def production_order(targets, recipes=RECIPES):

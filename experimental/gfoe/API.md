@@ -17,7 +17,21 @@ these limits return HTTP 400. Unknown planning options are rejected.
 HTTP 200 `{"version":"0.1","status":"ok","app":{"milestone":"3B.2","branch":string|null,"commit":string|null}}`.
 `app` identifies the running process. Git is read once at startup, and either value is
 null when it is unavailable (`branch` also on a detached head). Successful health
-requests are left out of the server log because the page polls them.
+requests are left out of the server log because the page polls them. When the service was
+started with `--game-data SNAPSHOT`, `app` also has `game_data: {"game_version":string,"sha256":string}`.
+
+### Game data
+
+Without `--game-data` every plan uses the built-in tables, Factorio 2.1.23 base. With it, recipes,
+machine speeds, the ordinary belt and schematic modules all come from that one
+[exported snapshot](../../GAME_INTELLIGENCE.md). The first line of `production.assumptions` names the
+source. The choice is fixed until the service restarts, and no request can change it or name a file.
+An unusable snapshot stops the service with every reason. It never falls back.
+
+A checked smelter bank is used only while the data still gives it the rates, ingredients and belt it
+was checked for. Otherwise `gaps.missing_layouts` gives the reason and an estimate is used. Fuel and
+power estimates and the two preview-only recipes in `/api/layout-references` stay built in.
+Saved plans do not record the source. Reopening one plans it again with the current data.
 
 ## POST /api/map
 

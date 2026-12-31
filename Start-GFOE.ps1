@@ -16,6 +16,10 @@ Start both services without opening the browser.
 .PARAMETER Check
 Start both services, confirm that they answer, stop them and exit.
 
+.PARAMETER GameData
+Plan with game data exported from your Factorio, instead of the built-in tables. Give the exported file.
+See GAME_INTELLIGENCE.md. Without this option GFOE uses its built-in tables.
+
 .PARAMETER Python
 Python to use. By default the script tries python, then the py launcher.
 
@@ -29,6 +33,7 @@ For automated tests.
 param(
     [switch]$NoBrowser,
     [switch]$Check,
+    [string]$GameData,
     [string]$Python,
     [int]$BackendPort = 8765,
     [int]$FrontendPort = 8766
@@ -152,6 +157,13 @@ try {
             throw "This copy of GFOE is incomplete: $needed is missing. Keep Start-GFOE.ps1 in the repository root."
         }
     }
+    $selected = ''
+    if ($GameData) {
+        # The backend starts in this script's folder, so settle a relative path here.
+        $file = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($GameData)
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "The game data file $file was not found." }
+        $selected = " --game-data `"$file`""
+    }
     $found = Find-Python
     Write-Step "Python $($found.Version) at $($found.Path)"
     # GFOE needs only the standard library, so a failed import means a damaged Python or checkout.
@@ -162,7 +174,7 @@ try {
     Assert-PortFree 'Backend' $BackendPort
     Assert-PortFree 'Frontend' $FrontendPort
 
-    $backend = Start-Service 'Backend' $found.Path "-B -m experimental.gfoe.api --port $BackendPort"
+    $backend = Start-Service 'Backend' $found.Path "-B -m experimental.gfoe.api --port $BackendPort$selected"
     Wait-Ready 'Backend' $backend { Test-Health } $healthUrl
     $frontend = Start-Service 'Frontend' $found.Path "-m http.server $FrontendPort --bind 127.0.0.1 --directory experimental/gui"
     Wait-Ready 'Frontend' $frontend { Test-Page } $pageUrl

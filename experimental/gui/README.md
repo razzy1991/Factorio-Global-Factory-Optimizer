@@ -51,7 +51,7 @@ run took 4.2 ms for routing including occupancy, excluding placement and drawing
 
 ## Run
 
-You need Python 3.11 or newer and a current browser. No Python packages. On Windows, from the repository root:
+You need Python 3.11 or newer and a current browser. No Python packages, unless you use `-GameData`. On Windows, from the repository root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Start-GFOE.ps1
@@ -63,6 +63,7 @@ powershell -ExecutionPolicy Bypass -File .\Start-GFOE.ps1
 |---|---|
 | `-NoBrowser` | Starts both services without opening the browser |
 | `-Check` | Starts both, confirms they answer, stops them and exits. 0 means it worked |
+| `-GameData <file>` | Plans with [game data exported from your Factorio](../../GAME_INTELLIGENCE.md#plan-with-it) instead of the built-in tables. The page shows its version beside the connection status |
 | `-Python <path>` | Uses that Python |
 
 If a port is taken, the launcher names the program and its process ID and leaves it running. Close that program yourself, then start again.

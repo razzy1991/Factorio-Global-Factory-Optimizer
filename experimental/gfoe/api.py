@@ -10,7 +10,7 @@ from pathlib import Path
 
 from experimental.districts.adapter import adapt
 from experimental.districts.audit import audit
-from experimental.districts.planner import plan_districts
+from experimental.districts.planner import Policy, plan_districts
 
 from . import production
 from .extract import require
@@ -19,6 +19,7 @@ from .preview_map import normalize
 from .production_layouts import PRODUCTS, layout
 from .planning import (check_machines, check_marks, internal_checks, preferences, production_request,
                        site_warnings, sited)
+from .recipes import BUILT_IN
 
 VERSION = "0.1"
 MILESTONE = "Belt 0.1"  # Shown by the GUI. src/identity.mjs must match.
@@ -39,19 +40,19 @@ def identity(folder=Path(__file__).parent):
                 commit=git("rev-parse", "--verify", "-q", "HEAD"))
 
 
-def integrated_plan(data):
+def integrated_plan(data, game=BUILT_IN):
     require(isinstance(data, dict) and {"map", "production_request"} <= data.keys()
             <= {"map", "production_request", "options"}, "Expected map, production_request and optional options")
     options = preferences(data.get("options", {}))
-    result = production.plan(production_request(data["production_request"]))
+    result = production.plan(production_request(data["production_request"]), game)
     check_machines(result)
     world = normalize(data["map"])
     check_marks(options, result["targets"], world["bounds"])
     with internal_checks():
-        raw = adapt(result)
-        districts = plan_districts(raw)
+        raw = adapt(result, game)
+        districts = plan_districts(raw, Policy(belt=game.belt, growth=raw["growth"]))
         audit(raw, districts)
-        placements, destinations = sited(world, districts, options, result["required"]["products"])
+        placements, destinations = sited(world, districts, options, result["required"]["products"], game)
     warnings = site_warnings(options, districts, placements, destinations)
     status = "complete"
     if not result["feasible"]:
@@ -72,14 +73,17 @@ def reject_constant(value):
     raise ValueError(f"Invalid JSON number: {value}")
 
 
-def dispatch(method, path, body):
+def dispatch(method, path, body, game=BUILT_IN):
     if (method, path) == ("GET", "/api/health"):
-        return 200, dict(version=VERSION, status="ok", app=identity())
+        app, source = identity(), game.source
+        if source.kind == "snapshot":
+            app = dict(app, game_data=dict(game_version=source.game_version, sha256=source.sha256))
+        return 200, dict(version=VERSION, status="ok", app=app)
     if (method, path) == ("GET", "/api/catalog"):
-        return 200, catalog()
+        return 200, catalog(game)
     if (method, path) == ("GET", "/api/layout-references"):
         # Inspector only. Keep preview-only recipes out of the production catalog.
-        return 200, {item: layout(item) for item in PRODUCTS}
+        return 200, {item: layout(item, game=game) for item in PRODUCTS}
     planners = {"/api/plan": integrated_plan, "/api/engine/plan": engine_plan}
     if method != "POST" or path not in ("/api/map", *planners):
         return 404, error("not_found", "Unknown endpoint")
@@ -87,7 +91,7 @@ def dispatch(method, path, body):
                       object_pairs_hook=production.unique_fields)
     if path == "/api/map":
         return 200, normalize(data)
-    result = planners[path](data)
+    result = planners[path](data, game)
     if result["status"] == "infeasible":
         result.update(error("infeasible", "Production cannot meet all requested targets." if result["production"]
                             else "None of the requested products are supported."))
@@ -96,6 +100,8 @@ def dispatch(method, path, body):
 
 
 class Handler(BaseHTTPRequestHandler):
+    game = BUILT_IN     # chosen once, when the service starts
+
     def reply(self, status, payload):
         data = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode() if payload else b""
         self.send_response(status)
@@ -130,7 +136,7 @@ class Handler(BaseHTTPRequestHandler):
                 require(0 < length <= MAX_BODY, "Expected a JSON body up to 64 MiB")
                 body = self.rfile.read(length)
                 require(len(body) == length, "Incomplete request body")
-            status, payload = dispatch(self.command, self.path, body)
+            status, payload = dispatch(self.command, self.path, body, self.game)
         except (ValueError, InvalidOperation, OverflowError, RecursionError) as exc:
             status, payload = 400, error("invalid_input", str(exc))
         except Exception:
@@ -148,7 +154,17 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--game-data", metavar="SNAPSHOT", help="Plan with this exported game data, not the built-in tables")
     args = parser.parse_args()
+    if args.game_data:
+        from .game_catalog import CatalogError, load     # needs a package the planner does not
+        try:
+            Handler.game = load(args.game_data)
+        except CatalogError as problem:
+            parser.exit(1, f"{problem}\n")
+    source = Handler.game.source
+    print(f"Game data: {'built-in tables' if source.kind == 'built-in' else args.game_data}, Factorio {source.game_version}",
+          flush=True)
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         app = identity()
         print(f"GFOE preview at http://127.0.0.1:{server.server_port} (milestone {app['milestone']}"

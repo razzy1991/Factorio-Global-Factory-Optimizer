@@ -237,17 +237,29 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 [PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). A separate `gui` job in `.github/workflows/tests.yml` runs `node --test` in `experimental/gui/` on Node 22 for every pull request. All 94 tests passed in a fresh LF clone, and adding a product to `recipes.py` there made them fail as intended. Stop for Harry's review.
 
-## Separate checkpoint · RC4 exported data check (Review)
+## Separate checkpoint · RC5 plan with exported data (Review)
 
-[Draft PR #34](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/34), baseline `0773b7c` (merged #33). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+[Draft PR #35](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/35), baseline `1521472` (merged #34). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+
+- `Start-GFOE.ps1 -GameData <file>` plans with [exported game data](GAME_INTELLIGENCE.md#plan-with-it). Without it, GFOE uses the built-in tables and all 160 saved responses are unchanged.
+- One `Catalog` is passed from the API to every calculation, so a plan never mixes sources. A test scales every recipe and speed without changing any rate, and the plan must stay the same.
+- An unusable file stops the launcher with the reason. No request can choose or name a file.
+- The plan's assumptions name the version and SHA-256. The page shows the version beside the connection status.
+- A checked smelter bank is used only while its rates, ingredients and belt still hold. Otherwise the plan gives the reason and uses an estimate.
+- Harry approved running the exporter. Base and Space Age exports from the installed 2.1.23 match all 12 recipes, six machine speeds and the ordinary belt. With the base export, all 160 responses differ only in the source line.
+- Fuel and power estimates and the two preview-only recipes stay built in. Saved plans do not record their source. Nothing was built or run in Factorio.
+
+Stop for Harry's review. RC1 to RC5 are then complete. The deferred mechanics (D1 onward) need separate approval.
+
+## Separate checkpoint · RC4 exported data check (merged)
+
+[PR #34 (merged)](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/34), baseline `0773b7c` (merged #33). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
 
 - `gfoe/game_catalog.py` loads a `gfoe-game-data/1` snapshot into planner types and lists every difference from the built-in tables. [How to run it](GAME_INTELLIGENCE.md#compare-with-the-planner).
 - Numbers become exact fractions once, by their shortest decimal. 3.2 seconds still gives 144 furnaces, not 145. All conversion cases in the design are tests.
 - A snapshot is accepted whole or refused with every reason. Nothing falls back, and recipes the planner cannot represent are never approximated.
-- No planner imports it, and the planner still runs without `jsonschema`. A test checks both. All planner responses are unchanged.
-- **Not compared with a real export.** The earlier local snapshots are gone, and running the exporter was outside this milestone. Tests use a handwritten snapshot.
-
-Stop for Harry's review. RC5 needs separate approval and a decision on how a snapshot is chosen.
+- Planners do not import it by default, and the planner still runs without `jsonschema`. A test checks both. All planner responses are unchanged.
+- Tests use a handwritten snapshot. RC5 compared a real export.
 
 ## Separate checkpoint · RC3 belt equivalents and port loads (merged)
 

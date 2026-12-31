@@ -7,7 +7,9 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
 | Interactive Factory Expansion (3C.2) | Codex | Review | codex/interactive-district-management | GUI, focused verification and milestone docs | Baseline `fb313fc` with #38 and #39 merged. Code `84c02a5`. Harry reviews [draft #40](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/40). |
-| Distribution network design | Claude Code | Working | — | Design only | Runtime routing and GUI are owned by Codex during 3C.2. |
+| Belt routing v0.3 design · distribution networks | Claude Code | Review | claude/distribution-network-design | [Design](docs/BELT_ROUTING_V0.3_DESIGN.md) and these rows | [Draft #41](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/41). Harry approved v0.3a and v0.3b, both to Claude Code. Merge first. |
+| Belt routing v0.3a · branching and clear port exits | Claude Code | Working | claude/belt-routing-v03a | `belts.mjs`, `belt-grid.mjs`, `belt-view.mjs`, `route-invalidation.mjs`, their tests, GUI README | Starts from merged #40 (`5ee6abe`) and #41. |
+| District planner v0.3b · count the districts really built | Claude Code | Working | claude/district-count-v03b | `experimental/districts/planner.py`, its tests, engine fixtures if they change | Follows v0.3a. |
 
 ### Graphical Preview 0.1 backend coordination
 

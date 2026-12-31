@@ -441,9 +441,7 @@ type ManagementResult = {
   and other supplied fields replace their previous values. Ordinary sites are
   tried again before automatic placement. The server cannot infer unreported
   locks or built assets from a prior session.
-- A product with an explicit output currently requires equal output rates across
-  its peer districts (400 on mismatch). Ordinary automatic splits are unchanged.
-  Independent rounding that breaks a pooled machine cap also rejects an edit.
+- Independent rounding that breaks a pooled machine cap rejects an edit.
   Keep the previous state on rejection. Review `gaps` and the full plan for
   partial placement (200) or constrained production (422) before accepting it.
 
@@ -461,6 +459,19 @@ For directed products, `requirements.products[item]` adds three exact rates.
 `spare_capacity` is unused nameplate capacity after rounding. It differs from
 `excess_output`, which consumes ingredients. Production rows also expose
 `directed` and `excess_output`. Installed capacity and placement remain separate.
+
+**Unequal producers.** Districts making the same product can run at different
+requested rates. Each district's `inputs`, `outputs`, schematic `ports_required`,
+`repeats` and `last_utilization` reflect its own rate. For example, 900 and
+450 circuits/min require five and three modules respectively, with final modules
+at 100% and 50%. Both have a busiest output port load of 180/min. A 90/min
+district has one half-used module and a busiest output load of 90/min.
+
+`districts.links[].rate` is the allocated flow. Under constraints, the router
+scales supply only, using one factor per product across all its districts
+(`production.achievable.products[item].operating` divided by
+`production.required.products[item].operating`). Requested inputs and link
+allocations stay at their planned rates. No district-specific factor is sent.
 
 **GUI handoff.** Store the accepted state alongside the plan. Send one operation
 per request and omit it on replay. Match instances by ID. Invalidate routes

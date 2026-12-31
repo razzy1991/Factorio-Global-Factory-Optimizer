@@ -127,9 +127,39 @@ class ManagementTests(unittest.TestCase):
         self.assertTrue(rows["manual-1"]["explicit"])
         self.assertEqual(again["requirements"]["products"][CIRCUIT]["excess_output"], "900")
 
-    def test_mixed_manual_rates_rejected(self):
-        with self.assertRaisesRegex(ValueError, "unequal"):
-            self.edit(add(CIRCUIT, 300))
+    def test_unequal_circuit_rates_and_shared_supply_fraction(self):
+        # One module makes 180/min. The smallest peer never fills even its busiest port.
+        self.request["targets"][CIRCUIT] = 1440
+        self.edit(add(CIRCUIT, 900))
+        self.edit(add(CIRCUIT, 450))
+        full = self.edit(add(CIRCUIT, 90))
+        self.assertEqual(full["status"], "complete")
+        self.request["raw_limits"] = {COPPER: 1080}
+        limited = self.edit(status=422)
+        for plan, fraction in ((full, 1), (limited, 0.5)):
+            districts = {d["id"]: d for d in plan["districts"]["districts"]}
+            links = plan["districts"]["links"]
+            for key, rate, repeats, last, peak in [
+                ("manual-1", 900, 5, 1, 180),
+                ("manual-2", 450, 3, 0.5, 180),
+                ("manual-3", 90, 1, 0.5, 90),
+            ]:
+                with self.subTest(district=key, fraction=fraction):
+                    d = districts[key]
+                    inputs = {PLATE: rate, "copper-plate": rate * 1.5}
+                    self.assertEqual({f["item"]: f["rate"] for f in d["inputs"]}, inputs)
+                    self.assertEqual({f["item"]: f["rate"] for f in d["outputs"]}, {CIRCUIT: rate})
+                    for item, demand in inputs.items():
+                        self.assertEqual(sum(l["rate"] for l in links if l["to"] == key
+                                             and l["item"] == item), demand)
+                    self.assertEqual([(l["to"], l["rate"]) for l in links if l["from"] == key
+                                      and l["item"] == CIRCUIT], [("target", rate)])
+                    s = d["schematic"]
+                    self.assertEqual((s["requested"], s["achievable"]), (rate, rate * fraction))
+                    self.assertEqual((s["repeats"], s["last_utilization"]), (repeats, last))
+                    self.assertEqual({(p["kind"], p["item"]): p["planned"] for p in s["ports_required"]},
+                                     {("in", PLATE): peak, ("in", "copper-plate"): peak * 1.5,
+                                      ("out", CIRCUIT): peak})
 
     def test_auto_removal_replaced_only_if_needed(self):
         self.edit()

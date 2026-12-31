@@ -113,11 +113,6 @@ class Management:
         return dict(totals)
 
     def capture(self, districts, rows):
-        # Keep manual peers at a common output rate until mixed-rate routing is agreed.
-        outputs = {f["item"] for d in districts["districts"] if d["id"] in self.explicit for f in d["outputs"]}
-        for item in outputs:
-            rates = {f["rate"] for d in districts["districts"] for f in d["outputs"] if f["item"] == item}
-            check(len(rates) <= 1, f"{item}: unequal manual and peer output rates are unsupported")
         # Capture exact configuration before layouts convert shares to floats.
         self.rates = {d["id"]: {item: str(rows[item]["operating"] * use["share"])
                                 for m in d["modules"] for item, use in m["steps"].items()}

@@ -227,6 +227,17 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 [PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). A separate `gui` job in `.github/workflows/tests.yml` runs `node --test` in `experimental/gui/` on Node 22 for every pull request. All 94 tests passed in a fresh LF clone, and adding a product to `recipes.py` there made them fail as intended. Stop for Harry's review.
 
+## Separate checkpoint · RC1 shared rates (Review)
+
+Branch `claude/shared-rates-v01`, stacked on #30. Code baseline `64d55fe`. [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+
+- `gfoe/rates.py` is the only source for machine rates, ingredient ratios and round-up. Production, engine, schematic layouts and matching all use it. It accepts exact numbers only.
+- Planning results are unchanged. 160 responses from the committed, engineering and seeded requests matched the baseline byte for byte. No fixture or existing test changed.
+- All Python modules and 135 GUI tests pass, plus 11 new tests. These include guards on the typed-in bank, research and coal rates.
+- Module bottlenecks, belts and exported data are untouched. Nothing was checked in Factorio.
+
+Stop for Harry's review. RC2 needs separate approval.
+
 ## Separate checkpoint · Rate Calculator integration design (Review)
 
 [Draft PR #30](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/30) from `64d55fe` (merged #27, #28, #29). [Design, milestones and first implementation prompt](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md). Documentation only.

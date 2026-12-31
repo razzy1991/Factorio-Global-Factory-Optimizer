@@ -6,7 +6,8 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Rate Calculator integration design | Claude Code | Review | claude/rate-calculator-integration-design | docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md, this row and the MASTER.md handoff | Baseline `64d55fe` (merged #27, #28, #29). Architecture and documentation only. Harry reviews [draft #30](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/30) and the [design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md), then decides on RC1. Stop here. |
+| Rate Calculator integration design | Claude Code | Review | claude/rate-calculator-integration-design | docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md, this row and the MASTER.md handoff | Baseline `64d55fe` (merged #27, #28, #29). Architecture and documentation only. Harry reviews [draft #30](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/30) and the [design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md), then merges it before RC1. |
+| RC1 shared rates | Claude Code | Review | claude/shared-rates-v01 | experimental/gfoe/{rates,test_rates,recipes,production,production_layouts,layouts,engine}.py, tests.yml, docs/licenses, this row and the MASTER.md handoff | Code baseline `64d55fe`, stacked on #30. Merge #30 first. Results are unchanged. Harry reviews and approves RC2 separately. Stop here. |
 
 ### Graphical Preview 0.1 backend coordination
 

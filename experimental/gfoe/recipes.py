@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
+from .rates import MachineConfig
+
 RAW = {"copper-ore", "iron-ore"}
 SPEEDS = {
     "crafting": {"assembling-machine-1": Fraction(1, 2), "assembling-machine-2": Fraction(3, 4),
@@ -33,6 +35,12 @@ RECIPES = {
     "automation-science-pack": Recipe({"copper-plate": 1, "iron-gear-wheel": 1}, seconds=Fraction(5)),
     "logistic-science-pack": Recipe({"inserter": 1, "transport-belt": 1}, seconds=Fraction(6)),
 }
+
+
+def machine_config(category, name):
+    if name not in SPEEDS.get(category, {}):
+        raise ValueError(f"No {category} machine named {name}")
+    return MachineConfig(name, SPEEDS[category][name])
 
 
 def production_order(targets, recipes=RECIPES):

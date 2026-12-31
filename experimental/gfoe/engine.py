@@ -14,6 +14,7 @@ from .layouts import LAYOUTS, READINESS, apply_layouts, companions
 from .planning import (MAX_MACHINES, check_machines, check_marks, internal_checks, preferences,
                        production_request, site_warnings, sited)
 from .preview_map import normalize
+from .rates import input_ratios
 from .recipes import RAW, RECIPES, SPEEDS, production_order
 
 ENGINE = "gfoe-engine/0.1"
@@ -64,8 +65,8 @@ def net_targets(request):
             net[item] = max(Fraction(0), gross[item] - demand[item])
             demand[item] += net[item]
         made = max(Fraction(0), demand[item] - supply.get(item, 0))
-        for ingredient, amount in RECIPES[item].ingredients.items():
-            demand[ingredient] += made * amount / RECIPES[item].amount
+        for ingredient, ratio in input_ratios(RECIPES[item]).items():
+            demand[ingredient] += made * ratio
     return net
 
 

@@ -24,6 +24,11 @@ test("catalog comes from the live GET endpoint, independently of schematic refer
   assert.deepEqual(defaultForm((await api.catalog()).defaults).machines, defaults.machines);
   payload.products = {};
   await assert.rejects(api.catalog(), /products/);
+  payload.products = { x: { category: "crafting", ingredients: {} } };
+  payload.belts = { "transport-belt": 900, "turbo-transport-belt": 3600 };
+  assert.deepEqual((await api.catalog()).belts, payload.belts);
+  payload.belts["turbo-transport-belt"] = 0;
+  await assert.rejects(api.catalog(), /belts\.turbo-transport-belt/);
 });
 
 test("the live client posts engine requests and preserves all four fixture outcomes", async () => {

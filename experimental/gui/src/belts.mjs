@@ -1,6 +1,14 @@
 import { distance, findPath, occupancy, steps } from "./belt-grid.mjs";
 
 const EPS = 1e-7;
+// Tiles between underground ends. The game export has belt speeds but not this distance.
+const TIERS = [["Basic", "", 4], ["Fast", "fast-", 6], ["Express", "express-", 8], ["Turbo", "turbo-", 10]];
+
+/** Route tiers with their items/min. `listed` holds belt rates from the loaded game data. */
+export function beltTiers(basic, listed = {}) {
+  return TIERS.map(([name, prefix, reach], i) => ({ name, reach, underground: prefix + "underground-belt",
+    rate: i ? listed[prefix + "transport-belt"] ?? (name === "Turbo" ? 0 : basic * (i + 1)) : basic })).filter((t) => t.rate);
+}
 const NEEDS_MERGE = "Port limit · the entry is already fed, more needs a splitter or merge (v0.2b)";
 const flowKey = (id, item) => JSON.stringify([id, item]);
 const rate = (value) => {
@@ -83,45 +91,61 @@ function chainLoads({ site, item, kind, limit, modules }, rate) {
   }) };
 }
 
-function connect(row, sources, sinks, grid, budget, tier) {
-  const result = { ...row, required: Math.ceil(row.requested / tier), routes: [], nominal: 0, connected: 0,
+/** Why a district has no usable port for this flow, or why its other modules cannot share one. */
+function apart(site, kind, item) {
+  const same = (p) => p.kind === kind && p.items?.length === 1 && p.items[0] === item;
+  const lane = site.layout?.separate?.find(same);
+  if (lane) return `Modules not joined · ${lane.reason}`;
+  return site.layout?.ports?.some(same) ? "The port faces a growth bay or another module · no straight approach"
+    : "No compatible surface port · mixed lanes and distribution unsupported";
+}
+
+function connect(row, source, sink, grid, budget, tier) {
+  const result = { ...row, required: Math.ceil(row.requested / tier.rate), routes: [], nominal: 0, connected: 0,
     limited: false, blocked: false };
   function finish(reason) {
     result.unmet = Math.max(0, row.requested - result.connected);
     result.reason = result.unmet > EPS ? reason : "";
     return result;
   }
-  if (!sources || !sinks) return finish("External or unplaced endpoint · no district port");
+  if (!source || !sink) return finish("External or unplaced endpoint · no district port");
   if (!row.allocated) return finish("Insufficient allocated supply");
+  const sources = source.ports, sinks = sink.ports;
   const available = (p) => !p.used && p.item === row.item && p.strip.every((t) => grid.free(t, p.site));
   const outputs = sources.filter((p) => p.kind === "out" && available(p));
   const inputs = sinks.filter((p) => p.kind === "in" && available(p));
   if (!outputs.length || !inputs.length) {
-    const fed = [...sources, ...sinks].some((p) => p.used && p.item === row.item);
-    return finish(fed ? NEEDS_MERGE : "No free compatible surface port · shared lanes and distribution unsupported");
+    const [end, list, kind] = outputs.length ? [sink, sinks, "in"] : [source, sources, "out"];
+    const fed = list.some((p) => p.used && p.kind === kind && p.item === row.item);
+    return finish(fed ? NEEDS_MERGE : apart(end.site, kind, row.item));
   }
   const pairs = outputs.flatMap((a) => inputs.map((b) => ({ a, b, length: distance(a, b) })));
   pairs.sort((a, b) => a.length - b.length);
   let failure;
   for (const { a, b } of pairs) {
     if (!available(a) || !available(b)) continue;
-    const { path, reason, limited } = findPath(a, b, grid, budget);
+    const { path, reason, limited } = findPath(a, b, grid, budget, tier);
     if (!path) {
       if (!result.limited) failure = reason;      // an unfinished search outranks a proven dead end
       result.limited ||= Boolean(limited);
       result.blocked = true;
       continue;
     }
-    const planned = Math.min(row.allocated - result.connected, tier, a.capacity, b.capacity);
-    grid.accept(path);
+    const planned = Math.min(row.allocated - result.connected, tier.rate, a.capacity, b.capacity);
+    grid.accept(path, tier);
     a.used = b.used = true;
     const chains = [a, b].filter((p) => p.modules?.length > 1).map((p) => chainLoads(p, planned));
-    result.routes.push({ path, planned, tier, chains });
-    result.nominal += tier;
+    // Entities are path.length. The run also covers the tiles between underground ends.
+    const length = path.reduce((n, t, i) => n + (i ? distance(path[i - 1], t) : 1), 0);
+    result.routes.push({ path, planned, tier: tier.rate, chains, length,
+      undergrounds: path.filter((t) => t.type === "input").length });
+    result.nominal += tier.rate;
     result.connected += planned;
     if (result.connected >= row.allocated - EPS) return finish("Insufficient allocated supply");
   }
-  return finish(failure ?? NEEDS_MERGE);
+  const lane = [[sink, "in"], [source, "out"]].find(([end, kind]) =>
+    end.site.layout?.separate?.some((r) => r.kind === kind && r.items.includes(row.item)));
+  return finish(failure ?? (lane ? apart(lane[0].site, lane[1], row.item) : NEEDS_MERGE));
 }
 
 const LIMITS = { total: 240000, each: 60000, orders: 6 };
@@ -138,7 +162,7 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
   const start = performance.now(), { total, each, orders } = { ...LIMITS, ...limits };
   const sites = plan.placements.filter((p) => p.status === "placed");
   const grid = occupancy(map, sites, options), budget = { left: total, each };
-  const endpoints = new Map(sites.map((s) => [s.id, ports(s, plan.districts.policy.belt)]));
+  const endpoints = new Map(sites.map((site) => [site.id, { site, ports: ports(site, plan.districts.policy.belt) }]));
   const links = connections(plan), tried = new Set();
   let best;
   function attempt(order) {
@@ -146,7 +170,7 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
     if (tried.has(id) || tried.size >= orders || (best && budget.left <= 0)) return;
     tried.add(id);
     grid.reset();
-    for (const list of endpoints.values()) for (const p of list) p.used = false;
+    for (const end of endpoints.values()) for (const p of end.ports) p.used = false;
     const rows = [];
     for (const i of order)
       rows[i] = connect(links[i], endpoints.get(links[i].from), endpoints.get(links[i].to), grid, budget, tier);

@@ -1,6 +1,6 @@
 import { createApi, MAX_BYTES } from "./api.mjs";
 import { createControls } from "./controls.mjs";
-import { currentRoutes, routeBelts } from "./belts.mjs";
+import { beltTiers, currentRoutes, routeBelts } from "./belts.mjs";
 import { demoFetch, SCENARIOS, showsDemoData } from "./demo.mjs";
 import { markAt, pinAt } from "./destinations.mjs";
 import { el } from "./dom.mjs";
@@ -231,12 +231,14 @@ function updateInspector() {
 }
 
 let proposal = null;
-const tier = () => Number($("belt-tier").value);
+const tiers = () => beltTiers(state.plan.districts.policy.belt, state.catalog?.belts);
+const tier = () => $("belt-tier").value;
 $("show-belts").addEventListener("change", draw);
 $("belt-tier").addEventListener("change", update);
 $("generate-belts").addEventListener("click", () => {
   if (!editable()) return;
-  proposal = { plan: state.plan, tier: tier(), ...routeBelts(state.plan, state.map, state.planned.options, tier()) };
+  proposal = { plan: state.plan, tier: tier(), ...routeBelts(state.plan, state.map, state.planned.options,
+    tiers().find((t) => t.name === tier())) };
   $("show-belts").checked = true;
   const fmt = (n) => Number(n.toFixed(3)).toLocaleString("en-US");
   const external = el("details", {}, el("summary", {}, "External and unplaced endpoints"));
@@ -264,12 +266,9 @@ $("generate-belts").addEventListener("click", () => {
 function update() {
   const policy = state.plan?.districts?.policy;
   $("belts").hidden = !policy?.belt || !state.plan.districts.links || state.demoMode;
-  if (!$("belts").hidden && Number($("belt-tier").options[0]?.value) !== policy.belt) {
-    $("belt-tier").replaceChildren(...["Basic", "Fast"].map((name, index) => {
-      const capacity = policy.belt * (index + 1);
-      return el("option", { value: capacity }, `${name} · ${capacity.toLocaleString("en-US")}/min`);
-    }));
-  }
+  const choices = $("belts").hidden ? [] : tiers().map((t) => [t.name, `${t.name} · ${t.rate.toLocaleString("en-US")}/min`]);
+  if (choices.length && choices.join() !== [...$("belt-tier").options].map((o) => [o.value, o.text]).join())
+    $("belt-tier").replaceChildren(...choices.map(([value, text]) => el("option", { value }, text)));
   $("generate-belts").disabled = !editable();
   if (proposal && !currentRoutes(proposal, state.plan, isStale(), tier())) {
     proposal = null;

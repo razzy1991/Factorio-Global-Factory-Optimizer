@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { connections, currentRoutes, ports, routeBelts } from "../src/belts.mjs";
+import { beltTiers, connections, currentRoutes, ports, routeBelts } from "../src/belts.mjs";
 import { findPath, key, occupancy, steps } from "../src/belt-grid.mjs";
 
 const rect = (x, y, width, height, kind = "generated") => ({ x, y, width, height, kind });
@@ -22,7 +22,8 @@ function fixture(count = 1, requested = 900) {
   return { placements, districts: { districts, policy: { belt: 900 },
     links: [{ from: "a", to: "b", item: "plate", rate: requested }] } };
 }
-const run = (plan, map = world(), tier = 900) => routeBelts(plan, map, {}, tier).rows[0];
+const [basic, fast, express, turbo] = beltTiers(900, { "turbo-transport-belt": 3600 });
+const run = (plan, map = world(), tier = basic) => routeBelts(plan, map, {}, tier).rows[0];
 
 test("straight access runs, exact tile directions and endpoint normals", () => {
   const plan = fixture(), path = run(plan).routes[0].path;
@@ -70,9 +71,9 @@ test("protected strips, unknown terrain, structures, resource tiles and cliff po
 
 test("parallel requirements, tier, endpoint load and remaining demand", () => {
   const plan = fixture(2, 1500);
-  const basic = run(plan), fast = run(plan, world(), 1800);
-  assert.deepEqual([basic.required, basic.connected, basic.nominal], [2, 1500, 1800]);
-  assert.deepEqual([fast.required, fast.routes.length, fast.nominal], [1, 2, 3600]);
+  const slow = run(plan), quick = run(plan, world(), fast);
+  assert.deepEqual([slow.required, slow.connected, slow.nominal], [2, 1500, 1800]);
+  assert.deepEqual([quick.required, quick.routes.length, quick.nominal], [1, 2, 3600]);
   plan.placements[1].layout.ports.pop();
   plan.placements[1].layout.ports[0].capacity = 270;
   const partial = run(plan);
@@ -128,7 +129,7 @@ test("a chain under, at and over one belt", () => {
 });
 
 test("a faster route does not raise the belts inside the modules", () => {
-  const row = run(chained(5, 270, { requested: 1350 }), world(), 1800);
+  const row = run(chained(5, 270, { requested: 1350 }), world(), fast);
   assert.deepEqual([row.connected, row.routes[0].tier], [900, 1800]);
   assert.ok(row.routes[0].chains[0].modules.every((m) => m.load <= 900));
 });
@@ -153,9 +154,24 @@ test("a second source for a fed chain is unmet, names the merge and is not count
   plan.districts.districts.push({ id: "c", inputs: [], outputs: [{ item: "plate", rate: 450, medium: "belt" }] });
   plan.placements.push({ ...structuredClone(plan.placements[0]), id: "c", y: 20 });
   plan.districts.links.push({ from: "c", to: "b", item: "plate", rate: 450 });
-  const { rows } = routeBelts(plan, world(), {}, 900);
+  const { rows } = routeBelts(plan, world(), {}, basic);
   assert.deepEqual(rows.map((r) => [r.connected, r.unmet]), [[900, 0], [0, 450]]);
   assert.match(rows[1].reason, /merge/);
+});
+
+test("a port nobody can reach says what stands in the way", () => {
+  const plan = chained(2, 270), port = plan.placements[1].layout.ports[0];
+  port.position = [6, 5.5];      // two tiles further in, behind a growth bay
+  assert.match(run(plan).reason, /growth bay/);
+  plan.placements[1].layout.separate = [{ kind: "in", items: ["plate"], reason: "The gap between modules is blocked." }];
+  assert.match(run(plan).reason, /not joined · The gap between modules is blocked/);
+  port.position = [4, 5.5];
+  port.modules = [1];
+  const row = run(plan);
+  assert.equal(row.connected, 270);
+  assert.match(row.reason, /not joined · The gap/);
+  plan.placements[1].layout = { ports: [] };
+  assert.match(run(plan).reason, /No compatible surface port/);
 });
 
 test("the backend's repeated circuit modules expose one reachable entry per lane in both orientations", () => {
@@ -173,11 +189,11 @@ test("the backend's repeated circuit modules expose one reachable entry per lane
 test("competing routes cannot cross a committed path and searches are bounded", () => {
   const map = { ...world(), terrain: [rect(0, 0, 9, 9)] }, grid = occupancy(map, []);
   const end = (x, y, dir) => ({ x, y, dir, strip: [] });
-  const cross = (left) => findPath(end(4, 0, 2), end(4, 8, 0), grid, { left });
+  const cross = (left) => findPath(end(4, 0, 2), end(4, 8, 0), grid, { left });     // no tier, so surface only
   assert.match(cross(1).reason, /limit/);
   const first = findPath(end(0, 4, 1), end(8, 4, 3), grid, { left: 100 });
   grid.accept(first.path);
-  assert.match(cross(1000).reason, /No surface/);
+  assert.match(cross(1000).reason, /No path/);
   assert.match(findPath(end(4, 0, 2), end(4, 4, 0), grid, { left: 1 }).reason, /approach blocked/);
 });
 
@@ -220,13 +236,13 @@ test("a link whose approach was taken succeeds after a retry in another order", 
   // The first link runs straight across the second one's only exit.
   const plan = network({ from: [0, 0, 1, 0], to: [30, 0, -1, 0] }, { from: [15, 0, 0, 1], to: [15, 20, 0, -1] });
   const map = open(-20, -20, 70, 60);
-  const once = routeBelts(plan, map, {}, 900, { orders: 1 });
+  const once = routeBelts(plan, map, {}, basic, { orders: 1 });
   assert.deepEqual(once.rows.map((r) => r.connected), [900, 0]);
   assert.match(once.rows[1].reason, /approach blocked/);
-  const { rows, search } = routeBelts(plan, map, {}, 900);
+  const { rows, search } = routeBelts(plan, map, {}, basic);
   assert.deepEqual(rows.map((r) => [r.item, r.connected, r.reason]), [["item0", 900, ""], ["item1", 900, ""]]);
   assert.ok(search.orders > 1);
-  assert.deepEqual(routeBelts(plan, map, {}, 900).rows, rows);
+  assert.deepEqual(routeBelts(plan, map, {}, basic).rows, rows);
 });
 
 test("at equal throughput the order with fewest entities wins", () => {
@@ -238,7 +254,8 @@ test("at equal throughput the order with fewest entities wins", () => {
     Object.assign(p, { height: 4, y: i < 2 ? 8 : 2 });
     p.layout.ports[0].position[1] = i < 2 ? 1.5 : 3.5;
   }
-  const once = routeBelts(plan, map, {}, 900, { orders: 1 }), best = routeBelts(plan, map, {}, 900);
+  const surface = { ...basic, reach: 0 };      // tunnels would solve this in any order
+  const once = routeBelts(plan, map, {}, surface, { orders: 1 }), best = routeBelts(plan, map, {}, surface);
   assert.deepEqual([once, best].map((r) => r.rows.map((x) => x.connected)), [[900, 900], [900, 900]]);
   assert.ok(best.count < once.count, `${best.count} < ${once.count}`);
   assert.equal(best.rows[1].routes[0].path.length, 39);
@@ -251,20 +268,152 @@ test("a path that would cross itself does not end the search", () => {
   const { path } = search();
   assert.equal(new Set(path.map(key)).size, path.length);
   assert.deepEqual([path[0].y, path.at(-2).y, path.at(-1).y, path.at(-1).direction], [10, 3, 4, 8]);
-  assert.match(search(rect(0, 3, 2, 6, "water")).reason, /No surface path/);
+  assert.match(search(rect(0, 3, 2, 6, "water")).reason, /No path/);
 });
 
 test("the whole search is bounded and says when the limit, not the map, stopped it", () => {
   const walled = open(-20, -20, 400, 300, rect(20, -8, 1, 17, "water"));
   const links = Array.from({ length: 6 }, (_, i) => ({ from: [0, 40 * i, 1, 0], to: [300, 40 * i, -1, 0] }));
-  const { rows, search } = routeBelts(network(...links), walled, {}, 900, { total: 500, each: 200 });
+  const { rows, search } = routeBelts(network(...links), walled, {}, basic, { total: 500, each: 200 });
   assert.ok(search.visited <= 500);
   assert.ok(search.limited);
   assert.ok(rows.some((r) => r.limited && /Search limit/.test(r.reason)));
   // Enclosed by water: the search runs dry, so this is geometry.
   const moat = open(-20, -20, 80, 60, rect(20, -6, 3, 13, "water"), rect(20, -6, 25, 1, "water"), rect(20, 6, 25, 1, "water"));
   moat.terrain.push(rect(44, -6, 1, 13, "water"));
-  const row = routeBelts(network({ from: [0, 0, 1, 0], to: [28, 0, -1, 0] }), moat, {}, 900).rows[0];
+  const row = routeBelts(network({ from: [0, 0, 1, 0], to: [28, 0, -1, 0] }), moat, {}, basic).rows[0];
   assert.deepEqual([row.connected, row.limited], [0, false]);
-  assert.match(row.reason, /No surface path/);
+  assert.match(row.reason, /No path/);
+});
+
+// Independent check of a finished path against the rules, tile by tile.
+function checkPath(path, tier, blocked = () => false) {
+  assert.equal(new Set(path.map(key)).size, path.length);
+  let spans = [];
+  path.forEach((t, i) => {
+    const [dx, dy] = steps[t.direction / 4], next = path[i + 1];
+    assert.ok(!blocked(t), "surface tile " + key(t));
+    if (t.type === "input") {
+      const between = Math.abs(next.x - t.x) + Math.abs(next.y - t.y) - 1;
+      assert.equal(next.type, "output");
+      assert.equal(next.direction, t.direction);
+      assert.ok(between >= 1 && between <= tier.reach, `${between} tiles between ends`);
+      assert.deepEqual([next.x, next.y], [t.x + dx * (between + 1), t.y + dy * (between + 1)]);
+      if (i) assert.equal(path[i - 1].direction, t.direction);      // fed from behind, never from the side
+      spans.push(between);
+    } else {
+      if (t.type) assert.equal(path[i - 1].type, "input");
+      if (next) assert.deepEqual([next.x, next.y], [t.x + dx, t.y + dy]);
+    }
+  });
+  return spans;
+}
+const at = (x, y, dir) => ({ x, y, dir, strip: [] });
+const lane = (length, ...structures) => ({ terrain: [rect(0, 0, length, 1)], resources: [], structures });
+const existing = (name, x, y = 0, width = 1, height = 1) => ({ ...rect(x, y, width, height, "structures"), name });
+/** Along a single row of land, so an obstacle can only be passed underneath. */
+const along = (map, tier, length = map.terrain[0].width, grid = occupancy(map, [])) =>
+  findPath(at(0, 0, 1), at(length - 1, 0, 3), grid, { left: 5000 }, tier);
+
+test("belt tiers carry their span, and turbo needs game data that lists it", () => {
+  assert.deepEqual(beltTiers(900).map((t) => [t.name, t.rate, t.reach]),
+    [["Basic", 900, 4], ["Fast", 1800, 6], ["Express", 2700, 8]]);
+  assert.deepEqual([turbo.name, turbo.rate, turbo.reach, turbo.underground], ["Turbo", 3600, 10, "turbo-underground-belt"]);
+  assert.deepEqual(beltTiers(600, { "transport-belt": 600, "fast-transport-belt": 1500 }).map((t) => t.rate), [600, 1500, 1800]);
+});
+
+test("two links cross at a right angle with one underground pair", () => {
+  // Sites touch the map edge, so there is no way around the first belt.
+  const plan = network({ from: [0, 0, 1, 0], to: [30, 0, -1, 0] }, { from: [15, -10, 0, 1], to: [15, 10, 0, -1] });
+  const { rows, routes } = routeBelts(plan, open(-9, -19, 49, 39), {}, basic);
+  assert.deepEqual(rows.map((r) => r.connected), [900, 900]);
+  const spans = routes.map((r) => checkPath(r.path, basic));
+  assert.equal(spans.flat().length, 1);
+  assert.equal(routes[0].undergrounds + routes[1].undergrounds, 1);
+  const all = routes.flatMap((r) => r.path);
+  assert.equal(new Set(all.map(key)).size, all.length);
+  assert.deepEqual(routes.map((r) => r.length).sort(), [29, 39]);
+});
+
+test("the longest span works in every tier and one more tile does not", () => {
+  for (const tier of [basic, fast, express, turbo]) {
+    // An existing belt row protects one tile on each side.
+    const under = (tiles) => along(lane(tiles + 8, existing("transport-belt", 5, 0, tiles - 2)), tier);
+    assert.deepEqual(checkPath(under(tier.reach).path, tier), [tier.reach], tier.name);
+    assert.match(under(tier.reach + 1).reason, /No path/, tier.name);
+  }
+});
+
+test("a pair cannot share its line with another pair of the same tier", () => {
+  const pair = (tier, a, b, direction) => [{ ...a, direction, type: "input" }, { ...b, direction, type: "output" }];
+  const attempt = (taken, tier) => {
+    const grid = occupancy(lane(13), []);
+    grid.accept(taken, express);
+    return along(lane(13), tier, 13, grid);
+  };
+  const same = pair(express, { x: 3, y: 0 }, { x: 8, y: 0 }, 4), back = pair(express, { x: 8, y: 0 }, { x: 3, y: 0 }, 12);
+  assert.match(attempt(same, express).reason, /No path/);
+  assert.match(attempt(back, express).reason, /No path/);
+  assert.ok(checkPath(attempt(same, turbo).path, turbo).length);                  // another tier passes through
+  const across = pair(express, { x: 3, y: -4 }, { x: 3, y: 0 }, 8);
+  assert.deepEqual(checkPath(attempt(across, express).path, express), [1]);       // perpendicular pairs cross
+  const grid = occupancy(lane(13), []);
+  grid.accept(same, express);
+  grid.reset();
+  assert.deepEqual(checkPath(along(lane(13), express, 13, grid).path, express), []);
+});
+
+test("existing underground belts are never spanned or cut off from their partner", () => {
+  for (const name of ["underground-belt", "fast-underground-belt"])
+    assert.match(along(lane(12, existing(name, 5)), basic).reason, /No path/);
+  assert.match(along(lane(12, { ...existing("fast-underground-belt", 5), kind: "entity_ghosts" }), basic).reason, /No path/);
+  // The only crossing lies between two existing ends that may be one express pair.
+  const between = (name, tier) => {
+    const map = { terrain: [rect(3, 0, 5, 1)], resources: [],
+      structures: [existing(name, 1), existing(name, 9), existing("transport-belt", 5)] };
+    return findPath(at(3, 0, 1), at(7, 0, 3), occupancy(map, []), { left: 100 }, tier);
+  };
+  assert.match(between("express-underground-belt", express).reason, /No path/);
+  assert.deepEqual(checkPath(between("express-underground-belt", fast).path, fast), [3]);
+  assert.deepEqual(checkPath(between("fast-underground-belt", fast).path, fast), [3]);      // too far apart to be a pair
+});
+
+test("undergrounds relax no protection except passing under belts", () => {
+  const tiles = (kind, name) => ({ ...rect(12, 0, 1, 1, kind), name });
+  const wall = (change) => {
+    const map = lane(24), grid = (change(map), occupancy(map, []));
+    assert.equal(grid.under({ x: 12, y: 0 }), /transport-belt/.test(change.toString()), change.toString());
+    return along(map, turbo, 24, grid);
+  };
+  assert.ok(wall((m) => m.structures.push(existing("fast-transport-belt", 12))).path);
+  assert.ok(wall((m) => m.structures.push({ ...existing("transport-belt", 12), kind: "entity_ghosts" })).path);
+  for (const change of [
+    (m) => m.terrain.push(rect(12, 0, 1, 1, "water")), (m) => m.terrain.push(rect(12, 0, 1, 1, "cliff")),
+    (m) => m.resources.push({ x: 12, y: 0 }), (m) => m.structures.push(tiles("reserved", "zones")),
+    (m) => m.structures.push(tiles("structures", "pipe")), (m) => m.structures.push(tiles("structures", "splitter")),
+    (m) => m.structures.push(tiles("rails", "straight-rail")), (m) => m.structures.push(tiles("enemy_spawners", "biter-spawner")),
+  ]) assert.match(wall(change).reason, /No path/, change.toString());
+  const reserved = occupancy(lane(24), [], { reserved: [rect(12, 0, 1, 1)] });
+  assert.match(along(lane(24), turbo, 24, reserved).reason, /No path/);
+  const site = occupancy(lane(24), [rect(12, 0, 1, 1)]);
+  assert.match(along(lane(24), turbo, 24, site).reason, /No path/);
+  assert.match(along({ ...lane(24), terrain: [rect(0, 0, 12, 1), rect(13, 0, 11, 1)] }, turbo, 24).reason, /No path/);
+});
+
+test("surface belts are preferred when a crossing gains nothing", () => {
+  const { routes } = routeBelts(network({ from: [0, 0, 1, 0], to: [30, 12, -1, 0] }), open(-20, -20, 70, 60), {}, basic);
+  assert.deepEqual([routes[0].undergrounds, routes[0].length], [0, 51]);
+  // An existing belt lies on the first row, but turning before it is just as short.
+  const map = open(-20, -20, 70, 60);
+  map.structures.push(existing("transport-belt", 15, 0));
+  const [around] = routeBelts(network({ from: [0, 0, 1, 0], to: [30, 12, -1, 0] }), map, {}, basic).routes;
+  assert.deepEqual([around.undergrounds, around.length], [0, 51]);
+});
+
+test("a tunnel can start at the port and end at the goal", () => {
+  const map = lane(6, existing("transport-belt", 2, 0, 2));
+  const { path } = along(map, basic);
+  assert.deepEqual(path, [{ x: 0, y: 0, direction: 4, type: "input" }, { x: 5, y: 0, direction: 4, type: "output" }]);
+  // An exit cannot turn into a goal that must be entered from the side.
+  assert.match(findPath(at(0, 0, 1), at(5, 0, 0), occupancy(map, []), { left: 100 }, basic).reason, /No path/);
 });

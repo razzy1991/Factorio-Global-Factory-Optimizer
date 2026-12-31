@@ -110,6 +110,7 @@ export function validateCatalog(data) {
     defaults: (v, f) => fields(v, f, { target_basis: basis, machines: object, headroom: exact }),
     products: (v, f) => record(v, f, (r, k) => fields(r, k, { category: string, ingredients: object })),
     limits: (v, f) => fields(v, f, { machines: size, districts: size }),
+    belts: (v, f) => v === undefined || record(v, f, (n, k) => { if (!(number(n, k), n > 0)) fail(k, "expected a positive rate"); }),
   });
   if (!Object.keys(data.products).length) fail("products", "cannot be empty");
   for (const category of ["crafting", "smelting"])

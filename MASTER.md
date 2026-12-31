@@ -227,9 +227,21 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 [PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). A separate `gui` job in `.github/workflows/tests.yml` runs `node --test` in `experimental/gui/` on Node 22 for every pull request. All 94 tests passed in a fresh LF clone, and adding a product to `recipes.py` there made them fail as intended. Stop for Harry's review.
 
-## Separate checkpoint · RC3 belt equivalents and port loads (Review)
+## Separate checkpoint · RC4 exported data check (Review)
 
-[Draft PR #33](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/33), stacked on #32. [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+Branch `claude/game-catalog-v01`, baseline `0773b7c` (merged #33). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+
+- `gfoe/game_catalog.py` loads a `gfoe-game-data/1` snapshot into planner types and lists every difference from the built-in tables. [How to run it](GAME_INTELLIGENCE.md#compare-with-the-planner).
+- Numbers become exact fractions once, by their shortest decimal. 3.2 seconds still gives 144 furnaces, not 145. All conversion cases in the design are tests.
+- A snapshot is accepted whole or refused with every reason. Nothing falls back, and recipes the planner cannot represent are never approximated.
+- No planner imports it, and the planner still runs without `jsonschema`. A test checks both. All planner responses are unchanged.
+- **Not compared with a real export.** The earlier local snapshots are gone, and running the exporter was outside this milestone. Tests use a handwritten snapshot.
+
+Stop for Harry's review. RC5 needs separate approval and a decision on how a snapshot is chosen.
+
+## Separate checkpoint · RC3 belt equivalents and port loads (merged)
+
+[PR #33 (merged)](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/33). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
 
 - `recipes.BELT` derives 900/min from the ordinary belt's speed, and the engine passes it to the district policy. A test keeps the policy default and research `LINE` equal to it.
 - Matched schematics gain `schematic.ports_required`, and the inspector shows it as **Belt load per port**. Loads are requirements. They never change capacity or achievable output.
@@ -237,18 +249,14 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 - Of 160 baseline responses, 142 are identical and 18 differ only by the new field. Three engine examples were regenerated. No existing test expectation changed.
 - All Python modules and 137 GUI tests pass. The inspector was checked in a browser for circuits and cable. Inserters, uneven lanes, fuel and belts between modules are not modeled. Nothing was checked in Factorio.
 
-Stop for Harry's review. RC4 needs separate approval.
+## Separate checkpoint · RC2 module capacity (merged)
 
-## Separate checkpoint · RC2 module capacity (Review)
-
-[Draft PR #32](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/32), baseline `a474969` (merged #31). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+[PR #32 (merged)](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/32), baseline `a474969` (merged #31). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
 
 - `rates.module_capacity` gives one module's nominal rate, its ingredient-limited rate and the bottleneck. The cable and circuit module is 270 nominal and 180 limited by cable. The minimum is a GFOE rule, not one from Rate Calculator.
 - Schematic matching compares recipe time and machine rate exactly, without the former tolerance. `production_layouts.module_steps` supplies the exact values. Layout responses keep their shape.
 - Planning results are unchanged. The same 160 responses as in RC1 still match the pre-RC1 baseline byte for byte. No fixture or existing test changed.
 - All Python modules and 135 GUI tests pass, plus 7 new tests. Checked-bank matching keeps its rounding. Inserter limits are not modeled. Nothing was checked in Factorio.
-
-Stop for Harry's review. RC3 needs separate approval.
 
 ## Separate checkpoint · RC1 shared rates (merged)
 

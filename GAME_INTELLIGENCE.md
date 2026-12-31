@@ -1,6 +1,6 @@
 # Game Intelligence Foundation
 
-Export a versioned snapshot of stock Factorio prototypes for offline use. This is a standalone tool in [experimental/game_data](experimental/game_data). No planner, placement, frontend or API code reads it. Generated snapshots and private maps stay local.
+Export a versioned snapshot of stock Factorio prototypes for offline use. This is a standalone tool in [experimental/game_data](experimental/game_data). No planner, placement, frontend or API code reads it. A [separate check](#compare-with-the-planner) compares it with the planner's built-in tables. Generated snapshots and private maps stay local.
 
 ## Windows quick start
 
@@ -32,6 +32,14 @@ print(data["recipes"]["iron-gear-wheel"])
 print(unstacked_items_per_second(data["entities"]["transport-belt"]))
 '@ | & $py -B - "$out\base.json"
 ```
+
+### Compare with the planner
+
+```powershell
+& $py -B -m experimental.gfoe.game_catalog "$out\base.json"
+```
+
+This prints every difference in the planner's 12 recipes, six machine speeds and ordinary belt, and changes nothing. [game_catalog.py](experimental/gfoe/game_catalog.py) converts each number once, by its shortest decimal, so 3.2 seconds is exactly 16/5. It refuses the whole snapshot, with every reason, if a needed entry is missing or a recipe uses fluids, several products, probabilities, extra or part products, surface conditions, an item GFOE does not plan, or a category that one of its machines cannot make.
 
 ## Source audit and choice
 

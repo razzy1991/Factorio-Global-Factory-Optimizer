@@ -1,16 +1,16 @@
 ﻿# GFOE - Current handoff
 
-## Verified checkpoint · Manual district management 3C.1 backend
+## Previous checkpoint · Manual district management 3C.1 backend (merged #39)
 
-[Draft #39](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/39) from `4bc9b13` (merged #37). Code checked at `b3367ff`. [API and replay](experimental/gfoe/API.md#manual-district-management-3c1).
+[PR #39](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/39) from `4bc9b13` (merged #37). Code checked at `b3367ff`. [API and replay](experimental/gfoe/API.md#manual-district-management-3c1).
 
 - The synthetic 1,800 plate and 900 circuit/min net plan held iron-plate-1 across two additions, duplication and removal. Each 900/min addition replaced automatic work. Copying the circuit district raised iron and copper ore from 2,700 and 1,350/min to 3,600 and 2,700. Removal restored both. All five plans placed completely.
 - 196 tests passed including 12 focused tests. Four skipped for absent private maps and pinned banks. The existing GUI schema and belt allocation reader accepted all five responses. No construction or sustained delivery check.
-- [Claude confirmed the existing contract](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38#issuecomment-8258120206). Unequal circuit districts at 900, 450 and 90/min used five, three and one modules with final utilization of 100%, 50% and 50%. The GUI allocation reader reported 450, 225 and 45/min at half copper supply using one product-wide factor. No routing or GUI changes. Independent Claude review then Harry's decision.
+- [Claude confirmed the existing contract](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38#issuecomment-8258120206). Unequal circuit districts at 900, 450 and 90/min used five, three and one modules with final utilization of 100%, 50% and 50%. The GUI allocation reader reported 450, 225 and 45/min at half copper supply using one product-wide factor. No routing or GUI changes.
 
-## Current · Belt routing v0.2b in review
+## Previous checkpoint · Belt routing v0.2b (merged #38)
 
-[Draft PR #38](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38) from `4bc9b13` (merged #37). Code checked at `7cb1b49`. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v02b).
+[PR #38](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38) from `4bc9b13` (merged #37). Code checked at `7cb1b49`. [Rules, limits, comparison and replay](experimental/gui/README.md#belt-routing-v02b).
 
 - Reference target met. Fast belts connect 2,250 of 2,250/min. [Two copper banks merge through one splitter](experimental/gui/screenshots/belt-splitter.png). Basic belts still connect 1,800, and [the report explains the other 450](experimental/gui/screenshots/belt-tiers.png) as belt capacity that fast resolves. Express also connects 2,250.
 - One logistics tier, fast by default, covers routes, tunnels, splitters, schematic module belts and bridges. Checked banks keep basic belts, 900/min per port. `policy.belt`, the planner's own unit, stays basic. District sizes, identities, locks and saves do not depend on the tier.
@@ -18,8 +18,6 @@
 - 28 districts went from 7,200 to 8,100 (basic) and 8,550 (fast) of 11,250. 85 districts stay at 2,250 of 49,500, mostly for missing ports. Routing the reference takes about 100 ms in Node, up from 26. The page kept its frame rate while the largest plan routed.
 - Passed 189 GUI tests, 264 Python tests (16 skipped without private inputs) and 20,000 random merge maps. The three live Chromium checks ran in a cloud container with stand-in bank drawings. **Not repeated with the pinned bank catalog or private maps.**
 - Splitters only merge. No split outputs, second feed points, route export or in-game check. No shared contract changed.
-
-Independent Codex review, then Harry.
 
 **In-game status.** Harry confirmed that the earlier plate bank test in Factorio was completed. No measurements were recorded here. It covers that one bank. Newer layouts, bridges, routes and splitters are not validated in the game.
 

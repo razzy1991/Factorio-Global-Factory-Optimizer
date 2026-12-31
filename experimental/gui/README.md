@@ -6,6 +6,49 @@ A local web page for viewing a Factorio map export, setting production targets a
 
 Rates are nominal. A catalog label means the core dimensions come from an existing layout. All other footprints are estimates. Construction, routes and sustained delivery remain unverified.
 
+## Belt routing v0.1
+
+In connected mode choose **Try sample map**, keep **Plates + circuits**, generate
+the factory, select a tier and click **Generate Belt Routes**. Green tiles show
+the proposed belts. Zoom in for direction arrows. **Show routes** toggles the
+overlay. Expand **External and unplaced endpoints** for links without two
+placed districts. A changed tier, stale request or replacement plan clears
+the proposal. Generating belts leaves placement, locks, history, saves and exports alone.
+
+[Connection planning](src/belts.mjs) consumes the engine's links in order and
+caps allocations by remaining district outputs and inputs. When production is
+limited, distribute each product's achievable operating rate proportionally.
+Unlocated supply has no routable allocation. The required belt count rounds
+requested rate up to whole belts at the selected tier. Basic uses the engine
+policy (900/min), fast assumes twice that. Nominal capacity counts only routed
+belts. Planned connection rates also respect allocated output, basic internal
+belts and per-module loads, including partial final repeats.
+
+[Weighted A*](src/belt-grid.mjs) uses Manhattan distance with weight 1.2,
+10 per tile and 4 extra per turn. Each attempt has 24,000 queue removals,
+with 120,000 shared across the proposal. The first accepted paths take
+precedence. Search can miss alternatives. Only straight approaches through
+four access tiles to exposed single-item ports are supported. Inner repeats,
+mixed lanes, distribution and crossings may leave demand unmet. These paths
+do not verify construction, upstream availability or sustained delivery.
+
+### Verify belt routing
+
+Use the pinned local bank catalog. From the repository root run the backend
+with `python -B -m experimental.gfoe.api --port 8865` and the GUI with
+`python -m http.server 8866 --bind 127.0.0.1 --directory experimental/gui`.
+With the Playwright setup below, run
+`node experimental/gui/verify-workspace.cjs --belts --screenshots`.
+The check directs browser API calls to 8865 so another workspace can stay open.
+
+The [reference run](screenshots/belt-routes.png) at 1,800 iron plates and 900
+circuits/min net placed six districts. One 127-tile basic belt from copper
+bank 1 served one circuit module at 270 of 900/min. [Failure details](screenshots/belt-failure.png)
+show bank 2 lacked a free copper input (450/min unmet). The accepted path
+blocked the iron input approach (900/min unmet). Across the three internal
+links, 270 of 2,250 items/min connected and 1,980 remained unmet. One Chrome
+run took 4.2 ms for routing including occupancy, excluding placement and drawing.
+
 ## Run
 
 You need Python 3.11 or newer and a current browser. No Python packages. On Windows, from the repository root:

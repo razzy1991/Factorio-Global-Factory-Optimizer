@@ -1,6 +1,16 @@
 ﻿# GFOE - Current handoff
 
-## Current · Spatial production layout integration (3B.2 in review)
+## Current · Belt routing v0.1 in review
+
+[Draft PR #36](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/36) from `1521472` including merged #29. Code checked at `3d4a1b7`. [Replay and assumptions](experimental/gui/README.md#belt-routing-v01).
+
+- Chrome 159, synthetic 1,800 iron plates and 900 circuits/min net. [One 127-tile route](experimental/gui/screenshots/belt-routes.png) in 4.2 ms. One exposed module connects 270 copper plates/min on a nominal 900/min belt. Across three internal links, 1,080 copper and 900 iron plates/min remain unmet. [The second copper bank lacks a free input and the iron approach is blocked](experimental/gui/screenshots/belt-failure.png).
+- Clean archive with pinned bank catalog. Passed 206 planner/district, 24 game-data/catalog, 8 Windows launcher and 145 GUI tests. Skipped 14 private-map tests. The targeted live check used ports 8865/8866 because another workspace used the defaults.
+- Bounded, ordered surface proposals only. No splitting, merging, underground crossing, route export or in-game verification. The existing production result is independent of connected throughput.
+
+Stop for Harry’s review. Use a fresh session only after approval of another milestone.
+
+## Previous checkpoint · Spatial production layout integration (3B.2 merged)
 
 [Draft PR #29](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/29) from `3f0f1ce` (merged #24–28). Code checked at `eecc11c`. [Replay](experimental/gui/README.md#verify-3b2) · [Layout accounting](experimental/gfoe/PRODUCTION_LAYOUTS.md).
 
@@ -8,7 +18,7 @@
 - Whole repeats, growth, access and ports turn together. Checked banks retain priority. Saved format 0.2 is unchanged. A changed locked footprint rejects replay. Unsupported recipes stay outside production and export. No in-game, routing or sustained throughput verification.
 - Clean archive plus pinned bank catalog. 180 planner/district, 135 GUI, 8 Windows launcher and 10 game-data tests passed. The game-data module alone was retried with local jsonschema. 14 private-map tests skipped.
 
-Stop for review. Use a fresh session for 3C only after separate approval.
+3C still needs separate approval.
 
 ## Previous checkpoint · Production-driven factory workspace (3B.1 merged)
 

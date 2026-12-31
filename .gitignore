@@ -1,0 +1,5 @@
+# Private reference books and local Blueprint Library databases
+/blueprint catalog massive.txt
+/KoS*BP Book*.txt
+*.sqlite3
+*.sqlite3-*

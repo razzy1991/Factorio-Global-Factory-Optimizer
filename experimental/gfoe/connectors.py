@@ -6,9 +6,25 @@ import zlib
 from .model import check
 
 
+def unpack(value, limit=64 * 1024 * 1024):
+    """Decode a Factorio exchange string, including books, with bounded expansion."""
+    if not value.startswith("0"):
+        raise ValueError("Expected a Factorio string starting with 0 or a JSON object")
+    stream = zlib.decompressobj()
+    try:
+        raw = stream.decompress(base64.b64decode(value[1:], validate=True), limit + 1)
+    except (ValueError, zlib.error) as exc:
+        raise ValueError(f"Invalid blueprint encoding: {exc}") from exc
+    if len(raw) > limit:
+        raise ValueError("Expanded blueprint exceeds the size limit")
+    if not stream.eof or stream.unused_data:
+        raise ValueError("Truncated or trailing blueprint data")
+    return raw
+
+
 def decode(value):
     check(value.startswith("0"), "Unknown blueprint format")
-    return json.loads(zlib.decompress(base64.b64decode(value[1:], validate=True)))["blueprint"]
+    return json.loads(unpack(value))["blueprint"]
 
 
 def connector_groups(snapshot, routes, station, export):

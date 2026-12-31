@@ -1,4 +1,4 @@
-"""Local, read-only Graphical Preview 0.1 service. See API.md."""
+"""Local graphical preview and private blueprint library. See API.md."""
 import argparse
 import json
 import re
@@ -13,6 +13,7 @@ from experimental.districts.audit import audit
 from experimental.districts.planner import Policy, plan_districts
 
 from . import production
+from .blueprints import BlueprintCatalog, DEFAULT_PATH
 from .extract import require
 from .engine import catalog, engine_plan
 from .preview_map import normalize
@@ -73,7 +74,24 @@ def reject_constant(value):
     raise ValueError(f"Invalid JSON number: {value}")
 
 
-def dispatch(method, path, body, game=BUILT_IN):
+def dispatch(method, path, body, game=BUILT_IN, library=None):
+    if path.startswith("/api/blueprints"):
+        library = library or BlueprintCatalog()
+        if (method, path) == ("GET", "/api/blueprints"):
+            return 200, dict(entries=library.entries())
+        if (method, path) == ("POST", "/api/blueprints"):
+            data = json.loads(body, object_pairs_hook=production.unique_fields)
+            require(isinstance(data, dict), "Expected source and text")
+            return 200, library.import_text(data.get("source"), data.get("text"))
+        match = re.fullmatch(r"/api/blueprints/([a-f0-9]{64})/([a-f0-9]{64})/(layout|export)", path)
+        if method == "GET" and match:
+            key, ref, action = match.groups()
+            try:
+                if action == "export":
+                    return 200, dict(text=library.export(key, ref))
+                return 200, library.get(key, ref)["layout"]
+            except KeyError:
+                return 404, error("not_found", "Blueprint source not found")
     if (method, path) == ("GET", "/api/health"):
         app, source = identity(), game.source
         if source.kind == "snapshot":
@@ -101,6 +119,7 @@ def dispatch(method, path, body, game=BUILT_IN):
 
 class Handler(BaseHTTPRequestHandler):
     game = BUILT_IN     # chosen once, when the service starts
+    library = BlueprintCatalog()
 
     def reply(self, status, payload):
         data = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode() if payload else b""
@@ -136,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
                 require(0 < length <= MAX_BODY, "Expected a JSON body up to 64 MiB")
                 body = self.rfile.read(length)
                 require(len(body) == length, "Incomplete request body")
-            status, payload = dispatch(self.command, self.path, body, self.game)
+            status, payload = dispatch(self.command, self.path, body, self.game, self.library)
         except (ValueError, InvalidOperation, OverflowError, RecursionError) as exc:
             status, payload = 400, error("invalid_input", str(exc))
         except Exception:
@@ -154,12 +173,16 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--blueprint-catalog", type=Path, default=DEFAULT_PATH, help="Private SQLite library file")
     parser.add_argument("--game-data", metavar="SNAPSHOT", help="Plan with this exported game data, not the built-in tables")
     args = parser.parse_args()
+    Handler.library = BlueprintCatalog(args.blueprint_catalog)
     if args.game_data:
-        from .game_catalog import CatalogError, load     # needs a package the planner does not
+        from .game_catalog import CatalogError, from_snapshot, read_snapshot
         try:
-            Handler.game = load(args.game_data)
+            data, digest = read_snapshot(args.game_data)
+            Handler.game = from_snapshot(args.game_data, data, digest)
+            Handler.library = BlueprintCatalog(args.blueprint_catalog, data["entities"])
         except CatalogError as problem:
             parser.exit(1, f"{problem}\n")
     source = Handler.game.source

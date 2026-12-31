@@ -13,6 +13,7 @@ from .engine import catalog, engine_plan
 from .engine_fixtures import FOLDER, build
 from .engineering.cases import COPPER, IRON, fixture
 from .integrate import HERE
+from .layouts import companions
 from .preview_map import extent, masks, normalize
 from .recipes import BUILT_IN, RECIPES
 from .spatial import PlacementError
@@ -293,6 +294,23 @@ class InstanceTests(unittest.TestCase):
         self.assertEqual(exact(plan["requirements"]["products"]["iron-plate"]["gross_required"]), 3400)
         choice = next(d for d in plan["districts"]["decisions"] if d["step"] == "iron-plate")
         self.assertEqual((choice["choice"], choice["reason"]), ("distributed", "matches a catalog layout"))
+
+    def test_circuits_keep_their_own_cable_at_any_scale(self):
+        # Circuits fed with cable by belt match no layout and would have no ports.
+        for scale in (1, 7, 10):
+            with self.subTest(scale=scale):
+                plan = run({k: v * scale for k, v in REFERENCE.items()}, size=4096)
+                self.assertEqual({k for i in plan["instances"] for k in i["products"] if len(i["products"]) == 1},
+                                 {"iron-plate", "copper-plate"})
+                self.assertEqual([i["layout"]["id"] for i in plan["instances"] if "electronic-circuit" in i["products"]],
+                                 ["schematic-electronic-circuit"] * scale)
+
+    def test_only_the_paired_machines_keep_cable_beside_circuits(self):
+        paired = {"copper-cable": "assembling-machine-2", "electronic-circuit": "assembling-machine-2"}
+        self.assertEqual(companions(paired), {"copper-cable"})
+        for item in paired:
+            self.assertEqual(companions({**paired, item: "assembling-machine-3"}), set())
+            self.assertEqual(companions({item: paired[item]}), set())
 
     def test_a_small_need_is_not_given_a_whole_bank(self):
         plan = run({"iron-plate": 60})

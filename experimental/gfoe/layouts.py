@@ -30,9 +30,15 @@ READINESS = {"validated": "construction-ready", "blueprint-backed": "blueprint-b
 
 
 def companions(machines):
-    """Products a combined bank makes for itself, given the machine planned for each new product."""
-    return {item for l in LAYOUTS if all(machines.get(k) == l.machine for k in l.machines)
-            for item in l.machines if item != l.product}
+    """Products a combined layout makes for itself, given the machine planned for each new product.
+
+    Circuits on belted cable have no layout and so no ports, while the paired module makes its own.
+    """
+    combined = [(l.product, l.machine, l.machines) for l in LAYOUTS]
+    combined.append((production_layouts.CIRCUIT, production_layouts.ASSEMBLER,
+                     (production_layouts.CIRCUIT, production_layouts.CABLE)))
+    return {item for product, machine, items in combined if all(machines.get(k) == machine for k in items)
+            for item in items if item != product}
 
 
 def select(district, growth, room, game):

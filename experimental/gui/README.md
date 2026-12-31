@@ -190,11 +190,15 @@ machine with Node 22.24, median of 5 and 7 runs including map occupancy.
 | Iron 9,000 + circuits 4,500, 28 districts | Basic | 8,100 | 9,000 | 11,250 | 2,250 belt capacity | 0 | 197 to 305 |
 | | **Fast** | 8,550 | **11,250** | 11,250 | none | 5 | 410 to 440 |
 | Iron 18,000 + circuits 9,000, 85 districts | **Fast** | 2,250 | 6,750 | 49,500 | 36,000 ports, 6,750 search limit | 22 | 950 to 989 |
+| Same targets after v0.3b, 55 districts | Basic | | 18,000 | 22,500 | 4,500 belt capacity | 0 | 566 |
+| | **Fast** | | **22,500** | 22,500 | none | 10 | 866 |
 
 Express connects as much as fast. In the 28-district plan all five circuit districts are
-fully fed, up from two. Clear exits alone reach 10,350. In the largest plan no circuit
-district is fed: all ten are estimates without ports, which routing cannot change.
-[The design](../../docs/BELT_ROUTING_V0.3_DESIGN.md) explains why.
+fully fed, up from two. Clear exits alone reach 10,350. With 85 districts no circuit
+district was fed: all ten were estimates without ports, which routing cannot change. The
+planner now [keeps cable beside its circuits](../gfoe/PRODUCTION_LAYOUTS.md#cable-beside-circuits),
+so the same targets need 55 districts, less belted material, and connect fully on this map.
+The search limit was reached there, so larger plans may not. [The design](../../docs/BELT_ROUTING_V0.3_DESIGN.md) explains why.
 
 #### v0.2b and earlier
 

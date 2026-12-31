@@ -63,6 +63,14 @@ one port per chain. [Belt routing](../gui/README.md#belt-routing-v03a) limits th
 chain to one belt of the selected logistics tier. Five circuit modules need 1,350 copper/min.
 A basic entry feeds three of them fully and a fourth in part. A fast entry feeds all five.
 
+## Cable beside circuits
+
+The engine makes copper cable inside each circuit district when both use
+`assembling-machine-2`, because that matches the paired module. Circuits fed with cable by
+belt match no layout and have no ports. Before v0.3b the planner switched to shared cable
+from about 6,300 circuits/min. The decision now reads `matches a catalog layout`. A binding
+machine cap or another machine still falls back to the weighted choice.
+
 ## Milestone 3B.2 · spatial catalog integration
 
 The engine first checks pinned banks. A schematic must cover the entire district

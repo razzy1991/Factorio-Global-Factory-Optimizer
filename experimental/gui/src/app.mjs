@@ -275,8 +275,9 @@ function showRoutes(result) {
   const fmt = perMin, external = el("details", {}, el("summary", {}, "External and unplaced endpoints"));
   const report = $("belt-report"), swatch = (className, text) => [el("i", { className }), text];
   const count = proposal.routes.length, { requested, connected, unmet } = proposal.totals;
+  const outcome = (done, short) => (short <= 1e-6 ? undefined : done ? "partial" : "failure");
   report.replaceChildren(
-    el("p", {}, el("strong", {}, `Connected ${fmt(connected)} of ${fmt(requested)}/min`),
+    el("p", {}, el("strong", { className: outcome(connected, requested - connected) }, `Connected ${fmt(connected)} of ${fmt(requested)}/min`),
       ` · ${count} route${count === 1 ? "" : "s"} · ${proposal.count} belts · ${proposal.ms.toFixed(1)} ms`),
     unmetText(unmet) && el("p", { className: "partial" }, "Unmet: ", unmetText(unmet)),
     el("p", { className: "dim" }, "Between placed districts. Production is not reduced by missing belts, and sustained delivery is unverified."),
@@ -290,8 +291,8 @@ function showRoutes(result) {
     const parent = placed.has(r.from) && placed.has(r.to) ? report : external;
     parent.append(el("article", { "data-row": i },
       el("b", {}, itemName(r.item)), el("div", {}, r.from, " → ", r.to),
-      el("div", {}, `Requested ${fmt(r.requested)} · allocated ${fmt(r.allocated)}`),
-      el("strong", {}, `Connected ${fmt(r.connected)} · unmet ${fmt(r.unmet)}`),
+      el("div", {}, `Requested ${fmt(r.requested)} · allocated ${fmt(r.allocated)} · ${r.required} belt${r.required === 1 ? "" : "s"} needed`),
+      el("strong", { className: outcome(r.connected, r.unmet) }, `Connected ${fmt(r.connected)} · unmet ${fmt(r.unmet)}`),
       el("div", {}, routeText(r.routes)),
       ...r.routes.filter((b) => b.join).map((b) => {
         const trunk = proposal.routes[b.join.route], { x, y } = trunk.path[b.join.at];

@@ -6,7 +6,8 @@ const { readFileSync } = require("node:fs");
 const { chromium } = require("playwright");
 
 async function verify(browser) {
-  const page = await browser.newPage({ viewport: { width: 1540, height: 950 } });
+  const page = await browser.newPage({ viewport: { width: 1540, height: 950 },
+    deviceScaleFactor: process.argv.includes("--screenshots") ? 2 : 1 });
   const belts = process.argv.includes("--belts");
   if (belts) await page.route("http://127.0.0.1:8765/**", (route) =>
     route.continue({ url: route.request().url().replace(":8765/", ":8865/") }));
@@ -50,38 +51,69 @@ async function verify(browser) {
   assert.match(await page.innerText("#inspector"), /schematic/i);
   if (belts) {
     assert.equal(ref.targets["electronic-circuit"].requested, "900");
+    const report = page.locator("#belt-report"), number = (text) => Number(text.replaceAll(",", ""));
+    // Finished once the other tiers are compared.
+    const generate = async () => {
+      await button("Generate Belt Routes");
+      await page.waitForSelector("#belt-comparison table");
+      const rows = await report.locator(":scope > article").allInnerTexts();
+      const connected = rows.map((r) => number(r.match(/Connected ([\d,.]+)/)[1]));
+      return { rows, total: connected.reduce((n, r) => n + r, 0),
+        tiers: (await report.locator("tbody tr").allInnerTexts()).map((r) => r.split("\t").map((c) => c.trim())) };
+    };
+    const comparison = [["Basic", "900", "1,800 / 2,250", "450 belt capacity"], ["Fast", "1,800", "2,250 / 2,250", "none"],
+      ["Express", "2,700", "2,250 / 2,250", "none"]];
+    assert.deepEqual(await page.locator("#belt-tier option").allInnerTexts(),
+      ["Basic · 900/min", "Fast · 1,800/min", "Express · 2,700/min"]);
+    assert.equal(await page.inputValue("#belt-tier"), "Fast");
     await page.click("#focus-plan");
-    await button("Generate Belt Routes");
-    await page.waitForSelector("#belt-report article");
-    const report = page.locator("#belt-report");
-    const rows = await report.locator(":scope > article").allInnerTexts();
-    console.log(await report.locator("p").allInnerTexts(), rows);
-    const connected = (row) => Number(row.match(/Connected ([\d,.]+)/)[1].replace(",", ""));
-    assert.equal(rows.reduce((n, r) => n + connected(r), 0), 1800);
-    assert.ok(rows.some((r) => /1 underground pair/.test(r)));
-    assert.ok(rows.some((r) => /270\/270, 270\/270, 270\/270, 90\/270, 0\/270 · busiest belt 900 of 900/.test(r)));
-    assert.ok(rows.some((r) => connected(r) === 0 && /unmet 450/.test(r) && /merge/.test(r)));
+    const fast = await generate();
+    console.log(await report.locator("p").allInnerTexts(), fast.rows);
+    assert.equal(fast.total, 2250);
+    assert.deepEqual(fast.tiers, comparison);
+    assert.equal(fast.rows.filter((r) => /1 splitter/.test(r)).length, 1);
+    assert.ok(fast.rows.some((r) => /270\/270, 270\/270, 270\/270, 270\/270, 270\/270 · busiest belt 1,350 of 1,800/.test(r)));
+    assert.ok(fast.rows.every((r) => /unmet 0/.test(r)));
     await shot("belt-routes");
-    // Zoom at the tunnel, where the copper route passes under the iron route.
-    const tunnel = { x: -33.5, y: -36.5 }, area = await page.locator("#map").boundingBox();
-    await page.click("#fit");
-    const fit = Math.min((area.width - 48) / 384, (area.height - 48) / 256);
-    await page.mouse.move(area.x + area.width / 2 + tunnel.x * fit, area.y + area.height / 2 + tunnel.y * fit);
-    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -200);
-    await page.waitForTimeout(300);
+    const [, x, y] = fast.rows.join().match(/Merges into the belt from copper-plate-\d at (-?\d+), (-?\d+)/).map(Number);
+    const area = await page.locator("#map").boundingBox();
+    const zoomAt = async (x, y, clicks) => {
+      await page.click("#fit");
+      const fit = Math.min((area.width - 48) / 384, (area.height - 48) / 256);
+      await page.mouse.move(area.x + area.width / 2 + x * fit, area.y + area.height / 2 + y * fit);
+      for (let i = 0; i < clicks; i++) await page.mouse.wheel(0, -200);
+      await page.waitForTimeout(300);
+    };
+    await zoomAt(x, y, 11);
+    await shot("belt-splitter");
+    await zoomAt(-33.5, -36.5, 10);      // where the copper route passes under the iron route
     await shot("belt-crossing");
     await button("Districts · " + ref.instances.length);
     await page.click('[data-id="electronic-circuit-1"]');
     await button("Zoom to district");
     await shot("belt-bridges");
-    assert.deepEqual(await page.locator("#belt-tier option").allInnerTexts(),
-      ["Basic · 900/min", "Fast · 1,800/min", "Express · 2,700/min"]);
+    await page.selectOption("#belt-tier", "Basic");
+    assert.equal(await report.innerText(), "");
+    const basic = await generate();
+    assert.equal(basic.total, 1800);
+    assert.deepEqual(basic.tiers, comparison);
+    const [short] = basic.rows.filter((r) => !/unmet 0/.test(r));
+    assert.match(short, /450 unmet · Belt capacity · the belt into electronic-circuit-1 is full at 900 of 900\/min/);
+    assert.match(short, /Fast \(1,800\/min\) connects all of it/);
+    await page.click("#editor .close");
+    await page.click("#focus-plan");
+    await report.locator(".advice").scrollIntoViewIfNeeded();
+    await shot("belt-tiers");
+    // Tiers never move, resize or lock anything, and are not part of a saved plan.
+    const kept = await save("#save");
+    await page.selectOption("#belt-tier", "Express");
+    assert.deepEqual(await save("#save"), kept);
+    await generate();
     await page.uncheck("#show-belts");
     await page.check("#show-belts");
     await page.selectOption("#belt-tier", "Fast");
     assert.equal(await report.innerText(), "");
-    await button("Generate Belt Routes");
-    await page.waitForSelector("#belt-report article");
+    await generate();
     await field("targets.0", 2700);
     assert.equal(await report.innerText(), "");
     // An edit while routing runs drops the unfinished job.
@@ -280,7 +312,8 @@ async function benchmark(browser) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const executablePath = process.env.CHROME_PATH;      // another Chromium, if Chrome is not installed
+  const browser = await chromium.launch(executablePath ? { executablePath } : { channel: "chrome" });
   try {
     console.log("Chrome", browser.version());
     if (process.argv.includes("--bench")) await benchmark(browser);

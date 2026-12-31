@@ -381,10 +381,12 @@ test("the reference plan connects every requested item on fast belts and explain
   assert.deepEqual(copper.map((r) => r.connected).sort(), [450, 900]);
 });
 
+// STRESS=20000 node --test tests/belts.test.mjs runs more maps.
 test("seeded random merges are always legal and never over capacity", () => {
+  const maps = Number(process.env.STRESS ?? 250);
   let seed = 7, merged = 0;
   const random = (n) => (seed = seed * 48271 % 2147483647) % n;
-  for (let i = 0; i < 250; i++) {
+  for (let i = 0; i < maps; i++) {
     const map = wide();
     for (let n = 0; n < 25; n++) map.terrain.push(rect(random(80) - 15, random(95) - 35, 1 + random(4), 1 + random(4), "water"));
     if (i % 3 === 0) map.structures.push({ ...rect(13 + random(12), -40, 1, 110, "structures"), name: "transport-belt" });
@@ -395,7 +397,7 @@ test("seeded random merges are always legal and never over capacity", () => {
     for (const r of result.rows)
       assert.ok(Math.abs(r.connected + r.shortfalls.reduce((n, s) => n + s.rate, 0) - r.requested) < 1e-6);
   }
-  assert.ok(merged > 50, `${merged} merges`);
+  assert.ok(merged > maps / 5, `${merged} merges`);
 });
 
 test("a port nobody can reach says what stands in the way", () => {

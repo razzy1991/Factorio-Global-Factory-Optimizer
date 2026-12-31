@@ -116,6 +116,23 @@ class ManagementTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "held footprint"):
             self.edit()
 
+    def test_release_fixed_and_reposition_preserve_unrelated_reservations(self):
+        self.edit()
+        point = self.state["districts"][LOCK]["point"]
+        reservation = dict(x=130, y=120, width=4, height=6)
+        self.data["options"] = dict(fixed={LOCK: point}, reserved=[reservation])
+        self.edit()
+        self.data.pop("options")
+        for guard in ("built", "protected", "locked"):
+            with self.subTest(guard=guard), self.assertRaisesRegex(ValueError, "Cannot release"):
+                self.edit(release_fixed=[LOCK], **{guard: [LOCK]})
+        self.edit(release_fixed=[LOCK])
+        self.assertEqual(self.state["districts"][LOCK]["point"], point)
+        self.assertNotIn(LOCK, self.state["options"]["fixed"])
+        self.assertEqual(self.state["options"]["reserved"], [reservation])
+        self.edit(reposition=[LOCK])
+        self.assertEqual(self.state["options"]["reserved"], [reservation])
+
     def test_copy_of_automatic_source_retains_both(self):
         self.edit()
         source = "electronic-circuit-1"

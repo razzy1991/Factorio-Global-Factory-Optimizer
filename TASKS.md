@@ -6,24 +6,10 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Manual district management 3C.1 | Codex | Review | codex/manual-district-management-v01 | Engine, production, districts, focused tests and engine API docs | Baseline `4bc9b13` (#37). Code `b3367ff`. [Draft #39](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/39) for independent Claude review then Harry. Unequal rates verified against the contract confirmed on #38. |
-| Belt routing v0.2b · splitters, merging, belt tiers | Claude Code | Review | claude/belt-routing-v02b | See [file ownership](#file-ownership-while-v02b-and-3c1-are-open) | Baseline `4bc9b13` (merged #37). Code `7cb1b49`. Reference connects 2,250 of 2,250/min on fast belts. [Results and limits](experimental/gui/README.md#belt-routing-v02b). Codex reviews [draft #38](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/38), then Harry. Stop here. |
-| Belt routing v0.3 design · distribution networks | Claude Code | Review | claude/distribution-network-design | One design document, `docs/BELT_ROUTING_V0.3_DESIGN.md`, and this row | Baseline `fb313fc` (merged #38 and #39). [Draft #41](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/41). [Design](docs/BELT_ROUTING_V0.3_DESIGN.md) ready, no runtime, GUI, contract or fixture change. Codex owns the GUI and 3C.2. v0.3a waits for #40 to merge. Stop for Harry's review. |
-
-### File ownership while v0.2b and 3C.1 are open
-
-Agreed by Harry. Do not change the other agent's area without asking first.
-
-| Owner | Area |
-|---|---|
-| Claude Code | `experimental/gui/`, `experimental/gfoe/production_layouts.py` and its tests, the milestone label in `api.py` and `identity.mjs` |
-| Codex | `engine.py`, `planning.py`, `production.py`, `experimental/districts/`, their tests, and the rest of `api.py` |
-| Shared | `API.md` and `fixtures/engine`. Edit only the sections your milestone needs |
-
-- `districts.links`, district inputs and outputs, `ports_required` and `policy.belt` keep their shape and meaning. 3C may add optional fields, but no status values and no engine version change.
-- If districts making the same product get different operating rates, agree on the representation before either side depends on it.
-- The agent whose pull request merges second regenerates `fixtures/engine` from the combined code.
-- Each agent keeps the other's row here and its entry in MASTER.md when resolving a conflict.
+| Interactive Factory Expansion (3C.2) | Codex | Review | codex/interactive-district-management | GUI, focused verification and milestone docs | Baseline `fb313fc` with #38 and #39 merged. Code `84c02a5`. Harry reviews [draft #40](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/40). |
+| Belt routing v0.3 design · distribution networks | Claude Code | Review | claude/distribution-network-design | [Design](docs/BELT_ROUTING_V0.3_DESIGN.md) and these rows | [Draft #41](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/41). Harry approved v0.3a and v0.3b, both to Claude Code. Merge first. |
+| Belt routing v0.3a · branching and clear port exits | Claude Code | Working | claude/belt-routing-v03a | `belts.mjs`, `belt-grid.mjs`, `belt-view.mjs`, `route-invalidation.mjs`, their tests, GUI README | Starts from merged #40 (`5ee6abe`) and #41. |
+| District planner v0.3b · count the districts really built | Claude Code | Working | claude/district-count-v03b | `experimental/districts/planner.py`, its tests, engine fixtures if they change | Follows v0.3a. |
 
 ### Graphical Preview 0.1 backend coordination
 

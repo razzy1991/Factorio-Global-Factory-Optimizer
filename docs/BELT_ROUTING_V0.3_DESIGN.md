@@ -8,10 +8,9 @@ Design only, for Harry's review. Baseline `fb313fc` (merged #38 and #39). No run
 - Extending the current router fixes the second problem. In a throwaway trial, 28 districts went from 8,550 to **11,250 of 11,250/min** on fast belts.
 - No router can fix the first. It comes from a choice in the district planner, which needs its own small milestone.
 
-**Decisions for Harry**
+**Decisions.** Harry approved v0.3a and v0.3b after #40 merged, both to Claude Code.
 
-1. Approve v0.3a (router), to start after 3C.2 merges.
-2. Approve v0.3b (planner) and say who takes it. It changes which districts new large plans get.
+**Rechecked against merged #40** (`5ee6abe`). `districts.links`, their order, `ports_required` and `policy.belt` are unchanged. 3C.2 added [`route-invalidation.mjs`](../experimental/gui/src/route-invalidation.mjs), which follows merges when an edit removes a route. v0.3a must make it follow branches too.
 
 ## 1. Why ports run out
 

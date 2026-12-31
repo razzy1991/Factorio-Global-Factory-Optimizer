@@ -30,7 +30,7 @@ def configuration(rates, game):
 
 class Management:
     def __init__(self, edit, options, game, limit):
-        check(isinstance(edit, dict) and edit.keys() <= {"state", "operation", "locked", "protected", "built"},
+        check(isinstance(edit, dict) and edit.keys() <= {"state", "operation", "locked", "protected", "built", "release_fixed", "reposition"},
               "Invalid management fields")
         state = edit.get("state", {})
         fields = {"districts", "links", "options", "retired", "retained", "guards"}
@@ -43,7 +43,12 @@ class Management:
         check(isinstance(self.before, list) and all(isinstance(link, list) and len(link) == 4
               and all(isinstance(x, str) for x in link) for link in self.before), "Invalid previous links")
         saved = preferences(state.get("options", {}))
-        fixed = {**saved.get("fixed", {}), **options.get("fixed", {})}
+        released = ids(edit.get("release_fixed", []))
+        reposition = ids(edit.get("reposition", []))
+        check(released | reposition <= self.previous.keys(), "Cannot release or reposition an unknown district")
+        fixed = {**{key: point for key, point in saved.get("fixed", {}).items() if key not in released},
+                 **options.get("fixed", {})}
+        self.prior_sites = {key: row for key, row in self.previous.items() if key not in reposition}
         reserved = list(saved.get("reserved", []))
         for rect in options.get("reserved", []):
             if rect not in reserved:
@@ -54,6 +59,7 @@ class Management:
         check(self.guards | self.retained <= self.previous.keys(), "Missing prior district")
         for field in ("locked", "protected", "built"):
             self.guards.update(ids(edit.get(field, [])))
+        check(not ((released | reposition) & (self.guards | fixed.keys())), "Cannot release or reposition a protected or fixed district")
         self.held = set(fixed) | self.guards | self.options.get("ore", {}).keys()
         self.assignments = {}
         self.explicit = set()

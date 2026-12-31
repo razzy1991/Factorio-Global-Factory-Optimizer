@@ -66,7 +66,7 @@ shared public reference fixture and uses the browser to:
    factory is recoverable and a delayed response cannot replace a newer edit.
 
 
-## Belt routing v0.2b
+## Belt routing v0.3a
 
 In connected mode choose **Try sample map**, keep **Plates + circuits**, generate
 the factory and click **Generate Belt Routes**. Fast belts are selected. The routes
@@ -79,7 +79,7 @@ identities, locks, history, saves or exports.
 
 | [Whole factory and tier comparison](screenshots/belt-routes.png) | [Splitter merging two copper banks](screenshots/belt-splitter.png) | [Basic belts, shortfall and advice](screenshots/belt-tiers.png) |
 |---|---|---|
-| [Tunnel under the iron route](screenshots/belt-crossing.png) | [Fast module belts beside a basic bank](screenshots/belt-bridges.png) | |
+| [Tunnel under the iron route](screenshots/belt-crossing.png) | [Fast module belts beside a basic bank](screenshots/belt-bridges.png) | [One copper bank feeding two circuit districts](screenshots/belt-branch.png) |
 
 **Logistics belt and `policy.belt`.** They are two different things. `districts.policy.belt`
 is the planner's unit, 900 items/min on a basic belt. It sizes districts and stays
@@ -110,6 +110,21 @@ belt tile and covers the tile beside it. The rules follow Factorio:
 - Everything behind a merge adds up on the shared belt and must fit its tier, the
   entry and the modules. The connected total counts each source once.
 
+**Branching.** An output that already feeds a belt can feed more districts, or a second
+entry of the same one. The branch leaves through a splitter under the same rules, turned
+around: nothing may enter the splitter's idle half. A belt branches only before anything
+joins it and is joined only after its last branch, so everything at a splitter has one
+source or one destination. The shared stretch carries the sum and counts once.
+
+**Splitter priority.** Splitters share evenly, which starves a district when rates differ.
+Banks of 900 and 900 serving 1,200 and 600 would deliver 1,200 and 450. The report names
+the side to give priority at each splitter that needs it. The preview entities carry it as
+`output_priority` or `input_priority`. With all links connected and full supply, every
+district then settles at its planned rate in a steady-flow model of the finished belts.
+
+**Clear exits.** The first tile outside every port with a link is kept free until its own
+route uses it, including ore entries and target outputs. Tunnels may still pass below.
+
 **Joined modules.** The backend [bridges the gaps](../gfoe/API.md#post-apiengineplan)
 where a lane runs straight through a module on a row of its own and the gap is clear.
 The chain has one port at its open end. The report lists what each module gets in
@@ -123,7 +138,7 @@ Lanes that cannot be joined keep a port per module and the report says why.
 | Belt capacity | A belt that follows the tier is full while modules want more | Maybe, see below |
 | Unchanged basic belts | The belt inside a checked bank is full | No |
 | Module capacity | The modules use or make no more | No |
-| Port availability | No usable port, lanes left apart, or an output that already feeds another belt | No |
+| Port availability | No usable port, or lanes left apart | No |
 | Blocked ground | No clear approach, path or room for a splitter | Not claimed |
 | Search limit | The search stopped before an answer | Not claimed |
 | Allocated supply | The plan produces less than requested | No |
@@ -152,8 +167,9 @@ never spanned, and never cut off from a possible partner.
 
 ### Limitations
 
-- Splitters only merge. One output is not split between several destinations or
-  entries, and a chain has a single feed point.
+- A chain has a single feed point.
+- When supply is short, connected totals hold but districts may share it differently from
+  the report. Priorities follow the full plan.
 - A chain whose open end faces a reserved growth bay has no usable port.
 - Mixed-item lanes and districts without ports are not routed.
 - Bounded search over a few orders. A better layout may exist.
@@ -164,7 +180,25 @@ never spanned, and never cut off from a possible partner.
 
 ### Results against earlier versions
 
-Same requests, internal links only. v0.2a and v0.2b ran on the same machine with
+Synthetic plans with stand-in banks, internal links only. v0.2b and v0.3a ran on the same
+machine with Node 22.22, median of 5 and 7 runs including map occupancy.
+
+| Synthetic plan | Tier | v0.2b connected | v0.3a connected | Requested per min | v0.3a unmet by cause | Splitters | Routing, ms |
+|---|---|---:|---:|---:|---|---:|---:|
+| Reference, 6 districts | Basic | 1,800 | 1,800 | 2,250 | 450 belt capacity | 0 | 132 to 108 |
+| | **Fast** | 2,250 | 2,250 | 2,250 | none | 1 | 131 to 110 |
+| Iron 9,000 + circuits 4,500, 28 districts | Basic | 8,100 | 9,000 | 11,250 | 2,250 belt capacity | 0 | 197 to 305 |
+| | **Fast** | 8,550 | **11,250** | 11,250 | none | 5 | 410 to 440 |
+| Iron 18,000 + circuits 9,000, 85 districts | **Fast** | 2,250 | 6,750 | 49,500 | 36,000 ports, 6,750 search limit | 22 | 950 to 989 |
+
+Express connects as much as fast. In the 28-district plan all five circuit districts are
+fully fed, up from two. Clear exits alone reach 10,350. In the largest plan no circuit
+district is fed: all ten are estimates without ports, which routing cannot change.
+[The design](../../docs/BELT_ROUTING_V0.3_DESIGN.md) explains why.
+
+#### v0.2b and earlier
+
+Same requests. v0.2a and v0.2b ran on the same machine with
 Node 22.24, median of 15 runs including map occupancy. v0.2a connected the same
 amount in every tier. v0.1 connected 270, 1,350 and 1,125.
 
@@ -181,7 +215,7 @@ amount in every tier. v0.1 connected 270, 1,350 and 1,125.
 | Iron 18,000 + circuits 9,000, 85 districts | v0.2a | 2,250 / 49,500 | 47,250 | 10 | 2,455 | 9 | 0 | 691 |
 | | v0.2b, every tier | 2,250 / 49,500 | 42,750 ports, 4,500 blocked | 10 | 2,455 | 9 | 0 | 765 to 815 |
 
-In the reference plan copper 900 and 450 meet at (−17, −29), just outside the circuit
+In v0.2b's reference plan copper 900 and 450 met at (−17, −29), just outside the circuit
 district, and 1,350/min enters the chain. The other links are unchanged from v0.2a.
 In the 28-district plan the 900 for ports are copper banks that would have to split
 one output between two circuit districts. In the largest plan 36,000 of the 42,750 go
@@ -194,9 +228,9 @@ during those runs the longest frame was 16.8 ms, the same as without routing at 
 
 ### Verify belt routing
 
-`node --test` in `experimental/gui` covers the rules without private files. One test
-follows every item through the finished entities on 250 random maps. `STRESS=20000`
-raises that number. Another replays the reference plan in all tiers.
+`node --test` in `experimental/gui` covers the rules without private files. Two tests
+follow every item through the finished entities on 250 random maps each, and check the rate
+every district settles at. `STRESS=3000` raises that number. Another replays the reference plan in all tiers.
 
 For the live check, start a backend and the GUI from the repository root:
 
@@ -211,7 +245,8 @@ throughput, entity and search counts exactly. With the pinned catalog use
 `python -B -m experimental.gfoe.api --port 8865` instead. Then, with the Playwright
 setup below, run `node experimental/gui/verify-workspace.cjs --belts --screenshots`.
 `CHROME_PATH` selects another Chromium. The check asserts the reference results above
-in every tier, the splitter, the advice and an unchanged save. The screenshots here
+in every tier, the splitter, the advice, an unchanged save and a doubled plan where one
+bank feeds two districts. The screenshots here
 used the stand-in.
 
 To repeat the table, write the plans and time them:

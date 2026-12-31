@@ -126,6 +126,17 @@ async function verify(browser) {
     });
     await page.waitForTimeout(500);
     assert.equal(await report.innerText(), "");
+    // Twice the circuits need three copper banks for two districts, so the middle bank feeds both.
+    await field("targets.0", 1800);
+    await field("targets.1", 1800);
+    assert.equal((await plan()).status, "complete");
+    const double = await generate();
+    assert.equal(double.total, 4500);
+    assert.ok(double.rows.every((r) => /unmet 0/.test(r)));
+    const branch = double.rows.join().match(/Branches off the belt from copper-plate-2 at (-?\d+), (-?\d+)\. Together 900 of 1,800\/min\. Set the splitter's output priority to (?:left|right)/);
+    assert.ok(branch, double.rows.join("\n"));
+    await zoomAt(Number(branch[1]), Number(branch[2]), 11);
+    await shot("belt-branch");
     assert.deepEqual(errors, []);
     return;
   }

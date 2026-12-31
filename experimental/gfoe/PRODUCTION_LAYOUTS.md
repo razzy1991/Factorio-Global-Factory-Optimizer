@@ -59,7 +59,7 @@ Matched districts report `schematic.ports_required`, described in the
 Inserter limits and uneven lanes are not modeled.
 
 Repeated modules in a plan are joined by bridge belts where their lanes line up, with
-one port per chain. [Belt routing](../gui/README.md#belt-routing-v02b) limits the whole
+one port per chain. [Belt routing](../gui/README.md#belt-routing-v03a) limits the whole
 chain to one belt of the selected logistics tier. Five circuit modules need 1,350 copper/min.
 A basic entry feeds three of them fully and a fourth in part. A fast entry feeds all five.
 

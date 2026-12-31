@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Belt routing v0.2a | Claude Code | Review | codex/belt-routing-v02a | GUI routing (belts, belt-grid, belt-worker, belt-view, app, renderer, schema), module bridges in experimental/gfoe layouts, belt list in the catalog API, tests, their docs | Baseline `01913f6` (merged #36). Code `83b2a39`. Reference connects 1,800 of 2,250/min. [Results and limits](experimental/gui/README.md#belt-routing-v02a). Harry reviews [draft #37](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/37). Splitters and merging are v0.2b and need separate approval. Stop here. |
+| Belt routing v0.2b · splitters, merging, belt tiers | Claude Code | Working | claude/belt-routing-v02b | experimental/gui/, experimental/gfoe/production_layouts.py and its tests, the milestone label in api.py and identity.mjs, own sections of API.md | Baseline `4bc9b13` (merged #37). Second feed points along a chain stay out. |
 
 ### Graphical Preview 0.1 backend coordination
 

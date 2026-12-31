@@ -46,6 +46,16 @@ def units_needed(output, per_unit, headroom=0):
                 / Fraction(exact(per_unit, "per_unit")))
 
 
+def belt_items_per_min(belt_speed):
+    """Both lanes, full compression, no stacking. Speed is the prototype's tiles per tick."""
+    return Fraction(exact(belt_speed, "belt_speed")) * 480 * MINUTE
+
+
+def belt_equivalents(rate, belt):
+    """Exact. Callers decide how to round."""
+    return Fraction(exact(rate, "rate", False)) / exact(belt, "belt")
+
+
 @dataclass(frozen=True)
 class ModuleCapacity:
     nominal: Fraction | int     # product/min if everything were supplied

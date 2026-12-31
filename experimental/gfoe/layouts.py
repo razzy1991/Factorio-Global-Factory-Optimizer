@@ -1,11 +1,12 @@
 """Match checked banks first, then schematic production modules, before siting."""
 from dataclasses import dataclass
+from fractions import Fraction
 from math import inf
 
 from experimental.districts.planner import ACCESS, up
 
 from . import entities, production_layouts
-from .rates import input_ratios, module_capacity, units_needed
+from .rates import belt_equivalents, input_ratios, module_capacity, units_needed
 from .recipes import RECIPES
 
 
@@ -56,7 +57,34 @@ def select(district, growth, room):
     return layout, None
 
 
-def fit_schematic(d, production, room, budget):
+def port_loads(spec, steps, feeds, full, planned, belt):
+    """Items/min each port of one module must carry. A requirement, never a limit or proof of delivery.
+
+    full: product/min at the ingredient limit. planned: product/min of the busiest module in the plan.
+    Equal ports split an item evenly. Two items on one belt take a lane each.
+    """
+    product = spec["product"]
+    made, loads = {product: 1, **feeds}, {product: 1}
+    for item, amount in made.items():
+        for used, ratio in input_ratios(steps[item].recipe).items():
+            if used not in made:
+                loads[used] = loads.get(used, 0) + amount * ratio
+    rows, groups = [], {}
+    for port in spec["ports"]:
+        for item in port["items"]:
+            groups.setdefault((port["kind"], item), []).append(Fraction(belt, len(port["items"])))
+    for (kind, item), shares in groups.items():
+        row = dict(kind=kind, item=item, ports=len(shares), planned=None, full=None, belts=None,
+                   capacity=float(min(shares)), enough=None)
+        if item in loads:       # furnace fuel is not planned
+            now, most = (rate * loads[item] / len(shares) for rate in (planned, full))
+            row.update(planned=float(now), full=float(most), belts=float(belt_equivalents(most, belt)),
+                       enough=now <= min(shares))
+        rows.append(row)
+    return rows
+
+
+def fit_schematic(d, production, room, budget, belt):
     """Return a mismatch reason without altering the estimate, or install whole repeats."""
     product = d["outputs"][0]["item"]
     spec = production_layouts.layout(product)
@@ -125,7 +153,8 @@ def fit_schematic(d, production, room, budget):
                             ingredient_limited=float(limited * repeats),
                             achievable=float(min(requested, limited * repeats, available)),
                             utilization=float(requested / (limited * repeats)),
-                            last_utilization=float(requested / limited - (repeats - 1))))
+                            last_utilization=float(requested / limited - (repeats - 1)),
+                            ports_required=port_loads(spec, exact, feeds, limited, min(requested, limited), belt)))
 
 
 def apply_layouts(result, production, limit):
@@ -152,7 +181,7 @@ def apply_layouts(result, production, limit):
             steps = {s for m in d["modules"] for s in m["steps"]}
             if (product in RECIPES and product in production_layouts.PRODUCTS
                     and not any(bank.machines.keys() == steps for bank in LAYOUTS)):
-                reason = fit_schematic(d, production, room, budget + before)
+                reason = fit_schematic(d, production, room, budget + before, result["policy"]["belt"])
                 if not reason:
                     budget -= sum(m["slots"] * (m["built_modules"] + m["reserved_modules"])
                                   for m in d["modules"]) - before

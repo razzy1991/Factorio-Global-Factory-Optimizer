@@ -3,10 +3,12 @@ import unittest
 from fractions import Fraction as F
 from unittest.mock import patch
 
+from experimental.districts.planner import Policy
+
 from . import layouts, model, production, production_layouts, rates, spatial
 from .engine import engine_plan
 from .engineering.cases import fixture
-from .recipes import RECIPES, SPEEDS, Recipe, machine_config
+from .recipes import BELT, RECIPES, SPEEDS, Recipe, machine_config
 
 STONE, ASSEMBLER = machine_config("smelting", "stone-furnace"), machine_config("crafting", "assembling-machine-2")
 
@@ -73,6 +75,75 @@ class RateTests(unittest.TestCase):
         self.assertEqual({c: {n: machine_config(c, n).speed for n in s} for c, s in SPEEDS.items()}, SPEEDS)
 
 
+def site(product, demand, **request):
+    data = fixture({product: demand}, [], 256)
+    data["production_request"] = dict(targets={product: demand}, **request)
+    return next(p for p in engine_plan(data)["placements"] if p["id"] == product + "-1")
+
+
+class BeltTests(unittest.TestCase):
+    def test_ordinary_belt(self):
+        self.assertEqual(rates.belt_items_per_min(F(1, 32)), 900)
+        self.assertEqual({BELT, Policy.belt, model.LINE}, {900})
+        self.assertIs(type(BELT), int)
+
+    def test_equivalents_are_not_rounded(self):
+        self.assertEqual(rates.belt_equivalents(1080, 900), F(6, 5))
+        self.assertEqual(rates.belt_equivalents(0, 900), 0)
+        for call, error in [(lambda: rates.belt_items_per_min(.03125), TypeError),
+                            (lambda: rates.belt_items_per_min(0), ValueError),
+                            (lambda: rates.belt_equivalents(1, 0), ValueError),
+                            (lambda: rates.belt_equivalents(-1, 900), ValueError)]:
+            with self.assertRaises(error):
+                call()
+
+
+class PortLoadTests(unittest.TestCase):
+    def loads(self, *args, **kw):
+        match = site(*args, **kw)["schematic"]
+        keys = ("ports", "planned", "full", "belts", "capacity", "enough")
+        return {(r["kind"], r["item"]): tuple(r[k] for k in keys) for r in match["ports_required"]}
+
+    def test_circuit_module(self):
+        self.assertEqual(self.loads("electronic-circuit", 900), {
+            ("in", "copper-plate"): (1, 270, 270, .3, 900, True),
+            ("in", "iron-plate"): (1, 180, 180, .2, 900, True),
+            ("out", "electronic-circuit"): (1, 180, 180, .2, 900, True)})
+
+    def test_part_used_single_module_carries_less_than_full(self):
+        self.assertEqual(self.loads("electronic-circuit", 60)["in", "copper-plate"], (1, 90, 270, .3, 900, True))
+
+    def test_cable_strip_fits_the_plan_but_not_full_use(self):
+        self.assertEqual(self.loads("copper-cable", 900), {
+            ("in", "copper-plate"): (2, 225, 270, .3, 900, True),
+            ("out", "copper-cable"): (1, 900, 1080, 1.2, 900, True)})
+
+    def test_two_items_share_a_belt_and_fuel_has_no_load(self):
+        self.assertEqual(self.loads("steel-plate", 45, machines={"smelting": "steel-furnace"},
+                                    existing_supply={"iron-plate": 225}), {
+            ("in", "iron-plate"): (2, 112.5, 112.5, .125, 450, True),
+            ("in", "coal"): (2, None, None, None, 450, None),
+            ("out", "steel-plate"): (1, 45, 45, .05, 900, True)})
+
+    def test_an_overloaded_port_is_reported_without_lowering_capacity(self):
+        spec, steps = (f("copper-cable") for f in (production_layouts.layout, production_layouts.module_steps))
+        out = layouts.port_loads(spec, steps, {}, F(1080), F(1080), 900)[-1]
+        self.assertEqual((out["planned"], out["enough"]), (1080, False))
+        match = site("copper-cable", 900)["schematic"]
+        self.assertEqual((match["ingredient_limited"], match["achievable"]), (1080, 900))
+
+    def test_only_the_cable_strip_outruns_a_belt(self):
+        over = set()
+        for product in production_layouts.PRODUCTS:
+            if product in RECIPES:
+                spec, steps = production_layouts.layout(product), production_layouts.module_steps(product)
+                feeds = {"copper-cable": 3} if product == "electronic-circuit" else {}
+                full = rates.module_capacity(product, {i: s.output for i, s in steps.items()}, feeds).limited
+                over |= {(product, r["item"]) for r in layouts.port_loads(spec, steps, feeds, full, full, BELT)
+                         if r["enough"] is False}
+        self.assertEqual(over, {("copper-cable", "copper-cable")})
+
+
 class ModuleCapacityTests(unittest.TestCase):
     def test_internal_feed_limits_the_product(self):
         got = rates.module_capacity("circuit", dict(circuit=F(270), cable=F(540)), dict(cable=F(3)))
@@ -99,10 +170,7 @@ class ModuleCapacityTests(unittest.TestCase):
 
 class SchematicMatchTests(unittest.TestCase):
     def circuits(self):
-        data = fixture({"electronic-circuit": 900}, [], 256)
-        data["production_request"] = dict(targets={"electronic-circuit": 900})
-        plan = engine_plan(data)
-        return next(p for p in plan["placements"] if p["id"] == "electronic-circuit-1")
+        return site("electronic-circuit", 900)
 
     def test_module_steps_are_exact(self):
         steps = production_layouts.module_steps("electronic-circuit")

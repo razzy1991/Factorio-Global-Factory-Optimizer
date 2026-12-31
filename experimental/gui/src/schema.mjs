@@ -74,10 +74,16 @@ function production(data, f) {
 
 const flow = (v, f) => fields(v, f, { item: string, rate: number, medium: (x, k) => oneOf(x, ["belt", "fluid"], k), belts: count });
 
+const portLoad = (v, f) => fields(v, f, {
+  kind: (x, k) => oneOf(x, ["in", "out"], k), item: string, ports: size, planned: nullable(number), full: nullable(number),
+  belts: nullable(number), capacity: number, enough: nullable(boolean),
+});
+
 function district(data, f) {
   if (data.schematic) fields(data.schematic, f + ".schematic", {
     product: string, repeats: size, reserved: count, reason: string, requested: number, installed: number,
     surplus: number, ingredient_limited: number, achievable: number, utilization: number, last_utilization: number,
+    ports_required: (v, k) => v === undefined || each(v, k, portLoad),     // added in RC3
   });
   fields(data, f, {
     id: string, kind: string, protected: boolean,

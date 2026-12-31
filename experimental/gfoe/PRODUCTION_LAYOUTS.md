@@ -50,6 +50,14 @@ open **Schematic references**. The inspector starts with a matching product or
 identifies the absence of a match. The gallery has its own canvas. Browsing the gallery never changes the plan or blueprint export.
 Shared CI includes `experimental.gfoe.test_production_layouts`.
 
+## Port loads
+
+Matched districts report `schematic.ports_required`, described in the
+[API](API.md). The cable strip needs 1,080/min on its output belt at full use, above the
+900/min limit. Districts are split so that one strip is never asked for more than
+900/min, so plans stay within it. All other planned modules fit at full use.
+Inserter limits, uneven lanes and belts between modules are not modeled.
+
 ## Milestone 3B.2 · spatial catalog integration
 
 The engine first checks pinned banks. A schematic must cover the entire district

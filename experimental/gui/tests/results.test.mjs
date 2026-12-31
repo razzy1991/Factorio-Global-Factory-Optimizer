@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { clearingCounts, describePlan, exportPlan } from "../src/results.mjs";
+import { clearingCounts, describePlan, exportPlan, portLoads } from "../src/results.mjs";
 
 test("clearing includes growth space and counts overlapping entries once, excluding edge and corner touches", () => {
   const footprint = { x: -20, y: 27, width: 39, height: 19 };
@@ -18,6 +18,17 @@ test("clearing includes growth space and counts overlapping entries once, exclud
   ]), { tree: 60, rock: 1, cliff: 1 });
   assert.deepEqual(clearingCounts(footprint, []), { tree: 0, rock: 0, cliff: 0 });
   assert.equal(clearingCounts(null, trees), null);
+});
+
+test("port loads separate the plan from full use, and leave fuel unplanned", () => {
+  const row = { kind: "out", item: "copper-cable", ports: 1, planned: 900, full: 1080, belts: 1.2, capacity: 900, enough: true };
+  const coal = { kind: "in", item: "coal", ports: 2, planned: null, full: null, belts: null, capacity: 450, enough: null };
+  assert.deepEqual(portLoads({ ports_required: [row, { ...row, planned: 1000, enough: false }, coal, { ...row, full: 900 }] }), [
+    { label: "Out · Copper cable", planned: 900, full: 1080, limit: 900, status: "Full use is over" },
+    { label: "Out · Copper cable", planned: 1000, full: 1080, limit: 900, status: "Over the limit" },
+    { label: "In · Coal × 2", planned: null, full: null, limit: 450, status: "Not planned" },
+    { label: "Out · Copper cable", planned: 900, full: 900, limit: 900, status: "Fits" }]);
+  assert.deepEqual(portLoads({}), []);
 });
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../fixtures/plan-${name}.json`, import.meta.url), "utf8"));

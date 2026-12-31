@@ -1,5 +1,6 @@
 // Turns a checked plan into what the inspector shows, and into the export file.
 import { formatRate, toNumber } from "./rational.mjs";
+import { itemName } from "./request.mjs";
 
 const CAVEAT = "Nominal rates only. Construction and delivery are not verified in Factorio.";
 const REASONS = {
@@ -47,6 +48,15 @@ function shortages({ production, districts }) {
 }
 
 const mentions = (warning, id) => new RegExp(`(^|[^\\w-])${id.replace(/[^\w-]/g, "\\$&")}(?![\\w-])`).test(warning);
+
+// One module's required belt load per port. These are needs of the plan, not observed delivery.
+export function portLoads(schematic) {
+  return (schematic.ports_required ?? []).map((p) => ({
+    label: `${p.kind === "in" ? "In" : "Out"} · ${itemName(p.item)}${p.ports > 1 ? ` × ${p.ports}` : ""}`,
+    planned: p.planned, full: p.full, limit: p.capacity,
+    status: p.full === null ? "Not planned" : !p.enough ? "Over the limit" : p.full > p.capacity ? "Full use is over" : "Fits",
+  }));
+}
 
 export function describePlan(plan) {
   const { production, districts } = plan, { required, achievable = null } = production;

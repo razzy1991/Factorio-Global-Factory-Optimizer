@@ -88,6 +88,16 @@ test("a rejected replan releases only explicitly selected decisions and keeps th
   assert.deepEqual(held.locked, [one, ten]);
 });
 
+test("port loads are checked, and responses without them still open", () => {
+  const change = (edit) => {
+    const plan = load("complete");
+    edit(plan.placements.find((p) => p.schematic).schematic, plan.districts.districts.find((d) => d.schematic).schematic);
+    return () => validatePlan(plan);
+  };
+  assert.doesNotThrow(change((...all) => all.forEach((s) => delete s.ports_required)));
+  assert.throws(change((...all) => all.forEach((s) => { s.ports_required[0].full = "270"; })), /ports_required\[0\]\.full/);
+});
+
 test("the whole repeated layout turns with its ports and locked envelope", () => {
   const plan = load("complete"), site = plan.placements.find((p) => p.schematic);
   const id = site.id, held = { ...emptyDecisions(), locked: [id] };

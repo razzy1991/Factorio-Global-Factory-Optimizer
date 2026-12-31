@@ -5,7 +5,7 @@ from fractions import Fraction
 
 from experimental.districts.adapter import adapt
 from experimental.districts.audit import audit
-from experimental.districts.planner import plan_districts
+from experimental.districts.planner import Policy, plan_districts
 
 from . import production
 from .entities import preview
@@ -15,7 +15,7 @@ from .planning import (MAX_MACHINES, check_machines, check_marks, internal_check
                        production_request, site_warnings, sited)
 from .preview_map import normalize
 from .rates import input_ratios
-from .recipes import RAW, RECIPES, SPEEDS, production_order
+from .recipes import BELT, RAW, RECIPES, SPEEDS, production_order
 
 ENGINE = "gfoe-engine/0.1"
 MAX_DISTRICTS = 200
@@ -192,7 +192,7 @@ def engine_plan(data):
     rows = result["required"]["products"]
     with internal_checks():
         raw = adapt(result)
-        districts = plan_districts(raw, instances=True, beside=companions(
+        districts = plan_districts(raw, Policy(belt=BELT, growth=raw["growth"]), instances=True, beside=companions(
             {s["id"]: s["machine"] for s in raw["steps"]}))
     count = len(districts["districts"])
     require(count <= MAX_DISTRICTS, f"Plan needs {count} districts, above the limit of {MAX_DISTRICTS}")

@@ -8,14 +8,14 @@ from experimental.districts.audit import audit
 from experimental.districts.planner import Policy, plan_districts
 
 from . import production
-from .entities import preview
+from .entities import bank_mismatch, preview
 from .extract import require
 from .layouts import LAYOUTS, READINESS, apply_layouts, companions
 from .planning import (MAX_MACHINES, check_machines, check_marks, internal_checks, preferences,
                        production_request, site_warnings, sited)
 from .preview_map import normalize
 from .rates import input_ratios
-from .recipes import BELT, RAW, RECIPES, SPEEDS, production_order
+from .recipes import BUILT_IN, RAW, production_order
 
 ENGINE = "gfoe-engine/0.1"
 MAX_DISTRICTS = 200
@@ -30,7 +30,7 @@ ELECTRIC_KW = {"electric-furnace": 180, "assembling-machine-1": 75, "assembling-
 COAL_KJ = 4000
 
 
-def read_request(data):
+def read_request(data, game):
     """Fill defaults and separate targets the recipe catalog cannot make."""
     require(isinstance(data, dict) and "targets" in data and data.keys() <= FIELDS,
             f"Expected targets and optional {sorted(FIELDS - {'targets'})}")
@@ -45,7 +45,7 @@ def read_request(data):
     for item in sorted(targets):
         try:
             require(item not in RAW, "Raw material. Mining is not planned, so it cannot be a target.")
-            production_order([item])
+            production_order([item], game.recipes)
         except ValueError as exc:
             unsupported[item] = str(exc)
     request = {"headroom": DEFAULTS["headroom"], "installed": {}, "committed": {}, "raw_limits": {}, **data}
@@ -54,34 +54,34 @@ def read_request(data):
     return request, basis, targets, unsupported
 
 
-def net_targets(request):
+def net_targets(request, game):
     """Net rates whose total requirement matches each gross target. Consumers come first."""
     gross, net, demand = request["targets"], {}, defaultdict(Fraction)
     supply = {k: production.rate(v, f"existing_supply.{k}") for k, v in request.get("existing_supply", {}).items()}
-    for item in production_order(gross):
+    for item in production_order(gross, game.recipes):
         if item in RAW:
             continue
         if item in gross:
             net[item] = max(Fraction(0), gross[item] - demand[item])
             demand[item] += net[item]
         made = max(Fraction(0), demand[item] - supply.get(item, 0))
-        for ingredient, ratio in input_ratios(RECIPES[item]).items():
+        for ingredient, ratio in input_ratios(game.recipes[item]).items():
             demand[ingredient] += made * ratio
     return net
 
 
-def solve(request):
+def solve(request, game):
     """Run the production planner. An undeclared ore limit is set to the requirement, so it never binds."""
-    needed = RAW.intersection(production_order(request["targets"]))
+    needed = RAW.intersection(production_order(request["targets"], game.recipes))
     undeclared = needed - request["raw_limits"].keys()
     if undeclared:
-        trial = production.plan(dict(request, raw_limits={**request["raw_limits"], **dict.fromkeys(undeclared, 0)}))
+        trial = production.plan(dict(request, raw_limits={**request["raw_limits"], **dict.fromkeys(undeclared, 0)}), game)
         limits = {item: trial["required"]["raw"][item]["required"] for item in undeclared}
         request = dict(request, raw_limits={**request["raw_limits"], **limits})
-    return production.plan(request), undeclared
+    return production.plan(request, game), undeclared
 
 
-def describe_instances(districts, placements, rows):
+def describe_instances(districts, placements, rows, game):
     sites = {p["id"]: p for p in placements}
     instances = []
     for d in districts["districts"]:
@@ -93,7 +93,7 @@ def describe_instances(districts, placements, rows):
                     capacity=str(use["machines"] * rows[item]["per_machine"]),
                     utilization=round(use["required"] / use["machines"], 4))
         site = sites[d["id"]]
-        status = (site.get("layout") or preview(d, site))["status"]
+        status = (site.get("layout") or preview(d, site, game))["status"]
         instances.append(dict(id=d["id"], kind=d["kind"], products=products, placement=site["status"],
                               layout=dict(id=d.get("layout_id"), readiness=READINESS[status], size=d["size"])))
     return instances
@@ -166,11 +166,11 @@ def unmodeled(result, instances, districts):
             for kind, item, value, unit, detail in rows if value]
 
 
-def engine_plan(data):
+def engine_plan(data, game=BUILT_IN):
     require(isinstance(data, dict) and {"map", "production_request"} <= data.keys()
             <= {"map", "production_request", "options"}, "Expected map, production_request and optional options")
     options = preferences(data.get("options", {}))
-    request, basis, asked, unsupported = read_request(data["production_request"])
+    request, basis, asked, unsupported = read_request(data["production_request"], game)
     options = dict(options, destinations={k: v for k, v in options.get("destinations", {}).items()
                                           if k not in unsupported})
     world = normalize(data["map"])
@@ -185,25 +185,25 @@ def engine_plan(data):
     if not request["targets"]:
         return plan
     if basis == "gross":
-        request["targets"] = net_targets(request)
-    result, undeclared = solve(request)
+        request["targets"] = net_targets(request, game)
+    result, undeclared = solve(request, game)
     check_machines(result)
     check_marks(options, result["targets"], world["bounds"])
     rows = result["required"]["products"]
     with internal_checks():
-        raw = adapt(result)
-        districts = plan_districts(raw, Policy(belt=BELT, growth=raw["growth"]), instances=True, beside=companions(
+        raw = adapt(result, game)
+        districts = plan_districts(raw, Policy(belt=game.belt, growth=raw["growth"]), instances=True, beside=companions(
             {s["id"]: s["machine"] for s in raw["steps"]}))
     count = len(districts["districts"])
     require(count <= MAX_DISTRICTS, f"Plan needs {count} districts, above the limit of {MAX_DISTRICTS}")
     with internal_checks():
-        reasons = apply_layouts(districts, result, MAX_MACHINES)
+        reasons = apply_layouts(districts, result, MAX_MACHINES, game)
         audit(raw, districts)
-        placements, destinations = sited(world, districts, options, rows)
-    instances = describe_instances(districts, placements, rows)
+        placements, destinations = sited(world, districts, options, rows, game)
+    instances = describe_instances(districts, placements, rows, game)
     lost = {item for i in instances if i["placement"] != "placed" for item in i["products"]}
     for item, row in result["targets"].items():
-        state = "short" if row["deficit"] else "incomplete" if lost & set(production_order([item])) else "planned"
+        state = "short" if row["deficit"] else "incomplete" if lost & set(production_order([item], game.recipes)) else "planned"
         plan["targets"][item] = dict(
             basis=basis, requested=str(asked[item]), net=str(row["requested"]), gross=str(rows[item]["required"]),
             achieved=str(row["achieved"]), deficit=str(row["deficit"]), status=state)
@@ -226,12 +226,12 @@ def engine_plan(data):
     return plan
 
 
-def catalog():
+def catalog(game=BUILT_IN):
     """Everything a target picker needs, from the same tables the engine uses."""
     return dict(
-        engine=ENGINE, raw=sorted(RAW), defaults=DEFAULTS, machines={k: list(v) for k, v in SPEEDS.items()},
+        engine=ENGINE, raw=sorted(RAW), defaults=DEFAULTS, machines={k: list(v) for k, v in game.speeds.items()},
         limits=dict(machines=MAX_MACHINES, districts=MAX_DISTRICTS),
         products={item: dict(category=r.category, ingredients=r.ingredients, amount=r.amount, seconds=str(r.seconds))
-                  for item, r in RECIPES.items()},
+                  for item, r in game.recipes.items()},
         layouts=[dict(id=l.id, product=l.product, rate=l.rate, machine=l.machine, machines=l.machines,
-                      core=list(l.core)) for l in LAYOUTS])
+                      core=list(l.core)) for l in LAYOUTS if not bank_mismatch(l.machines, game)])

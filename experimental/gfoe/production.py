@@ -7,7 +7,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from .rates import input_ratios, output_per_min, units_needed
-from .recipes import RAW, RECIPES, SPEEDS, machine_config, production_order
+from .recipes import BUILT_IN, RAW, machine_config, production_order
 
 
 def rate(value, field):
@@ -21,7 +21,7 @@ def rate(value, field):
     raise ValueError(f"{field} must be a nonnegative rate or fraction")
 
 
-def validate(data):
+def validate(data, game):
     required = {"targets", "machines", "headroom", "installed", "committed", "raw_limits"}
     optional = {"machine_caps", "existing_supply"}
     if not isinstance(data, dict) or not required <= data.keys() <= required | optional:
@@ -36,9 +36,9 @@ def validate(data):
         request[field] = {item: rate(value, f"{field}.{item}") for item, value in request[field].items()}
     if not request["targets"] or RAW.intersection(request["targets"]):
         raise ValueError("Provide at least one manufactured target and no raw targets")
-    order = production_order(request["targets"])
+    order = production_order(request["targets"], game.recipes)
     for field in ("installed", "committed", "machine_caps", "existing_supply"):
-        unknown = request[field].keys() - RECIPES.keys()
+        unknown = request[field].keys() - game.recipes.keys()
         if unknown:
             raise ValueError(f"Unsupported products in {field}: {sorted(unknown)}")
     for item, used in request["committed"].items():
@@ -53,11 +53,11 @@ def validate(data):
                          f"and may only contain {sorted(RAW)}")
     machines = request["machines"]
     for category, name in machines.items():
-        if not isinstance(name, str) or name not in SPEEDS.get(category, {}):
+        if not isinstance(name, str) or name not in game.speeds.get(category, {}):
             raise ValueError(f"Invalid machine for {category}: {name}")
     for item in order:
-        if item not in RAW and RECIPES[item].category not in machines:
-            raise ValueError(f"Missing machine for {RECIPES[item].category}")
+        if item not in RAW and game.recipes[item].category not in machines:
+            raise ValueError(f"Missing machine for {game.recipes[item].category}")
     return request, order
 
 
@@ -70,12 +70,12 @@ def supplied(request, item):
     return request["existing_supply"].get(item, Fraction(0))
 
 
-def machine_rate(request, item):
-    recipe = RECIPES[item]
-    return output_per_min(recipe, machine_config(recipe.category, request["machines"][recipe.category]))
+def machine_rate(request, item, game):
+    recipe = game.recipes[item]
+    return output_per_min(recipe, machine_config(recipe.category, request["machines"][recipe.category], game.speeds))
 
 
-def balances(request, order, scale):
+def balances(request, order, scale, game):
     """Gross demand and its right-hand slope as the uniform target fraction grows."""
     slope = defaultdict(Fraction, request["targets"])
     demand = defaultdict(Fraction, {k: v * scale for k, v in slope.items()})
@@ -86,12 +86,12 @@ def balances(request, order, scale):
         made = demand[item] - supplied(request, item)
         if made < 0:
             continue
-        for ingredient, ratio in input_ratios(RECIPES[item]).items():
+        for ingredient, ratio in input_ratios(game.recipes[item]).items():
             demand[ingredient] += made * ratio
             slope[ingredient] += slope[item] * ratio
 
 
-def maximum(request, order):
+def maximum(request, order, game):
     """Advance exactly to the next exhausted surplus or binding supply/cap.
 
     Between events each demand is linear. Slopes can only increase, so a
@@ -101,7 +101,7 @@ def maximum(request, order):
     while scale < 1:
         step = 1 - scale
         limiting = []
-        for item, demand, slope in balances(request, order, scale):
+        for item, demand, slope in balances(request, order, scale, game):
             if not slope:
                 continue
             if item not in RAW:
@@ -115,7 +115,7 @@ def maximum(request, order):
                 step = min(step, (surplus(request, item) - demand) / slope)
                 continue
             elif item in request["machine_caps"]:
-                capacity = request["machine_caps"][item] * machine_rate(request, item)
+                capacity = request["machine_caps"][item] * machine_rate(request, item, game)
                 remaining = surplus(request, item) + capacity - demand
             else:
                 continue
@@ -128,19 +128,19 @@ def maximum(request, order):
     return scale, []
 
 
-def requirements(request, order, scale):
+def requirements(request, order, scale, game):
     products, raw = {}, {}
-    for item, demand, _ in balances(request, order, scale):
+    for item, demand, _ in balances(request, order, scale, game):
         if item in RAW:
             limit = request["raw_limits"][item]
             raw[item] = dict(required=demand, limit=limit, deficit=max(Fraction(0), demand - limit))
             continue
-        recipe = RECIPES[item]
+        recipe = game.recipes[item]
         available = surplus(request, item)
         made = max(Fraction(0), demand - supplied(request, item))
         used = min(available, made)
         operating = made - used
-        per_machine = machine_rate(request, item)
+        per_machine = machine_rate(request, item, game)
         count = units_needed(operating, per_machine)
         planned = count * per_machine
         expanded = units_needed(operating, per_machine, request["headroom"])
@@ -159,9 +159,17 @@ def requirements(request, order, scale):
     return dict(products=products, raw=raw)
 
 
-def plan(data):
-    request, order = validate(data)
-    fraction, limiting = maximum(request, order)
+def data_source(game):
+    limits = "No modules, beacons, productivity or quality."
+    if game.source.kind == "built-in":
+        return f"Factorio {game.source.game_version} base recipes unlocked. {limits}"
+    return (f"Exported Factorio {game.source.game_version} game data, SHA-256 {game.source.sha256}. Recipes unlocked. "
+            f"{limits} Fuel and power estimates use built-in values.")
+
+
+def plan(data, game=BUILT_IN):
+    request, order = validate(data, game)
+    fraction, limiting = maximum(request, order, game)
     targets = {item: dict(requested=value, achieved=value * fraction, deficit=value * (1 - fraction))
                for item, value in request["targets"].items()}
     result = dict(
@@ -170,16 +178,16 @@ def plan(data):
         limiting_constraints=[dict(item=item, kind="raw_limit" if item in RAW else "machine_cap")
                               for item in limiting],
         assumptions=[
-            "Factorio 2.1.23 base recipes unlocked. No modules, beacons, productivity or quality.",
+            data_source(game),
             "Steady nominal rates only. Fuel and power assumed.",
             "Surplus is idle capacity. Inputs cover reused and new production.",
             "Caps apply to new machines per product. Headroom is reserved, never built.",
             "No physical delivery or sustained operation verified in Factorio."],
-        required=requirements(request, order, Fraction(1)))
+        required=requirements(request, order, Fraction(1), game))
     if request["existing_supply"]:
         result["assumptions"].append("Existing supply is finished output. Its own inputs are not planned.")
     if fraction < 1:
-        result["achievable"] = requirements(request, order, fraction)
+        result["achievable"] = requirements(request, order, fraction, game)
     return result
 
 

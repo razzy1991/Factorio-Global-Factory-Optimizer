@@ -1,6 +1,7 @@
 """Run Start-GFOE.ps1 for real on Windows, on spare ports and without a browser."""
 import ctypes
 import http.server
+import importlib.util
 import json
 import os
 import shutil
@@ -17,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "Start-GFOE.ps1"
 SHELL = shutil.which("powershell")
+HAS_SCHEMA = importlib.util.find_spec("jsonschema") is not None
 
 # Attach to the launcher's own console and press Ctrl+C there, as a player would.
 CTRL_C = """
@@ -131,6 +133,34 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(code, 1, out)
             self.assertIn("incomplete", out)
         self.assert_stopped()
+
+    def test_game_data_is_opt_in(self):
+        code, out = self.launch("-Check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Game data: built-in tables", out)
+
+    def test_unusable_game_data_stops_the_launcher(self):
+        # Never a silent fallback to the built-in tables.
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "my game [data].json"
+            for text, reason in ((None, "was not found"), ("{}", "snapshot")):
+                if text:
+                    path.write_text(text)
+                code, out = self.launch("-Check", "-GameData", str(path))
+                self.assertEqual(code, 1, out)
+                self.assertIn(reason, out)
+                self.assertNotIn("Backend ready", out)
+                self.assert_stopped()
+
+    @unittest.skipUnless(HAS_SCHEMA, "needs experimental/game_data/requirements.txt")
+    def test_game_data_path_is_relative_to_the_player(self):
+        from .test_game_catalog import snapshot
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "my game [data].json"
+            path.write_text(json.dumps(snapshot()))
+            code, out = self.launch("-Check", "-GameData", os.path.relpath(path, tempfile.gettempdir()))
+            self.assertEqual(code, 0, out)
+            self.assertIn("my game [data].json, Factorio 2.1.25", out)
 
     def test_backend_that_cannot_import_is_explained(self):
         with tempfile.TemporaryDirectory() as folder:

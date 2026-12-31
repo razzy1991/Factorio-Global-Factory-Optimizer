@@ -4,8 +4,10 @@ from math import ceil, dist, fsum, inf
 
 from experimental.districts.planner import ACCESS, WEIGHTS
 
+from .entities import bank_mismatch
 from .model import overlaps
 from .preview_map import extent, masks, protected_box
+from .recipes import BUILT_IN
 
 BUFFER = 8
 SAMPLE_ROWS = 96
@@ -359,7 +361,7 @@ class PlacementError(ValueError):
     """Reject the whole edit so the caller can keep the preceding legal plan."""
 
 
-def footprint(d, products):
+def footprint(d, products, game=BUILT_IN):
     """Single in/out banks from the existing catalog audit, long axis horizontal.
 
     Keep the district calculation intact. Composite or growth layouts remain estimates.
@@ -379,7 +381,7 @@ def footprint(d, products):
         return d
 
     # District flows are rounded for display. Check exact production before matching.
-    if any(products[step]["operating"] != (180 if step == "steel-plate" else 900) for step in steps):
+    if any(products[step]["operating"] != (180 if step == "steel-plate" else 900) for step in steps) or bank_mismatch(steps, game):
         return d
 
     def matches(rows, item, amount):
@@ -426,8 +428,8 @@ def fixed_site(point, d, free, world, options, placements):
     return x, y, w, h, angle
 
 
-def place(world, result, options, products):
-    districts = [footprint(d, products) for d in result["districts"]]
+def place(world, result, options, products, game=BUILT_IN):
+    districts = [footprint(d, products, game) for d in result["districts"]]
     fixed, ore = options.get("fixed", {}), options.get("ore", {})
     supplies = {link["to"]: link["item"] for link in result["links"] if link["from"] == "supply"}
     patches = ore_patches(world["resources"], set(supplies.values()))

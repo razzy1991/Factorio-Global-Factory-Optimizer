@@ -2,11 +2,12 @@
 export const MILESTONE = "3B.2";     // a test compares this with experimental/gfoe/api.py
 
 export function identityText(health) {
-  const { branch = null, commit = null } = health?.app ?? {};
-  if (!commit) return { text: `M${MILESTONE}`, title: `Milestone ${MILESTONE}. Git branch and commit unavailable` };
+  const { branch = null, commit = null, game_data: data } = health?.app ?? {};
+  const title = data ? `. Plans use exported game data, Factorio ${data.game_version}, SHA-256 ${data.sha256}` : "";
+  if (!commit) return { text: `M${MILESTONE}`, title: `Milestone ${MILESTONE}. Git branch and commit unavailable${title}` };
   return {
     text: `M${MILESTONE} · ${commit.slice(0, 7)} · ${branch ?? "detached"}`,
-    title: `Milestone ${MILESTONE}, ${branch ? `branch ${branch}` : "no branch"}, commit ${commit}`,
+    title: `Milestone ${MILESTONE}, ${branch ? `branch ${branch}` : "no branch"}, commit ${commit}${title}`,
   };
 }
 
@@ -18,5 +19,6 @@ export function connection({ demo = false, health, error }) {
   if (error) return bad(FAILURES[error.kind] ?? "backend answered incorrectly");
   if (!health.app) return bad("older backend running, restart it");
   if (health.app.milestone !== MILESTONE) return bad(`backend is milestone ${health.app.milestone}, restart it`);
-  return { state: "ok", mode: "Connected mode", text: "backend ok" };
+  const data = health.app.game_data;
+  return { state: "ok", mode: "Connected mode", text: "backend ok" + (data ? `, Factorio ${data.game_version} game data` : "") };
 }

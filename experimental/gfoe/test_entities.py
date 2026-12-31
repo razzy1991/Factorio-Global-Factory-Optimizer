@@ -87,3 +87,10 @@ class EntityTests(unittest.TestCase):
             site = self.geometry(plan({item: rate}))["processing-1"]
             self.assertEqual(site["layout"]["status"], status)
             self.assertEqual(len(site["layout"]["entities"]), count)
+            if status == "validated":
+                for port, product, direction in zip(site["layout"]["ports"], ["copper-ore", item], [4, 12], strict=True):
+                    self.assertEqual(port["items"], [product])
+                    self.assertEqual(port["normal"], [-1, 0])
+                    x, y = port["position"]
+                    self.assertIn(dict(name="transport-belt", x=x + .5, y=y, direction=direction),
+                                  site["layout"]["entities"])

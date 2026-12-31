@@ -375,6 +375,12 @@ For these sites, `layout.ports` and `layout.repeat_offset` use the gallery shape
 in local unturned coordinates including access. Rotate the entire preview once.
 Missing matches retain the estimate and report `gaps.missing_layouts`.
 
+The validated index-0 plate bank also supplies `layout.ports`. Its belt input
+at [4, 10.5] and output at [4, 9.5] face west before rotation. Each lists
+the corresponding district flow items. The GUI reads `districts.links` and
+`districts.policy.belt` for [surface routing](../gui/README.md#belt-routing-v01).
+Route proposals stay in the browser. The plan response and save format carry no routes.
+
 **Readiness.** `construction-ready` is the pinned plate bank that passed the geometry,
 port and wiring checks. `blueprint-backed` reuses catalog positions without those
 checks. `schematic` is an estimate. None was verified in Factorio.

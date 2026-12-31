@@ -1,5 +1,6 @@
 import { createApi, MAX_BYTES } from "./api.mjs";
 import { createControls } from "./controls.mjs";
+import { currentRoutes, routeBelts } from "./belts.mjs";
 import { demoFetch, SCENARIOS, showsDemoData } from "./demo.mjs";
 import { markAt, pinAt } from "./destinations.mjs";
 import { el } from "./dom.mjs";
@@ -229,7 +230,51 @@ function updateInspector() {
   });
 }
 
+let proposal = null;
+const tier = () => Number($("belt-tier").value);
+$("show-belts").addEventListener("change", draw);
+$("belt-tier").addEventListener("change", update);
+$("generate-belts").addEventListener("click", () => {
+  if (!editable()) return;
+  proposal = { plan: state.plan, tier: tier(), ...routeBelts(state.plan, state.map, state.planned.options, tier()) };
+  $("show-belts").checked = true;
+  const fmt = (n) => Number(n.toFixed(3)).toLocaleString("en-US");
+  const external = el("details", {}, el("summary", {}, "External and unplaced endpoints"));
+  const report = $("belt-report");
+  const count = proposal.routes.length;
+  report.replaceChildren(
+    el("p", {}, el("strong", {}, `${count} route${count === 1 ? "" : "s"} · ${proposal.count} belts`),
+      ` · ${proposal.ms.toFixed(1)} ms`),
+    el("p", { className: "dim" }, "Planned items/min · sustained delivery unverified"));
+  const placed = new Set(state.plan.placements.filter((s) => s.status === "placed").map((s) => s.id));
+  for (const r of proposal.rows) {
+    const parent = placed.has(r.from) && placed.has(r.to) ? report : external;
+    parent.append(el("article", {},
+      el("b", {}, itemName(r.item)), el("div", {}, r.from, " → ", r.to),
+      el("div", {}, `Requested ${fmt(r.requested)} · allocated ${fmt(r.allocated)}`),
+      el("div", {}, `${r.required} needed · ${r.routes.length} routed · nominal ${fmt(r.nominal)}`),
+      el("strong", {}, `Connected ${fmt(r.connected)} · unmet ${fmt(r.unmet)}`),
+      el("div", {}, `Length ${r.routes.map((b) => b.path.length).join(" + ") || 0} tiles`),
+      r.reason && el("div", { className: r.connected ? "partial" : "failure" }, r.reason)));
+  }
+  if (external.childElementCount > 1) report.append(external);
+  draw();
+});
+
 function update() {
+  const policy = state.plan?.districts?.policy;
+  $("belts").hidden = !policy?.belt || !state.plan.districts.links || state.demoMode;
+  if (!$("belts").hidden && Number($("belt-tier").options[0]?.value) !== policy.belt) {
+    $("belt-tier").replaceChildren(...["Basic", "Fast"].map((name, index) => {
+      const capacity = policy.belt * (index + 1);
+      return el("option", { value: capacity }, `${name} · ${capacity.toLocaleString("en-US")}/min`);
+    }));
+  }
+  $("generate-belts").disabled = !editable();
+  if (proposal && !currentRoutes(proposal, state.plan, isStale(), tier())) {
+    proposal = null;
+    $("belt-report").replaceChildren();
+  }
   updateMapPanel();
   updateInspector();
   updateEditor();
@@ -507,6 +552,7 @@ function draw() {
   requestAnimationFrame(() => {
     queued = false;
     renderer.draw({ ...state, entityView: $("view-mode").value === "entity",
+      belts: $("show-belts").checked ? proposal?.routes : undefined,
       placements: state.plan?.placements ?? [], ...pinsAndLegs() });
     readout();
   });

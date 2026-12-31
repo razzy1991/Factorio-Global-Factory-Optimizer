@@ -7,6 +7,9 @@ const { chromium } = require("playwright");
 
 async function verify(browser) {
   const page = await browser.newPage({ viewport: { width: 1540, height: 950 } });
+  const belts = process.argv.includes("--belts");
+  if (belts) await page.route("http://127.0.0.1:8765/**", (route) =>
+    route.continue({ url: route.request().url().replace(":8765/", ":8865/") }));
   page.setDefaultTimeout(12000);
   const errors = [], dialogs = [];
   page.on("pageerror", (e) => { errors.push(e.message); console.error(e.message); });
@@ -15,7 +18,7 @@ async function verify(browser) {
   const field = (name, value) => page.locator(`[data-field="${name}"]`).fill(String(value));
   const ready = () => page.waitForSelector("#submit-row button:enabled");
   const open = async () => {
-    await page.goto("http://127.0.0.1:8766/");
+    await page.goto(belts ? "http://127.0.0.1:8866/" : "http://127.0.0.1:8766/");
     await page.waitForSelector("#health[data-state=ok]");
   };
   const sample = async () => { await open(); await page.click("#empty-sample"); await ready(); };
@@ -45,6 +48,31 @@ async function verify(browser) {
   assert.equal(ref.instances.length, 6);
   assert.equal(ref.instances.filter((i) => i.id.startsWith("iron-plate-")).length, 3);
   assert.match(await page.innerText("#inspector"), /schematic/i);
+  if (belts) {
+    assert.equal(ref.targets["electronic-circuit"].requested, "900");
+    await page.click("#focus-plan");
+    await button("Generate Belt Routes");
+    const report = page.locator("#belt-report");
+    const rows = await report.locator(":scope > article").allInnerTexts();
+    console.log(await report.locator("p").first().innerText(), rows);
+    assert.ok(rows.some((r) => /plate-\d+ → electronic-circuit-1/.test(r) && /Connected [1-9]/.test(r)));
+    assert.ok(rows.some((r) => /Connected 0/.test(r) && /port|limit|path/i.test(r)));
+    await shot("belt-routes");
+    await button("Districts · " + ref.instances.length);
+    await page.click('[data-id="electronic-circuit-1"]');
+    await button("Zoom to district");
+    await page.locator("#belt-report .failure").first().scrollIntoViewIfNeeded();
+    await shot("belt-failure");
+    await page.uncheck("#show-belts");
+    await page.check("#show-belts");
+    await page.selectOption("#belt-tier", "1800");
+    assert.equal(await report.innerText(), "");
+    await button("Generate Belt Routes");
+    await field("targets.0", 2700);
+    assert.equal(await report.innerText(), "");
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--spatial")) {
     const inspect = async (result, name) => {
       const circuit = result.placements.find((p) => p.id === "electronic-circuit-1");

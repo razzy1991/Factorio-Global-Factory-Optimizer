@@ -237,7 +237,7 @@ export function createRenderer(canvas) {
       canvas.width = Math.round(canvas.clientWidth * ratio);
       canvas.height = Math.round(canvas.clientHeight * ratio);
     },
-    draw({ view, layers, placements, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true }) {
+    draw({ view, layers, placements, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true, belts = [] }) {
       const width = canvas.clientWidth, height = canvas.clientHeight, visible = visibleBounds(view, width, height);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -251,6 +251,23 @@ export function createRenderer(canvas) {
       const placed = placements.filter((p) => p.status === "placed");
       if (layers.has("districts")) drawDistricts(view, visible, placed, selected, entityView);
       if (layers.has("districts")) drawLegs(view, legs);
+      for (const route of belts) for (const tile of route.path) {
+        const { x, y } = worldToScreen(view, tile.x + .5, tile.y + .5);
+        const size = Math.max(2, view.scale);
+        ctx.fillStyle = "#70efb4";
+        ctx.fillRect(x - size / 2, y - size / 2, size, size);
+        if (size < 5) continue;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tile.direction * Math.PI / 8);
+        ctx.fillStyle = "#12382f";
+        ctx.beginPath();
+        ctx.moveTo(0, -.36 * size);
+        ctx.lineTo(.3 * size, .22 * size);
+        ctx.lineTo(-.3 * size, .22 * size);
+        ctx.fill();
+        ctx.restore();
+      }
       if (layers.has("grid")) drawGrid(view, width, height, visible);
       if (layers.has("labels")) drawLabels(view, visible, placed, selected, decisions.locked);
       const site = placements.find((p) => p.id === selected);

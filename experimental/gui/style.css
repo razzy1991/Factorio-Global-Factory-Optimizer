@@ -63,6 +63,14 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(310px
 #editor h2 { color: var(--accent); font-size: 14px; }
 #editor p { margin: 4px 0; }
 #editor button { margin: 4px 5px 0 0; }
+#belts { padding: 12px; border-bottom: 1px solid var(--line); overflow-y: auto; max-height: 55vh; flex-shrink: 0; }
+#belts button { width: 100%; margin: 8px 0 0; }
+#belt-report { font-size: 12px; font-variant-numeric: tabular-nums; }
+#belt-report article, #belt-report details { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+#belt-report strong { color: var(--good); }
+#belt-report .failure { color: var(--bad); }
+#belt-report .partial { color: var(--warn); }
+#belt-report p { margin-top: 5px; }
 #editor select { width: 100%; margin-top: 4px; }
 #feedback { position: absolute; left: 10px; bottom: 42px; max-width: calc(100% - 80px); padding: 8px 12px; background: #22252aef; border-left: 3px solid var(--info); pointer-events: none; }
 #feedback.bad { color: #ffb7ae; border-color: var(--bad); background: #421f1cf5; }

@@ -21,7 +21,7 @@ from .planning import (check_machines, check_marks, internal_checks, preferences
                        site_warnings, sited)
 
 VERSION = "0.1"
-MILESTONE = "3B.2"  # Shown by the GUI. src/identity.mjs must match.
+MILESTONE = "Belt 0.1"  # Shown by the GUI. src/identity.mjs must match.
 MAX_BODY = 64 * 1024 * 1024
 LOCAL = r"(?:localhost|127\.0\.0\.1)(?::[0-9]+)?"
 

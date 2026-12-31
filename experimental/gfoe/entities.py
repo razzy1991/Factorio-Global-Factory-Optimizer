@@ -97,8 +97,15 @@ def preview(district, site):
     catalog = site.get("catalog")
     if catalog and blueprint(catalog["index"]):
         index = catalog["index"]
-        return dict(status="validated" if index == 0 else "blueprint-backed",
-                    entities=list(bank(index, ACCESS, ACCESS)), reserves=[])
+        layout = dict(status="validated" if index == 0 else "blueprint-backed",
+                      entities=list(bank(index, ACCESS, ACCESS)), reserves=[])
+        if index == 0:
+            # Same checked bank edge as blueprint(), turned clockwise by bank().
+            layout["ports"] = [dict(kind=kind, medium="belt", items=[row["item"] for row in flows],
+                                    position=[ACCESS, ACCESS + offset], normal=[-1, 0])
+                               for kind, flows, offset in (("in", district["inputs"], 6.5),
+                                                           ("out", district["outputs"], 5.5))]
+        return layout
     if catalog and catalog["index"] == 4:
         # Keep the compact audited envelope even without the private catalog.
         for i, m in enumerate(modules):

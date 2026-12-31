@@ -194,6 +194,9 @@ export function validatePlan(data) {
   }
   production(data.production, "production");
   fields(data.districts, "districts", {
+    links: (v, k) => v === undefined || each(v, k, (link, path) =>
+      fields(link, path, { from: string, to: string, item: string, rate: number })),
+    policy: (v, k) => v === undefined || fields(v, k, { belt: size }),
     complete: boolean, districts: (v, k) => each(v, k, district), unmet: (v, k) => record(v, k, number),
     shortages: (v, k) => record(v, k, exact), warnings: (v, k) => each(v, k, string),
     reused: (v, k) => record(v, k, (r, p) => fields(r, p, { output: exact })),

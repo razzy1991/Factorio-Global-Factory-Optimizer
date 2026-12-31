@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Blueprint Intelligence v0.1 | Claude Code | Working | claude/blueprint-intelligence-v01 | `experimental/gfoe/intelligence/`, its docs and tests | Baseline `2d43935` (merged #40–43). Analysis only. Codex owns the importer, its catalog, API and GUI. |
+| Blueprint Intelligence v0.1 | Claude Code | Review | claude/blueprint-intelligence-v01 | `experimental/gfoe/intelligence/`, `test_intelligence.py` | [Draft #45](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/45) from `2d43935`. Codex reviews, then Harry. After the importer merges, follow [its integration steps](experimental/gfoe/intelligence/README.md#after-the-importer-merges). |
 
 ### Graphical Preview 0.1 backend coordination
 

@@ -13,21 +13,26 @@ result = analyze(record, game)                     # or analyze(record), with th
 
 ## Importer to intelligence contract
 
-The importer passes a dict. Other keys are ignored and never copied into the result.
+```python
+from experimental.gfoe.intelligence import from_importer
+
+result = analyze(from_importer(library.get(id, ref)), game)
+```
+
+`from_importer` joins the two halves of a [`BlueprintCatalog.get`](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/44) item: position and direction from `layout`, settings such as modules and filters from `original`. For `major` 1 it also translates renamed entities, recipes, items and modules, because the importer keeps 1.x names. It copies, and changes neither half.
+
+It produces the record that `analyze` reads. Other callers can build it directly.
 
 | Key | Needed | Meaning |
 |---|---|---|
 | `id` | yes | Stable blueprint ID, text |
-| `entities` | yes | The blueprint's own entities with `position` and `direction` normalized |
+| `entities` | yes | Blueprint entities with their own fields and a normalized `position` and `direction` |
 | `label`, `path` | no | Blueprint label and the labels of its books, outermost first. Supporting evidence only |
 
-Each entity keeps its blueprint fields. The analysis reads `name`, `position {x, y}`, `direction`, `entity_number`, `type`, `recipe`, `quality`, `recipe_quality`, `items`, `filters`, `use_filters`, `filter_mode`, `request_filters`, `control_behavior`, `pickup_position` and `drop_position`.
-
-- `position` is the entity center. North is up, y grows down. Any origin works, and every position in the result uses the same frame.
-- `direction` is 0-15. The importer doubles 1.x directions.
-- `entity_number` must be unique. A missing one is numbered by list order.
+- `position` is the entity center. North is up, y grows down. Any origin works, and every position in the result uses the same frame. With `from_importer` that is the importer's local layout frame.
+- `direction` is 0-15. `entity_number` must be unique.
 - `items` and `request_filters` may keep their 1.x or 2.x shape.
-- **The importer must also translate 1.x names**, in entities, recipes, filters and modules. Examples: `logistic-chest-requester` to `requester-chest`, `stack-inserter` to `bulk-inserter`, `filter-inserter` to `fast-inserter`, `straight-rail` to `legacy-straight-rail`, `effectivity-module` to `efficiency-module`. Untranslated names come back as `unknown-entity` or `unknown-recipe`.
+- The importer's sizes are not used. Sizes come from this module's table, and floor tiles do not count towards the footprint.
 
 Bad records raise `ValueError`. Everything else becomes a diagnostic.
 
@@ -104,7 +109,7 @@ An adapter should accept only `ready` proposals, use entity geometry from the im
 
 ## Library check on 2026-12-31
 
-Local only. Two private libraries, 563 Factorio 1.x and 839 Factorio 2.x entries, with a base 2.1.23 snapshot. A scratch script did the 1.x conversion. All 1,402 entries were analyzed without a failure in about 9 seconds. For the 1,395 entries under 8,000 entities, a quarter turn gave the same rates, categories, readiness and turned ports.
+Local only. Two private libraries, 563 Factorio 1.x and 839 Factorio 2.x entries, with a base 2.1.23 snapshot. All 1,402 entries were analyzed without a failure in about 9 seconds. The importer at `4c7b795`, joined in a temporary copy, gave the same totals for its 1,402 entries and 1,161 unique designs. For the 1,395 entries under 8,000 entities, a quarter turn gave the same rates, categories, readiness and turned ports.
 
 | Readiness | Entries |
 |---|---|
@@ -133,9 +138,9 @@ Categories for the whole library were compared with book names only in bulk, not
 
 ## After the importer merges
 
-1. Build the record above from a catalog entry. Translate 1.x names during normalization.
-2. Load `Prototypes` once from the selected snapshot and call `analyze(record, game, annotations)`.
-3. Store results beside the entry, keyed by blueprint ID, `schema`, `prototypes.sha256` and the annotations. Never write into the original payload.
+1. Resolve `TASKS.md` and `MASTER.md` by keeping both rows and both checkpoints. No code file conflicts at `4c7b795`.
+2. Load `Prototypes` once from the selected snapshot. Call `analyze(from_importer(library.get(id, ref)), game, annotations)`.
+3. Store results apart from the entry, keyed by blueprint ID, `schema`, `prototypes.sha256` and the annotations. Labels differ between copies of one ID and can raise a low confidence, so add `ref` if that matters.
 4. Add `experimental.gfoe.test_intelligence` to the `fresh-clone` job in `.github/workflows/tests.yml`. It was left out to avoid a shared file, so **CI does not run it yet**.
 5. Show `candidates` as unconfirmed, and `rate` as installed capacity.
 

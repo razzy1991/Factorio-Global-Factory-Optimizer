@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Rate Calculator integration design | Claude Code | Review | claude/rate-calculator-integration-design | docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md, this row and the MASTER.md handoff | Baseline `64d55fe` (merged #27, #28, #29). Architecture and documentation only. Harry reviews the [design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md) and decides on RC1. Stop here. |
+| Rate Calculator integration design | Claude Code | Review | claude/rate-calculator-integration-design | docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md, this row and the MASTER.md handoff | Baseline `64d55fe` (merged #27, #28, #29). Architecture and documentation only. Harry reviews [draft #30](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/30) and the [design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md), then decides on RC1. Stop here. |
 
 ### Graphical Preview 0.1 backend coordination
 

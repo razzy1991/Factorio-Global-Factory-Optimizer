@@ -229,7 +229,7 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 
 ## Separate checkpoint · Rate Calculator integration design (Review)
 
-Branch `claude/rate-calculator-integration-design` from `64d55fe` (merged #27, #28, #29). [Design, milestones and first implementation prompt](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md). Documentation only.
+[Draft PR #30](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/30) from `64d55fe` (merged #27, #28, #29). [Design, milestones and first implementation prompt](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md). Documentation only.
 
 - Proposes one pure module for machine rates, recipe ratios and round-up. The production planner keeps demand, supply, limits and utilization. Layouts keep installed and ingredient-limited capacity. Verified delivery has no owner yet.
 - In the planning code, the machine rate formula exists twice and the ingredient ratio four times, one of them new in 3B.2. The first proposed milestone, RC1, removes the copies with identical results. Exported game data comes later and separately.

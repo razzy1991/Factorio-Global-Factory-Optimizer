@@ -1,11 +1,11 @@
 """Match checked banks first, then schematic production modules, before siting."""
 from dataclasses import dataclass
-from math import inf, isclose
+from math import inf
 
 from experimental.districts.planner import ACCESS, up
 
 from . import entities, production_layouts
-from .rates import input_ratios, units_needed
+from .rates import input_ratios, module_capacity, units_needed
 from .recipes import RECIPES
 
 
@@ -68,14 +68,15 @@ def fit_schematic(d, production, room, budget):
     if (spec["output"] == "chests") != ("/row-" in modules[0]["id"]):
         return "Chest storage and belted output are not interchangeable."
     rows = production["required"]["products"]
+    exact = production_layouts.module_steps(product)
     for m in modules:
         item, = m["steps"]
         step, recipe = steps[item], RECIPES[item]
         if step["machine"] != m["machine"]:
             return f"The schematic needs {step['machine']}, not the selected {m['machine']}."
         if (step["ingredients"] != recipe.ingredients or step["amount"] != recipe.amount
-                or step["category"] != recipe.category or step["seconds"] != float(recipe.seconds)
-                or not isclose(step["craft_ceiling_per_min"], rows[item]["per_machine"] * step["machines"])):
+                or step["category"] != recipe.category or exact[item].recipe.seconds != recipe.seconds
+                or exact[item].output != rows[item]["per_machine"] * step["machines"]):
             return f"Recipe or machine rate mismatch for {item}."
 
     # The only internal feed in the catalog is direct cable insertion.
@@ -87,15 +88,14 @@ def fit_schematic(d, production, room, budget):
         return "Ingredient ports do not match the district inputs."
     share = uses[product]["share"]
     requested = rows[product]["operating"] * share
-    nominal = steps[product]["machines"] * rows[product]["per_machine"]
-    limited = nominal
-    for item in steps.keys() - {product}:
-        ratio = input_ratios(recipe)[item]
+    ratios = input_ratios(recipe)
+    feeds = {item: ratios[item] for item in sorted(steps.keys() - {product})}
+    for item, ratio in feeds.items():
         if (rows[item]["operating"] * uses[item]["share"] != requested * ratio
                 or not all(item in m["direct"] for m in modules)):
             return f"The direct {item} ratio does not match the requested rate."
-        limited = min(limited, steps[item]["machines"] * rows[item]["per_machine"] / ratio)
-
+    capacity = module_capacity(product, {item: step.output for item, step in exact.items()}, feeds)
+    nominal, limited = capacity.nominal, capacity.limited
     repeats = units_needed(requested, limited)
     total = units_needed(requested, limited, production["headroom"])
     extra = {s: step["machines"] * repeats - uses[s]["machines"] for s, step in steps.items()}

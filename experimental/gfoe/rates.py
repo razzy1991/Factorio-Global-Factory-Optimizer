@@ -44,3 +44,24 @@ def units_needed(output, per_unit, headroom=0):
     """Whole machines or modules for an output."""
     return ceil(exact(output, "output", False) * (1 + exact(headroom, "headroom", False))
                 / Fraction(exact(per_unit, "per_unit")))
+
+
+@dataclass(frozen=True)
+class ModuleCapacity:
+    nominal: Fraction | int     # product/min if everything were supplied
+    limited: Fraction | int     # product/min the module's own feeds allow
+    bottleneck: str             # the product, or the internal item that limits it
+
+
+def module_capacity(product, nominal, feeds):
+    """One product fed by internal items that only it uses.
+
+    nominal: items/min made in one module. feeds: internal item -> units per unit of product.
+    """
+    if product in feeds or nominal.keys() != {product, *feeds}:
+        raise ValueError(f"Expected {product} and exactly the internal items that feed it")
+    limits = {item: Fraction(exact(nominal[item], f"nominal {item}")) / exact(used, f"feed {item}")
+              for item, used in feeds.items()}
+    limits[product] = exact(nominal[product], f"nominal {product}")
+    bottleneck = min(limits, key=lambda item: (limits[item], item != product, item))
+    return ModuleCapacity(nominal[product], limits[bottleneck], bottleneck)

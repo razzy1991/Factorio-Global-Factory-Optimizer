@@ -1,8 +1,11 @@
 """Shared machine rates and recipe ratios. Expected values are worked out by hand."""
 import unittest
 from fractions import Fraction as F
+from unittest.mock import patch
 
 from . import layouts, model, production, production_layouts, rates, spatial
+from .engine import engine_plan
+from .engineering.cases import fixture
 from .recipes import RECIPES, SPEEDS, Recipe, machine_config
 
 STONE, ASSEMBLER = machine_config("smelting", "stone-furnace"), machine_config("crafting", "assembling-machine-2")
@@ -68,6 +71,61 @@ class RateTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 machine_config(category, name)
         self.assertEqual({c: {n: machine_config(c, n).speed for n in s} for c, s in SPEEDS.items()}, SPEEDS)
+
+
+class ModuleCapacityTests(unittest.TestCase):
+    def test_internal_feed_limits_the_product(self):
+        got = rates.module_capacity("circuit", dict(circuit=F(270), cable=F(540)), dict(cable=F(3)))
+        self.assertEqual(got, rates.ModuleCapacity(nominal=270, limited=180, bottleneck="cable"))
+
+    def test_product_is_the_limit_without_feeds_or_on_a_tie(self):
+        self.assertEqual(rates.module_capacity("gear", dict(gear=540), {}), rates.ModuleCapacity(540, 540, "gear"))
+        tied = rates.module_capacity("circuit", dict(circuit=180, cable=540), dict(cable=3))
+        self.assertEqual((tied.limited, tied.bottleneck), (180, "circuit"))
+
+    def test_tied_feeds_are_named_in_order_whatever_the_input_order(self):
+        for names in ("ba", "ab"):
+            got = rates.module_capacity("p", dict(p=9, **{n: 4 for n in names}), {n: 2 for n in names})
+            self.assertEqual((got.limited, got.bottleneck), (2, "a"))
+
+    def test_unsupported_shapes(self):
+        for nominal, feeds in [(dict(a=1), {}), (dict(p=1, a=1), {}), (dict(p=1), dict(a=1)),
+                               (dict(p=1), dict(p=1)), (dict(p=0), {}), (dict(p=1, a=1), dict(a=0))]:
+            with self.subTest(nominal=nominal, feeds=feeds), self.assertRaises(ValueError):
+                rates.module_capacity("p", nominal, feeds)
+        with self.assertRaises(TypeError):
+            rates.module_capacity("p", dict(p=1.5), {})
+
+
+class SchematicMatchTests(unittest.TestCase):
+    def circuits(self):
+        data = fixture({"electronic-circuit": 900}, [], 256)
+        data["production_request"] = dict(targets={"electronic-circuit": 900})
+        plan = engine_plan(data)
+        return next(p for p in plan["placements"] if p["id"] == "electronic-circuit-1")
+
+    def test_module_steps_are_exact(self):
+        steps = production_layouts.module_steps("electronic-circuit")
+        self.assertEqual({i: (s.machine, s.count, s.output) for i, s in steps.items()},
+                         {"copper-cable": (ASSEMBLER, 3, 540), "electronic-circuit": (ASSEMBLER, 3, 270)})
+        self.assertEqual(steps["copper-cable"].recipe, RECIPES["copper-cable"])
+        for product in production_layouts.PRODUCTS:
+            shown = production_layouts.layout(product)["steps"]
+            self.assertEqual({i: (s.machine.name, s.count, float(s.output))
+                              for i, s in production_layouts.module_steps(product).items()},
+                             {i: (s["machine"], s["machines"], s["craft_ceiling_per_min"]) for i, s in shown.items()})
+
+    def test_whole_repeats_for_900_circuits(self):
+        match = self.circuits()["schematic"]
+        self.assertEqual([match[k] for k in ("repeats", "installed", "surplus", "ingredient_limited", "utilization")],
+                         [5, 1350, 450, 900, 1])
+
+    def test_drift_too_small_for_a_float_is_a_mismatch(self):
+        cable = RECIPES["copper-cable"]
+        drift = Recipe(cable.ingredients, cable.amount, cable.seconds + F(1, 10**20))
+        self.assertEqual(float(drift.seconds), float(cable.seconds))
+        with patch.dict(production_layouts.RECIPES_BY_PRODUCT, {"copper-cable": drift}):
+            self.assertEqual(self.circuits()["footprint_source"], "estimate")
 
 
 class AgreementTests(unittest.TestCase):

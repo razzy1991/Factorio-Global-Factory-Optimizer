@@ -6,7 +6,6 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Factory diagnostics v0.1 | Codex | Working | codex/factory-diagnostics-v01 | experimental/gui diagnostics overlay, tests and handoff | From `9bf403e`. Verify production, routing and placement overlays. |
 | Blueprint annotations | Codex | Review | codex/blueprint-annotations | experimental/gfoe/ | From `e11edbc`, code `fa87e66`. Harry reviews [draft #46](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/46) and checks [both entries in Factorio](experimental/gfoe/intelligence/README.md#factorio-check-for-harry). |
 
 ### Graphical Preview 0.1 backend coordination

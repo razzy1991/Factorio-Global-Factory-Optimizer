@@ -1,4 +1,11 @@
 ﻿# GFOE - Current handoff
+## Review · Factory Diagnostics Overlay v0.1
+
+[PR #48](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/48) from `9bf403e`. Code checked at `1d247f2`. [Use, screenshots and replay](experimental/gui/README.md#factory-diagnostics-v01).
+
+- Factory health locates districts, belt links and placement failures. The six placed reference districts meet modeled targets. Basic belts connect 1,800 of 2,250/min, with one 450 copper plate/min gap affecting two districts. Fast belts connect all 2,250/min. Results use the existing engine and router.
+- 214 GUI and 309 Python tests passed. 16 Python tests skipped. Chromium 156 passed diagnostics, workspace, management, belt and temporary Blueprint Library checks. A temporary combined GUI with #47 at `8ae92dc` also passed its placement check. Screenshots use synthetic terrain and stand-in banks.
+- Production assumes construction. Connectivity covers proposed internal links. No private map, pinned bank, sustained delivery or in-game check. Rejected sites use backend messages and districts without coordinates can only be listed. Stop for review.
 
 ## Current checkpoint · Blueprint annotations
 

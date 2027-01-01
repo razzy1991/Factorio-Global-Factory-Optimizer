@@ -1,4 +1,5 @@
 @AGENTS.md
+@~/.codex/AGENTS.md
 
 # Claude Code
 

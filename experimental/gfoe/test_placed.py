@@ -39,6 +39,40 @@ class PlacedProduction(unittest.TestCase):
         self.assertEqual(code, status)
         return json.loads(json.dumps(plan, allow_nan=False))
 
+    def revisions(self, item, game=BUILT_IN, status=200):
+        path = f"/api/blueprints/{item['blueprint']}/{item['ref']}/annotations"
+        code, result = dispatch("GET", path, b"", game, self.library)
+        self.assertEqual(code, status)
+        return result
+
+    def test_revision_listing_is_copy_specific_and_read_only(self):
+        self.library.import_text("another source", exchange(blueprint(entities=column())))
+        copy = dict(self.iron, ref=self.library.entries()[-1]["ref"])
+        self.assertNotEqual(copy["ref"], self.iron["ref"])
+        self.assertEqual(self.revisions(copy), [])
+        self.assertEqual(self.revisions(self.iron), [
+            dict(key=self.iron["annotation"], usable=True, product="iron-plate", rate="75")])
+        self.revisions(dict(copy, blueprint="a" * 64), status=404)
+        self.revisions(dict(copy, ref="b" * 64), status=404)
+        self.assertEqual(self.plan()["requirements"]["products"]["iron-plate"]["new_production"], "150")
+
+    def test_revision_listing_matches_placement_and_active_game(self):
+        game = changed(belt=60)
+        limited, _ = save(self.library, self.iron["blueprint"], FURNACES, game)
+        incomplete, _ = save(self.library, self.iron["blueprint"], {}, game)
+        rows = self.revisions(self.iron, game)
+        self.assertEqual(rows, [
+            dict(key=incomplete, usable=False, product=None, rate=None),
+            dict(key=limited, usable=True, product="iron-plate", rate="60"),
+            dict(key=self.iron["annotation"], usable=False, product=None, rate=None)])
+        for row in rows:
+            report = self.plan(dict(self.iron, annotation=row["key"]), game=game)["blueprints"][0]
+            self.assertEqual(row["usable"], not report["blockers"])
+            self.assertEqual(row["rate"] or "0", report["installed"])
+        red = self.import_entry(from_layout("advanced-circuit")["entities"], CIRCUITS)
+        self.assertEqual(self.revisions(red), [
+            dict(key=red["annotation"], usable=True, product="advanced-circuit", rate="45")])
+
     def test_copies_removal_and_replay(self):
         second = dict(self.iron, id="blueprint-2", x=12)
         for placements, new, machines, districts in [

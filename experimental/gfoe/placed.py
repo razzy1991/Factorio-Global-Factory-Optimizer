@@ -5,7 +5,7 @@ from contextlib import closing
 from fractions import Fraction
 from math import ceil, floor
 
-from .annotations import check_proposal, enable_recipe, load_revision, prototypes
+from .annotations import check_proposal, enable_recipe, has_annotations, load_revision, prototypes, revision_notes
 from .blueprints import BlueprintCatalog
 from .extract import require
 from .intelligence import analyze, from_importer
@@ -15,6 +15,7 @@ from .spatial import coverage, obstruction
 
 RECT = {"x", "y", "width", "height"}
 REQUIRED = RECT | {"id", "blueprint", "ref", "orientation"}
+BLOCKED = (ValueError, TypeError, KeyError, AttributeError, IndexError)
 
 
 def placements(rows):
@@ -104,12 +105,19 @@ def recognize(p, report, library, db, data, game):
     if "annotation" in p:
         key, ref, notes = load_revision(db, p["annotation"], data)
         require((key, ref) == (p["blueprint"], p["ref"]), "Annotation belongs to another blueprint or copy")
+    return recognize_item(item, notes, data, game, report, p)
+
+
+def recognize_item(item, notes, data, game, report, placement=None):
+    """Check production independently of map position. Only placements need world ports."""
     record = from_importer(item)
     result = analyze(record, data, notes)
     production = result["production"]
     report.update(machines=production["machines"], diagnostics=result["diagnostics"],
-                  readiness=result["compatibility"]["readiness"], ports=world_ports(p, item, result))
-    require(not p.get("estimated") and all(n == int(n) for n in item["box"]),
+                  readiness=result["compatibility"]["readiness"])
+    if placement is not None:
+        report["ports"] = world_ports(placement, item, result)
+    require(not (placement and placement.get("estimated")) and all(n == int(n) for n in item["box"]),
             "Expected a verified tile-aligned footprint")
     for entity in item["layout"]["entities"]:
         _, w, h = data.shape(entity["name"])
@@ -131,6 +139,30 @@ def recognize(p, report, library, db, data, game):
     report.update(product=product, theoretical=str(rated), installed=str(usable), rate_basis=proposal["rate_basis"],
                   inputs={k: str(v * usable) for k, v in ratios.items()}, assumptions=result["limitations"])
     return game, (usable, ratios)
+
+
+def revisions(library, blueprint_id, ref, game):
+    """List saved choices for one copy, newest first, using the same checks as a plan."""
+    item = library.get(blueprint_id, ref)
+    with closing(library.connect()) as db:
+        if not has_annotations(db):
+            return []
+        rows = db.execute("""SELECT key, schema, prototypes, notes FROM annotations
+                             WHERE id=? AND ref=? ORDER BY rowid DESC""", (blueprint_id, ref)).fetchall()
+    if not rows:
+        return []
+    data = prototypes(game)
+    choices = []
+    for key, schema, source, raw in rows:
+        report = {}
+        try:
+            notes = revision_notes(schema, source, raw, data)
+            recognize_item(item, notes, data, game, report)
+        except BLOCKED:
+            choices.append(dict(key=key, usable=False, product=None, rate=None))
+        else:
+            choices.append(dict(key=key, usable=True, product=report["product"], rate=report["installed"]))
+    return choices
 
 
 def resolve(rows, world, options, game, library):
@@ -158,7 +190,7 @@ def resolve(rows, world, options, game, library):
                     raise ValueError(obstruction(world, options, [], box))
                 game, batch = recognize(p, report, library, db, data, game)
                 reuse[report["product"]].append(batch)
-            except (ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+            except BLOCKED as exc:
                 report["blockers"].append(str(exc))
     # The normalized world is local to this plan. These rectangles
     # must never be saved as permanent management reservations.

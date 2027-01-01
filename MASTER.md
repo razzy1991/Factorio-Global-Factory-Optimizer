@@ -1,26 +1,40 @@
 ﻿# GFOE - Current handoff
+## Current checkpoint · Manual belt placement (PR 2 of 2)
 
-## Review · Blueprint Production Integration v0.1
+[Draft PR #50](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/50) from `339c531`. Code checked at `4898021`. [Use, keys, limits and replay](experimental/gui/README.md#draw-belts-by-hand) · [District to blueprint](experimental/gui/screenshots/manual-blueprint.png) · [Statuses](experimental/gui/screenshots/manual-diagnostics.png)
 
-[Draft PR #49](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/49) from `339c531`. Code checked at `12e8ed5`. [Placement and port contract, example and replay](experimental/gfoe/API.md#blueprint-production-integration-v01).
+- Basic, fast and express belts with underground pairs can be drawn, selected, changed and deleted on the map. Only `experimental/gui/` changed.
+- Planning and automatic routing never change them. Routes avoid or cross them, skip links they already serve and may continue an open end that carries a needed item.
+- Factory health tells disconnected, wrong-way, incompatible, illegal and capacity-limited belts apart. Connection follows tiles and directions, never distance.
+- Saves with belts use `gfoe-planner/0.5`. Older saves still open.
+
+**Verified.** 258 GUI tests, 31 of them new. A new Chrome check with the live engine on synthetic data covers all ten acceptance cases. The existing diagnostics, belt, placement, library and management checks still pass. The port reader also accepted real reports from #49 at `0e8f3f3` in all four orientations.
+
+**Not verified.** The browser check adds its blueprint port report itself, because `main` has none. **Hand-drawn belts cannot connect to blueprints in normal use until the GUI sends `blueprints`.** #49 has merged, with `main` merged in at `7ff6bd1`. No private maps or blueprints, touch input, sustained delivery or in-game check. Python tests were left to CI, as no Python changed.
+
+Next: Harry's review.
+
+## Previous checkpoint · Blueprint Production Integration v0.1
+
+[Merged PR #49](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/49) from `339c531`. Code checked at `12e8ed5`. [Placement and port contract, example and replay](experimental/gfoe/API.md#blueprint-production-integration-v01).
 
 - Send the planner save's `blueprints` array to `/api/engine/plan`. Keep `options.reserved` for independent reservations. Select a saved annotation key on each instance that needs one. The engine rechecks the local copy and game data. Missing or incompatible entries reserve space with a reason.
 - At 150 iron plates/min, zero, one and two annotated electric columns need eight, four and zero new stone furnaces. Iron ore stays at 150/min. Two productive furnaces in the snapshot test make 72 plates from 60 ore/min. With an ore limit of 90/min the same target reaches 102/min.
 - The response includes world belt positions and normals, material, capacity and annotation status. Candidates need confirmation. The current GUI sends only rectangles. Claude can use the documented contract when wiring the planner and belt tools.
 - Passed 332 Python tests including 10 placement regressions in 64.6 seconds. All eight generated engine fixtures matched the committed bytes. Synthetic endpoint runs took about 10 ms each on the 128² example. Private inputs, Windows launcher, GUI and Factorio were outside this run.
-- Ready electric iron and copper columns and advanced circuit assemblers are supported. Snapshot data enables supported modules. Power, connections and sustained output remain unverified. Stop for Harry’s review.
+- Ready electric iron and copper columns and advanced circuit assemblers are supported. Snapshot data enables supported modules. Power, connections and sustained output remain unverified.
 
 ## Previous checkpoint · Factory Diagnostics Overlay v0.1
 
-[PR #48](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/48) from `9bf403e`. Code checked at `1d247f2`. [Use, screenshots and replay](experimental/gui/README.md#factory-diagnostics-v01).
+[Merged PR #48](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/48) from `9bf403e`. Code checked at `1d247f2`. [Use, screenshots and replay](experimental/gui/README.md#factory-diagnostics-v01).
 
 - Factory health locates districts, belt links and placement failures. The six placed reference districts meet modeled targets. Basic belts connect 1,800 of 2,250/min, with one 450 copper plate/min gap affecting two districts. Fast belts connect all 2,250/min. Results use the existing engine and router.
 - 214 GUI and 309 Python tests passed. 16 Python tests skipped. Chromium 156 passed diagnostics, workspace, management, belt and temporary Blueprint Library checks. A temporary combined GUI with #47 at `8ae92dc` also passed its placement check. Screenshots use synthetic terrain and stand-in banks.
-- Production assumes construction. Connectivity covers proposed internal links. No private map, pinned bank, sustained delivery or in-game check. Rejected sites use backend messages and districts without coordinates can only be listed. Stop for review.
+- Production assumes construction. Connectivity covers proposed internal links. No private map, pinned bank, sustained delivery or in-game check. Rejected sites use backend messages and districts without coordinates can only be listed.
 
-## Current checkpoint · Manual blueprint placement (PR 1 of 2)
+## Previous checkpoint · Manual blueprint placement (PR 1 of 2)
 
-[Draft PR #47](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/47) from `e11edbc`. [Use, keys, limits and replay](experimental/gui/README.md#place-blueprints-by-hand) · [Beside a factory](experimental/gui/screenshots/placement.png) · [Estimated footprint](experimental/gui/screenshots/placement-estimated.png)
+[Merged PR #47](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/47) from `e11edbc`. [Use, keys, limits and replay](experimental/gui/README.md#place-blueprints-by-hand) · [Beside a factory](experimental/gui/screenshots/placement.png) · [Estimated footprint](experimental/gui/screenshots/placement-estimated.png)
 
 - Blueprint Library entries can be placed, dragged, turned in four directions, copied and deleted on the planner map. They are space only. Only `experimental/gui/` changed.
 - Each rectangle goes to the planner and router as `options.reserved`. The backend adds reserved areas to managed plans for good, so the page keeps its own out of the saved management state. A moved or deleted blueprint frees its old ground.
@@ -29,8 +43,6 @@
 **Verified.** 220 GUI tests on Harry's PC, 13 of them new. A new Chrome check with the live engine, stand-in banks and synthetic blueprints covers placing before and after a plan, refusals, dropped and rerouted belts, all keys, drag, undo, managed edits, save, reopen, a missing blueprint and an older save. The same targets gave identical production with and without a blueprint. The existing library, management and belt checks still pass.
 
 **Not verified.** Harry's private blueprints and maps, touch input, and anything in Factorio. Estimated footprints can be wrong. No buildability, power or connection is checked.
-
-Next: Harry's review. Hand-drawn belts are PR 2 and wait for Harry's go-ahead.
 
 ## Previous checkpoint · Blueprint annotations
 

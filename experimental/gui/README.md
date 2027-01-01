@@ -93,6 +93,80 @@ python -m http.server 8866 --bind 127.0.0.1 --directory experimental/gui
 node experimental/gui/verify-placement.cjs --screenshots
 ```
 
+## Draw belts by hand
+
+Generate a factory, then choose **Draw belts** above the map or press `B`. Pick a tier and
+click a start tile, each corner and the end. Click the last tile again, press `Enter` or
+choose **Finish** to keep the belt. Dragging draws one leg. Arrows show the direction of flow.
+While the tool is open, markers show the ports a belt can connect to.
+
+**Your belts are yours.** Planning and automatic routing never delete, move or change them.
+They have a white edge, orange when selected. Proposed routes have none.
+
+| [Two districts](screenshots/manual-district.png) | [A district and a blueprint](screenshots/manual-blueprint.png) | [With automatic routes](screenshots/manual-routes.png) |
+|---|---|---|
+| [Broken by a move](screenshots/manual-broken.png) | [Statuses in Factory health](screenshots/manual-diagnostics.png) | |
+
+| Key | Action while drawing |
+|---|---|
+| `U` | Make the next leg an underground pair. Basic spans 4 tiles, fast 6, express 8 |
+| `R` | Turn the corner the other way |
+| `Esc` | Cancel the belt, then close the tool |
+| Middle drag | Pan |
+
+Click a belt to change its tier, extend, shorten, reverse or delete it. `Delete` works too.
+Starting on the last tile of a belt extends it. Undo, redo and saves include belts.
+
+- **Connections** follow tiles and directions, never distance. A belt connects when it covers
+  the port's access tile and runs the right way. Material is **verified** only when both ends
+  name one and the same item.
+- **Blueprint ports** count only when the plan reports them as verified. `main` does not report
+  any yet, see [limits](#limits-of-hand-drawn-belts). Until then a belt beside a blueprint is
+  marked Disconnected.
+- **Refused.** Water, cliffs without consent, resources, existing structures, districts outside
+  their port lanes, blueprints, other belts, and tunnels that are too long, turned or interleaved
+  with another pair of the same tier. Nothing is added and the reason is shown.
+- **Automatic routes** go around or under your belts. A link your belt already serves is not
+  routed again. An open end that carries a needed item may be continued. If a belt is in the
+  way, the report names it.
+- **Moves.** Belts stay where they are when a blueprint or district moves, and the page names
+  those that lost a connection. **Replan factory** can move unlocked districts. Lock the ones
+  your belts use first.
+
+**Factory health → Manual belts** lists each belt with its worst problem:
+
+| Status | Meaning |
+|---|---|
+| Illegal | The ground or a tunnel no longer allows it |
+| Wrong way | Runs against a port or head-on into another belt |
+| Incompatible | Carries an item its destination does not take, or mixes items |
+| Disconnected | An end reaches nothing. Names the port it last reached |
+| Tier bottleneck | A faster belt would carry more |
+| Insufficient capacity | The belt inside a module is the limit. A faster belt here does not help |
+| Unverified | Connected, but an end takes several items |
+| Connected | Both ends fit. Loads are planned, delivery is unverified |
+
+### Limits of hand-drawn belts
+
+- Blueprint ports need the backend from
+  [PR #49](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/49) and a GUI
+  follow-up that sends `blueprints` with the plan request. See [API.md](API.md#hand-drawn-belts).
+- Belts cannot connect to belts already on the map, and keep one tile away from structures.
+- No splitters by hand. Belts that join add up their planned loads. Nothing is propagated further.
+- Automatic routes continue only open ends with a single source. Side-loading onto an underground
+  end is not counted.
+- The planner accepts 64 reserved areas in total. Blueprints come first, then the longest straight
+  belt runs. The page says when some are left out. Routes avoid every belt regardless.
+- **Save plan** needs a generated factory. Lanes, power, buildability and behavior in Factorio are
+  unverified, and belts are not exported to the game.
+
+### Verify hand-drawn belts
+
+Start both servers as in [Verify blueprint placement](#verify-blueprint-placement), with another
+**new, temporary** library, then run `node experimental/gui/verify-manual-belts.cjs --screenshots`.
+The engine and map are the live synthetic ones. The script adds the blueprint port report itself,
+because `main` has none.
+
 ## Interactive Factory Expansion (3C.2)
 
 Generate a factory with at least one supported target. In **Add production
@@ -486,6 +560,7 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 | `src/viewport.mjs`, `src/raster.mjs`, `src/renderer.mjs`, `src/hit.mjs` | Map drawing and picking |
 | `src/results.mjs`, `src/inspector.mjs`, `src/controls.mjs`, `src/app.mjs` | Results, panels and page wiring |
 | `src/placement.mjs` | Placed blueprints: footprint, turning, refused ground and shortcuts |
+| `src/manual-belts.mjs` | Hand-drawn belts: drawing rules, ports, statuses and what the router and planner receive |
 | `src/planner.mjs` | Site decisions, map identity, saved plan checks and replay checks |
 | `src/belts.mjs`, `src/belt-grid.mjs`, `src/belt-worker.mjs` | Belt links, tiers, module loads, merging, path search and its worker |
 | `src/belt-view.mjs` | Drawing and wording for routes |

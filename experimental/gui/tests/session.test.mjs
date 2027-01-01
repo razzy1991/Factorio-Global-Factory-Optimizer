@@ -41,7 +41,7 @@ test("unreadable, foreign and newer files each say what is wrong", () => {
   assert.throws(() => parseSave("[]"), /not a saved GFOE plan/);
   assert.throws(() => parseSave('{"bounds":{},"generated_chunks":[]}'), /map export.*Import map export/);
   assert.throws(() => parseSave('{"format":"gfoe-gui-export/0.1"}'), /report.*Save plan/);
-  assert.throws(() => parseSave('{"format":"gfoe-planner/0.5"}'), /gfoe-planner\/0\.5.*gfoe-planner\/0\.4/);
+  assert.throws(() => parseSave('{"format":"gfoe-planner/0.6"}'), /gfoe-planner\/0\.6.*gfoe-planner\/0\.5/);
 });
 
 test("0.1 retains the map check and goals but explicitly reports old positions, locks and sources", () => {
@@ -149,4 +149,44 @@ test("a damaged blueprint placement is refused by field", () => {
   assert.throws(() => read({ ...file, blueprints: [placed, placed] }), /blueprints\[1\]\.id/);
   assert.throws(() => read({ ...file, blueprints: Array(65).fill(placed) }), /64/);
   assert.throws(() => read({ ...file, blueprints: undefined }), /blueprints/);
+});
+
+const drawn = { id: "belt-3", owner: "player", tier: "Fast", path: [{ x: 4, y: -2, direction: 4 }, { x: 5, y: -2, direction: 4, type: "input" },
+  { x: 9, y: -2, direction: 4, type: "output" }, { x: 10, y: -2, direction: 8 }],
+  from: { site: "processing-1", kind: "out", item: "iron-plate" }, to: null };
+const withBelts = (belts, blueprints, more) => {
+  const data = saved();
+  return structuredClone(saveData({ file: { name: "home.json", digest }, decisions: { locked: [], manual: [], ore: {} }, blueprints, belts,
+    planned: { form: data.form, request: data.production_request, options: data.options }, plan: { placements: [], districts: { districts: [] }, ...more } }));
+};
+
+test("0.5 is written only when belts are drawn, and restores geometry, tier, direction, ends and owner exactly", () => {
+  assert.equal(withBelts([], []).format, "gfoe-planner/0.2");
+  assert.equal(withBelts([], [placed]).format, "gfoe-planner/0.4");
+  assert.equal(Object.hasOwn(withBelts([], [placed]), "manual_belts"), false);
+  assert.deepEqual(read(saved()).belts, []);
+  const file = withBelts([drawn], []);
+  assert.equal(file.format, "gfoe-planner/0.5");
+  assert.deepEqual(read(file).belts, [drawn]);
+  assert.deepEqual(read(file).blueprints, []);
+  const state = { districts: {}, links: [], retired: [], options: { fixed: {}, reserved: [] }, guards: [], retained: [] };
+  const full = read(withBelts([drawn], [placed], { management: { state } }));
+  assert.deepEqual([full.belts, full.blueprints, full.management], [[drawn], [placed], state]);
+});
+
+test("proposed routes never reach a save", () => {
+  const file = withBelts([{ ...drawn }], []);
+  assert.deepEqual(Object.keys(file).filter((k) => /route|proposal/.test(k)), []);
+});
+
+test("a damaged belt is refused by field, and a reach that no longer fits is kept for the diagnostics", () => {
+  const tile = (i, change) => ({ path: drawn.path.map((t, n) => (n === i ? { ...t, ...change } : t)) });
+  const cases = [[{ id: "route" }, "id"], [{ owner: "router" }, "owner"], [{ tier: "Turbo" }, "tier"], [{ path: [] }, "path"], [{ path: drawn.path.slice(0, 1) }, "path"],
+    [tile(0, { x: 1.5 }), "path\\[0\\]\\.x"], [tile(0, { direction: 2 }), "path\\[0\\]\\.direction"], [tile(1, { type: "tunnel" }), "path\\[1\\]\\.type"],
+    [tile(0, { direction: 0 }), "path"], [tile(2, { type: undefined }), "path"], [{ from: { site: 4, kind: "out", item: null } }, "from"], [{ to: { site: "a", kind: "out", item: null } }, "to"]];
+  for (const [change, field] of cases)
+    assert.throws(() => read(withBelts([{ ...drawn, ...change }], [])), new RegExp(`Invalid saved plan: manual_belts\\[0\\]\\.${field}`), JSON.stringify(change));
+  assert.throws(() => read(withBelts([drawn, drawn], [])), /manual_belts\[1\]\.id/);
+  const long = { ...drawn, tier: "Basic", path: [drawn.path[0], drawn.path[1], { x: 12, y: -2, direction: 4, type: "output" }] };
+  assert.deepEqual(read(withBelts([long], [])).belts, [long]);
 });

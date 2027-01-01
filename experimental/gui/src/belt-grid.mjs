@@ -5,9 +5,9 @@ export const steps = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 export const key = ({ x, y }) => x + "," + y;
 export const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
-const span = (a, b) => a.y === b.y ? { row: true, line: a.y, lo: Math.min(a.x, b.x), hi: Math.max(a.x, b.x) }
+export const span = (a, b) => a.y === b.y ? { row: true, line: a.y, lo: Math.min(a.x, b.x), hi: Math.max(a.x, b.x) }
   : { row: false, line: a.x, lo: Math.min(a.y, b.y), hi: Math.max(a.y, b.y) };
-const touches = (a, b) => a.row === b.row && a.line === b.line && a.lo <= b.hi && b.lo <= a.hi;
+export const touches = (a, b) => a.row === b.row && a.line === b.line && a.lo <= b.hi && b.lo <= a.hi;
 
 /** Tiles kept clear around an existing structure, as in preview_map.protected_box. */
 export const clearance = ({ kind, name }) => kind === "rails" || (kind === "entity_ghosts" && name.includes("rail")) ? 6
@@ -18,6 +18,14 @@ export function occupancy(map, sites, options = {}) {
   // `mask` holds free surface tiles. `below` differs only under existing plain belts, which a tunnel may pass.
   const mask = new SparseRaster(), below = new SparseRaster(), taken = new Set(), exits = new Set(), ends = [];
   let pairs = [];
+  // Hand-drawn belts stay for good, like structures. `open` holds the tiles in front of their open ends.
+  const drawn = new Map(options.manual?.belts.flatMap((b) => b.path.map((t) => [key(t), b.id]))), open = new Set();
+  const drawnPairs = options.manual?.belts.flatMap(({ path, underground }) =>
+    path.flatMap((t, i) => t.type === "input" ? [{ ...span(t, path[i + 1]), name: underground }] : [])) ?? [];
+  const holdOpen = () => options.manual?.ends.forEach((t) => open.add(key(t)));
+  let lifted = false;
+  holdOpen();
+  const manual = (p) => !lifted && (drawn.has(key(p)) || open.has(key(p)));
   function paint(r, value, pad = 0, rasters = [mask, below]) {
     for (const raster of rasters) raster.fill(r.x - pad, r.y - pad, r.width + 2 * pad, r.height + 2 * pad, value);
   }
@@ -37,13 +45,13 @@ export function occupancy(map, sites, options = {}) {
   const inside = (p, r) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.width && p.y < r.y + r.height;
   const outside = (p, owner) => !built.get(p.x, p.y) || Boolean(owner) && !sites.some((r) => r !== owner && inside(p, r));
   return {
-    free: (p, owner) => mask.get(p.x, p.y) === 1 && !taken.has(key(p)) && !exits.has(key(p)) && outside(p, owner),
+    free: (p, owner) => mask.get(p.x, p.y) === 1 && !taken.has(key(p)) && !exits.has(key(p)) && !manual(p) && outside(p, owner),
     /** A tunnel may pass here. Only belts are ignored, proposed or existing. */
     under: (p) => below.get(p.x, p.y) === 1 && outside(p),
     /** Same-tier ends pair with the nearest one on their line, so two spans may never touch. */
     pairFree(a, b, tier) {
       const s = span(a, b);
-      if (pairs.some((q) => q.name === tier.underground && touches(q, s))) return false;
+      if ([...pairs, ...lifted ? [] : drawnPairs].some((q) => q.name === tier.underground && touches(q, s))) return false;
       // Existing ends on both sides, near enough to be one pair, would be cut off from each other.
       const on = ends.filter((e) => e.name === tier.underground && (s.row ? e.y : e.x) === s.line).map((e) => s.row ? e.x : e.y);
       const before = Math.max(...on.filter((n) => n < s.lo)), after = Math.min(...on.filter((n) => n > s.hi));
@@ -56,7 +64,7 @@ export function occupancy(map, sites, options = {}) {
       });
     },
     /** No proposed belt here. Existing belts already keep a tile's distance from any free tile. */
-    idle: (p) => !taken.has(key(p)),
+    idle: (p) => !taken.has(key(p)) && !manual(p),
     /** Hold a splitter's second half and the tile at its idle end, so nothing enters or leaves there. */
     splitter({ side, idle }) {
       taken.add(key(side));
@@ -65,8 +73,15 @@ export function occupancy(map, sites, options = {}) {
     /** Keep the first tile outside a port clear until `open` gives it to the port's own route. Tunnels may pass. */
     hold: (ports) => ports.forEach((p) => exits.add(key(p))),
     /** Returns the ports whose exits were held. */
-    open: (ports) => ports.filter((p) => exits.delete(key(p))),
-    reset() { taken.clear(); exits.clear(); pairs = []; },
+    open: (ports) => ports.filter((p) => [exits.delete(key(p)), open.delete(key(p))].includes(true)),
+    reset() { taken.clear(); exits.clear(); pairs = []; holdOpen(); },
+    /** The hand-drawn belt on this tile, if any. */
+    drawnAt: (p) => drawn.get(key(p)),
+    /** Answers `ask` as if no hand-drawn belt were there, to tell whether one is in the way. */
+    lift(ask) {
+      lifted = true;
+      try { return ask(); } finally { lifted = false; }
+    },
   };
 }
 

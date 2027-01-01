@@ -58,6 +58,27 @@ export function connections(plan) {
   return rows;
 }
 
+/**
+ * From a port outwards: `strip` holds the tiles still inside the site, `x`, `y` the first one outside,
+ * and `dir` points away from the module. Null for a port off the tile grid.
+ */
+export function portLane(site, { position: [u, v], normal: [dx, dy] }) {
+  if (site.orientation) {
+    [u, v] = [site.width - v, u];
+    [dx, dy] = [-dy, dx];
+  }
+  const dir = steps.findIndex(([a, b]) => a === dx && b === dy);
+  let x = site.x + u + dx / 2 - .5, y = site.y + v + dy / 2 - .5;
+  if (dir < 0 || !Number.isInteger(x) || !Number.isInteger(y)) return null;
+  const strip = [];
+  while (x >= site.x && x < site.x + site.width && y >= site.y && y < site.y + site.height && strip.length <= 4) {
+    strip.push({ x, y });
+    x += dx;
+    y += dy;
+  }
+  return { x, y, dir, strip };
+}
+
 // Only straight approaches through the four-tile access margin. A chain of
 // joined modules has one port. A module left apart cannot borrow another's
 // belt or punch through a growth bay.
@@ -77,22 +98,8 @@ export function ports(site, belt, tier) {
       demand: load.planned * (module && module === schematic.repeats - 1 ? schematic.last_utilization : 1) }));
     const demand = modules ? sum(modules, (m) => m.demand) : Infinity, capacity = Math.min(limit, demand);
     if (!(capacity > 0)) continue;
-    let [u, v] = port.position, [dx, dy] = port.normal;
-    if (site.orientation) {
-      [u, v] = [site.width - v, u];
-      [dx, dy] = [-dy, dx];
-    }
-    const dir = steps.findIndex(([a, b]) => a === dx && b === dy);
-    let x = site.x + u + dx / 2 - .5, y = site.y + v + dy / 2 - .5;
-    if (dir < 0 || !Number.isInteger(x) || !Number.isInteger(y)) continue;
-    const strip = [];
-    while (x >= site.x && x < site.x + site.width && y >= site.y && y < site.y + site.height && strip.length <= 4) {
-      strip.push({ x, y });
-      x += dx;
-      y += dy;
-    }
-    if (strip.length === 4)
-      result.push({ site, item, kind, x, y, dir, strip, capacity, limit, demand, tiered, modules, load: 0, feeds: [] });
+    const lane = portLane(site, port);
+    if (lane?.strip.length === 4) result.push({ site, item, kind, ...lane, capacity, limit, demand, tiered, modules, load: 0, feeds: [] });
   }
   return result;
 }
@@ -125,8 +132,13 @@ const num = (n) => Number(n.toFixed(3)).toLocaleString("en-US");
 /** Split what a full end leaves unmet into its belt and what lies behind it. */
 function atCapacity(rest, end, list, kind, item) {
   const parts = [], id = end.site.id;
+  for (const p of list.filter((p) => p.narrow && p.demand > p.limit)) {
+    const part = Math.min(rest, p.demand - p.limit);
+    if (part > EPS) parts.push({ kind: "manual", rate: part, reason: `Manual belt · ${p.manual} is full at ${num(p.limit)}/min · it was not changed` });
+    rest -= part;
+  }
   for (const tiered of [true, false]) {
-    const full = list.filter((p) => p.tiered === tiered && p.demand > p.limit);
+    const full = list.filter((p) => !p.narrow && p.tiered === tiered && p.demand > p.limit);
     const part = Math.min(rest, sum(full, (p) => p.demand - p.limit));
     if (!(part > EPS)) continue;
     const carried = num(sum(full, (p) => p.limit));
@@ -167,8 +179,18 @@ function shortfalls(row, connected, source, sink, failure) {
   return rest > EPS ? [...parts, ...atCapacity(rest, full.end, full.list, full.kind, row.item)] : parts;
 }
 
-function connect(row, source, sink, grid, budget, tier) {
-  const result = { ...row, required: Math.ceil(row.requested / tier.rate), routes: [], connected: 0, limited: false, blocked: false };
+/** Whether hand-drawn belts alone stopped a search, and which. They stay where the player put them. */
+function inTheWay(from, to, grid, probe, tier) {
+  const { path } = probe?.left > 0 ? grid.lift(() => findPath(from, to, grid, probe, tier)) : {};
+  if (!path) return null;
+  const ids = [...new Set(path.map(grid.drawnAt).filter(Boolean))];
+  return `Blocked by manual ${ids.join(" and ") || "belts"} · not changed`;
+}
+
+/** `credit` is what hand-drawn belts already connect on this link. */
+function connect(row, source, sink, grid, budget, tier, credit, probe) {
+  const result = { ...row, required: Math.ceil(row.requested / tier.rate), routes: [], connected: credit ?? 0, limited: false, blocked: false,
+    ...credit !== undefined && { manual: credit } };
   let failure;
   const left = () => row.allocated - result.connected;
   const list = (end, kind) => end?.ports.filter((p) => p.kind === kind && p.item === row.item) ?? [];
@@ -179,11 +201,13 @@ function connect(row, source, sink, grid, budget, tier) {
     // Each belt at a port needs its strip clear. A splitter needs none there.
     const own = [...starts ? [] : [a], ...goals ? [] : [b]], held = grid.open(own);
     const clear = own.every((p) => p.strip.every((t) => grid.free(t, p.site)));
-    const found = !clear ? { reason: "Port approach blocked · crossing or alternate port needed" }
+    const drawn = clear ? undefined : own.flatMap((p) => p.strip.map(grid.drawnAt)).find(Boolean);
+    const found = !clear ? { reason: drawn ? `Manual ${drawn} already uses this port · not changed` : "Port approach blocked · crossing or alternate port needed" }
       : [starts, goals].some((list) => list && !list.length) ?
         { reason: "No room for a splitter · the shared belt has no straight stretch with free ground beside it" }
       : findPath(starts ?? a, goals ?? b, grid, budget, tier);
     if (!found.path) {
+      if (clear && !found.limited) found.reason = inTheWay(starts ?? a, goals ?? b, grid, probe, tier) ?? found.reason;
       grid.hold(held);
       const kind = found.limited ? "search" : "geometry";      // an unfinished search outranks a proven dead end
       if (failure?.kind !== "search") failure = { kind, reason: starts?.length || goals?.length ?
@@ -195,7 +219,8 @@ function connect(row, source, sink, grid, budget, tier) {
     const { path, goal, start } = found, planned = Math.min(left(), room(a), room(b));
     grid.accept(path, tier);
     // Entities are path.length. The run also covers the tiles between underground ends.
-    const route = { path, planned, tier: tier.rate, source: a, sink: b, taps: [],
+    const via = own.map((p) => p.manual).filter(Boolean);
+    const route = { path, planned, tier: tier.rate, source: a, sink: b, taps: [], ...via.length && { via },
       length: path.reduce((n, t, i) => n + (i ? distance(path[i - 1], t) : 1), 0),
       undergrounds: path.filter((t) => t.type === "input").length };
     for (const [end, point] of [["from", starts && start], ["join", goals && goal]]) if (point) {
@@ -316,7 +341,15 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
   const start = performance.now(), { total, each, orders } = { ...LIMITS, ...limits };
   const sites = plan.placements.filter((p) => p.status === "placed");
   const grid = occupancy(map, sites, options), budget = { left: total, each };
-  const endpoints = new Map(sites.map((site) => [site.id, { site, ports: ports(site, plan.districts.policy.belt, tier) }]));
+  // An open hand-drawn belt moves its port to its far end. Its own tier limits what passes.
+  const { credits, offers, belts: drawn } = options.manual ?? {}, probe = drawn && { left: each, each: each / 4 };
+  const continued = (p) => {
+    const offer = offers?.find((o) => o.site === p.site.id && o.kind === p.kind && !distance(o.contact, p.strip[0]));
+    if (!offer) return p;
+    const { x, y, dir, rate, belt: manual } = offer, narrow = rate < p.limit;
+    return { ...p, x, y, dir, strip: [], manual, narrow, limit: Math.min(p.limit, rate), capacity: Math.min(p.capacity, rate) };
+  };
+  const endpoints = new Map(sites.map((site) => [site.id, { site, ports: ports(site, plan.districts.policy.belt, tier).map(continued) }]));
   const links = connections(plan), tried = new Set();
   // Ore entries and target outputs too, so routes leave room for the belts they will need.
   const linked = new Set(links.flatMap(({ item, from, to }) => [flowKey(from, item), flowKey(to, item)]));
@@ -330,9 +363,17 @@ export function routeBelts(plan, map, options, tier, limits = {}) {
       Object.assign(p, { load: 0, feeds: [] });
       if (linked.has(flowKey(p.site.id, p.item))) grid.hold([p]);
     }
-    const rows = [];
-    for (const i of order)
-      rows[i] = connect(links[i], endpoints.get(links[i].from), endpoints.get(links[i].to), grid, budget, tier);
+    const rows = [], open = credits?.map((c) => ({ ...c }));
+    for (const i of order) {
+      const link = links[i];
+      let credit = open && 0;
+      for (const c of open ?? []) if (c.item === link.item && c.from === link.from && c.to === link.to) {
+        const part = Math.min(c.rate, link.allocated - credit);
+        c.rate -= part;
+        credit += part;
+      }
+      rows[i] = connect(link, endpoints.get(link.from), endpoints.get(link.to), grid, budget, tier, credit, probe);
+    }
     const routes = rows.flatMap((row) => row.routes);
     const result = { rows, routes, connected: sum(rows, (r) => r.connected), count: sum(routes, (r) => r.path.length) };
     if (!best || result.connected > best.connected + EPS ||

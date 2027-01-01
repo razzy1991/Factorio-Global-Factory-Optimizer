@@ -94,6 +94,19 @@ export function describePlan(plan) {
   };
 }
 
+/** What one placed blueprint adds to the plan, from the engine's report on it. Without a report it was never checked. */
+export function blueprintStanding(report) {
+  const name = (id) => id.replaceAll("-", " ");
+  if (!report) return { tag: "Space only until the next plan", lines: ["Generate or replan to check whether it counts toward production."] };
+  if (report.installed === "0") return { tag: "Space only", lines: ["Not counted toward production.", ...report.blockers] };
+  const needs = Object.entries(report.operating_inputs).filter(([, n]) => n !== "0").map(([id, n]) => `${formatRate(n)} ${name(id)}/min`);
+  return { tag: `Up to ${formatRate(report.installed)} ${name(report.product)}/min`, lines: [
+    `This plan uses ${formatRate(report.operating)} of ${formatRate(report.installed)} ${name(report.product)}/min.`,
+    ...(needs.length ? [`Needs ${needs.join(", ")}.`] : []),
+    ...(report.theoretical !== report.installed ? [`The belts inside it limit this from ${formatRate(report.theoretical)}/min.`] : []),
+    "Modeled rate. Power, inserters and delivery are assumed."] };
+}
+
 /** The response is kept unchanged. The map itself is private and is left out. */
 export function exportPlan({ plan, request, options, summary, when = new Date() }) {
   const demo = plan._demo === true, stamp = when.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");

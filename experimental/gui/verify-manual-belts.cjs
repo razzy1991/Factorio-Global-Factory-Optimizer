@@ -1,7 +1,7 @@
 // Optional live check of hand-drawn belts. Run from the repository root with a stand-in backend on 8865 that
 // uses a NEW, temporary --blueprint-catalog, and this folder served on 8866. See README.md. Synthetic data only.
-// The backend on main does not report blueprint ports yet, so this script adds a report in the shape that
-// experimental/gfoe/API.md defines. Everything else comes from the live engine.
+// Its gear mall is not a design the engine supports, so this script adds a port report in the shape that
+// experimental/gfoe/API.md defines. verify-blueprint-production.cjs connects a belt to a port the engine reports.
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { chromium } = require("playwright");
@@ -176,7 +176,7 @@ async function verify(browser) {
   await page.locator("#lib-list button", { hasText: "Gear mall" }).click();
   await page.waitForSelector("#lib-tools:visible");
   const size = { width: 12, height: 6 }, source = scene().ports.find((p) => p.kind === "out" && p.items[0] === "iron-plate" && p.site !== link.from);
-  const report = (b, more) => ({ ...b, blockers: [], product: "iron-gear-wheel", installed: "0", inputs: {}, ports: [{ instance: b.id, kind: "in", medium: "belt",
+  const report = (b, more) => ({ ...b, blockers: [], product: "iron-gear-wheel", installed: "0", operating: "0", inputs: {}, operating_inputs: {}, ports: [{ instance: b.id, kind: "in", medium: "belt",
     items: ["iron-plate"], position: [b.x, b.y + .5], normal: [-1, 0], capacity_per_min: "900", status: "verified", ...more }] });
   const reach = (b) => {
     const grid = occupancy(map, [...ref.placements, b], { manual: { belts: [first, second].map((m) => ({ ...m, underground: manualTiers(900).find((t) => t.name === m.tier).underground })), ends: [] } });

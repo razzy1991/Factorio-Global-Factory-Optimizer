@@ -145,6 +145,11 @@ function validateEngine(data) {
   if (data.management !== undefined) fields(data.management, "management", {
     state: validateManagementState, changed: strings, affected_links: rows({ item: string, from: string, to: string }),
   });
+  if (data.blueprints !== undefined) each(data.blueprints, "blueprints", (r, f) => fields(r, f, {
+    id: string, blueprint: string, ref: string, x: integer, y: integer, width: size, height: size, orientation: integer,
+    installed: exact, operating: exact, inputs: (v, k) => record(v, k, exact), operating_inputs: (v, k) => record(v, k, exact),
+    blockers: strings, ports: array, product: (v, k) => r.installed === "0" || string(v, k), theoretical: (v, k) => r.installed === "0" || exact(v, k),
+  }));
   fields(data.requirements, "requirements", {
     raw: (v, f) => record(v, f, (r, k) => fields(r, k, { required: exact, limit: nullable(exact), deficit: exact })),
     products: (v, f) => record(v, f, (r, k) => fields(r, k, {

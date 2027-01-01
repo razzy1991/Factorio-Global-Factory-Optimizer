@@ -1,6 +1,6 @@
 // Save decisions, never a trusted map or a trusted placement verdict.
 import { manualTiers, pathProblem } from "./manual-belts.mjs";
-import { MAX_PLACED } from "./placement.mjs";
+import { MAX_PLACED, sincePlan } from "./placement.mjs";
 import { activeDestinations, buildRequest, MACHINES, productId, RECIPES } from "./request.mjs";
 import { validateManagementState } from "./schema.mjs";
 import { worldToScreen } from "./viewport.mjs";
@@ -76,12 +76,14 @@ export async function mapId(text) {
 }
 
 export function saveData({ file, planned, plan, decisions, blueprints = [], belts = [] }) {
+  const counted = sincePlan(blueprints, plan.blueprints).counted.map((b) => b.id);
   return {
     format: belts.length ? DRAWN : blueprints.length ? PLACED : plan.management ? MANAGED : SAVE_FORMAT, source: { name: file.name, sha256: file.digest },
     form: planned.form, production_request: planned.request, options: planned.options,
     districts: identities(plan), sizes: siteSizes(plan), fixed: fixedSites(plan, decisions, true), decisions,
     ...(plan.management && { management: plan.management.state }),
     ...(blueprints.length && { blueprints }),
+    ...(counted.length && { counted_blueprints: counted }),     // the others only reserved space in this plan
     ...(belts.length && { manual_belts: belts }),
   };
 }
@@ -155,6 +157,7 @@ function checkBlueprints(list) {
     for (const key of ["width", "height"]) if (b[key] < 1) wrong(`${f}.${key}`, "must be positive");
     if (![0, 90, 180, 270].includes(b.orientation)) wrong(`${f}.orientation`, "must be 0, 90, 180 or 270");
     if (typeof b.estimated !== "boolean") wrong(`${f}.estimated`, "must be true or false");
+    if (b.annotation !== undefined && !/^[a-f0-9]{64}$/.test(b.annotation)) wrong(`${f}.annotation`, "is not a revision key");
   });
 }
 
@@ -221,7 +224,12 @@ export function readSave(data, digest, catalog) {
   const drawn = data.format === DRAWN, placed = data.format === PLACED || (drawn && data.blueprints !== undefined);
   const managed = data.format === MANAGED || ((placed || drawn) && data.management !== undefined);
   if (drawn) checkBelts(data.manual_belts);
-  if (placed) checkBlueprints(data.blueprints);
+  if (placed) {
+    checkBlueprints(data.blueprints);
+    if (data.counted_blueprints !== undefined) each(data.counted_blueprints, "counted_blueprints", (id, f) => {
+      if (!data.blueprints.some((b) => b.id === id)) wrong(f, "must name a placed blueprint");
+    });
+  }
   if (managed) {
     try { validateManagementState(data.management, "management"); }
     catch (error) { throw Error(`Invalid saved plan: ${error.message}. Nothing was changed.`); }
@@ -235,9 +243,9 @@ export function readSave(data, digest, catalog) {
     const migration = `Older plan on this map. Restore production inputs and destinations? District IDs changed. ` +
       `Cannot restore positions (${Object.keys(fixed).join(", ") || "none"}), locks (${decisions.locked.join(", ") || "none"}) ` +
       `or ore choices (${Object.keys(decisions.ore).join(", ") || "none"}). The original file stays unchanged.`;
-    return { request, options, form, migration, fixed: {}, decisions: emptyDecisions(), districts: {}, sizes: {}, blueprints: [], belts: [] };
+    return { request, options, form, migration, fixed: {}, decisions: emptyDecisions(), districts: {}, sizes: {}, blueprints: [], counted: [], belts: [] };
   }
   return { request, options, form, fixed: Object.fromEntries(Object.entries(fixed).map(([id, p]) => [id, positionOf(p)])), decisions, districts, sizes,
-    blueprints: placed ? data.blueprints : [], belts: drawn ? data.manual_belts : [],
+    blueprints: placed ? data.blueprints : [], counted: (placed && data.counted_blueprints) || [], belts: drawn ? data.manual_belts : [],
     ...(managed && { management: data.management }) };
 }

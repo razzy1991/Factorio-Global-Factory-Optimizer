@@ -113,7 +113,7 @@ export function setupLibrary(api, map) {
       preview(e, layout);
       const why = map.blocked();
       place.disabled = Boolean(why);
-      $("place-note").textContent = why ?? "Reserves space only. It never counts toward production.";
+      $("place-note").textContent = why ?? "It reserves space. A supported blueprint also counts toward production once you generate or replan.";
       place.onclick = () => {
         dialog.close();
         map.place(e, layout);

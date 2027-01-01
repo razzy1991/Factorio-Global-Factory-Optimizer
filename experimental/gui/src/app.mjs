@@ -1,3 +1,5 @@
+import { setupDiagnostics } from "./diagnostic-view.mjs";
+import { rejection } from "./diagnostics.mjs";
 import { createApi, MAX_BYTES } from "./api.mjs";
 import { createControls } from "./controls.mjs";
 import { chainText, routeText, searchText, unmetText } from "./belt-view.mjs";
@@ -49,6 +51,13 @@ let fileRead = 0;
 let job = null;           // the request in progress
 
 const api = () => (state.demoMode ? createApi({ fetch: demoFetch(state.scenario, loadFixture) }) : realApi);
+
+const diagnostics = setupDiagnostics(canvas, state, select, draw);
+let conflict = null;
+function updateDiagnostics() {
+  if (conflict && (conflict.ghost ? conflict.ghost !== state.ghost : !state.rejected.includes(conflict.id))) conflict = null;
+  diagnostics.update(proposal, conflict);
+}
 
 // Requests
 
@@ -310,6 +319,7 @@ function endRouting() {
 
 function showRoutes(result) {
   proposal = result;
+  updateDiagnostics();
   $("show-belts").checked = true;
   const fmt = perMin, external = el("details", {}, el("summary", {}, "External and unplaced endpoints"));
   const report = $("belt-report"), swatch = (className, text) => [el("i", { className }), text];
@@ -375,6 +385,7 @@ function update() {
     proposal = null;
     $("belt-report").replaceChildren();
   }
+  updateDiagnostics();
   updateMapPanel();
   updateExpansion();
   updateInspector();
@@ -466,6 +477,7 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
       if (!state.plan && !opening) { feedback(); throw error; }
       if (!opening && overview && !operation) state.rejected = rejectedSites(error.message, state.decisions);
       if (state.ghost) state.ghost.pending = false;
+      if (!opening) conflict = rejection(error.message, state.ghost, state.rejected);
       feedback(`${error.status ? `HTTP ${error.status} · ` : ""}${error.message} ${state.plan ? "Previous plan kept." : "Plan not opened."}`, true);
     }
   }, (plan) => {
@@ -596,6 +608,7 @@ function updateEditor() {
     el("button", { className: "close", type: "button", "aria-label": "Close district", onclick: () => select(null) }, "×"),
     el("h2", {}, p.id, held ? " · Locked" : guard ? " · Protected" : manual.includes(p.id) ? " · Manual site" : ""),
     el("p", { className: explicit ? "explicit" : "dim" }, explicit ? "Explicit district" : "Automatic district"),
+    ...diagnostics.production(p.id),
     button("Duplicate district", () => manage({ action: "duplicate", id: p.id })),
     el("button", { type: "button", disabled: Boolean(removeWhy), "aria-describedby": removeWhy ? "remove-reason" : undefined,
       onclick: () => manage({ action: "remove", id: p.id }) }, "Remove district"),
@@ -709,6 +722,8 @@ function select(id, reveal = false) {
   }
   updateInspector();
   updateEditor();
+  updateDiagnostics();
+  diagnostics.selected();
   if (state.selected) { $("inspector").scrollTop = 0; $("editor").scrollTop = 0; }
   draw();
 }
@@ -724,6 +739,7 @@ function draw() {
     renderer.draw({ ...state, entityView: $("view-mode").value === "entity",
       belts: $("show-belts").checked ? proposal?.entities : undefined, beltTier: beltTier(),
       placements: state.plan?.placements ?? [], ...pinsAndLegs() });
+    diagnostics.paint($("show-belts").checked);
     readout();
   });
 }
@@ -808,6 +824,9 @@ const release = (event) => {
       const at = screenToWorld(state.view, done.start.x, done.start.y), shape = state.choosing;
       adjust({ ...shape, x: Math.round(at.x - shape.width / 2), y: Math.round(at.y - shape.height / 2) });
     }
+  } else if (done && !done.moved && !done.site && !done.pin && !state.picking && !state.choosing &&
+      $("show-belts").checked && diagnostics.routeAt(screenToWorld(state.view, done.start.x, done.start.y))) {
+    // The route inspector owns this click. District drags and destination pins take priority.
   } else if (done?.mark) {
     drag = null;
     controls.setDestination(done.pin, done.mark);

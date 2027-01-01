@@ -6,6 +6,28 @@ A local web page for viewing a Factorio map export, setting production targets a
 
 Rates are nominal. A catalog label means the core dimensions come from an existing layout. All other footprints are estimates. Construction, routes and sustained delivery remain unverified.
 
+## Factory diagnostics v0.1
+
+Generate a plan and use **Factory health** above the district editor. Select a
+count to cycle through the matching districts or links. Choose **Locate on map**
+to inspect a specific result. **Normal factory view** removes the overlay.
+The view follows the last accepted plan and works in both entity and district views.
+
+- [Production utilization](screenshots/diagnostic-production.png) compares achievable and requested output. Green meets the request at full capacity. Blue meets it with spare installed capacity. Red falls short. Counts cover placed districts only. Selecting a district shows all three rates per minute. For districts without a matched schematic, the display uses the instance output and capacity and the same operating fraction as belt allocation.
+- [Logistics throughput](screenshots/diagnostic-logistics.png) needs **Generate Belt Routes**. Keep **Show routes** checked and click a belt to inspect the link. Blue is under 50% of tier capacity, green is 50% to under 100%, and amber is saturated. The router supplies each tile's load, including shared segments. The bottleneck count covers internal links with unmet demand. Red endpoints have no connection on that link. Pink endpoints have a partial connection. The panel gives the router's reason.
+- [Connectivity](screenshots/diagnostic-connectivity.png) checks internal links. Red marks a missing connection or site. Yellow marks a partial connection or upstream gap. Green means the proposed internal chain is complete. Gray means external endpoints only. Raw supply, existing production and final targets are outside the routing check.
+- [Placement conflicts](screenshots/diagnostic-overlap.png) lists districts without sites and the current placement rejection. Overlaps, protected or reserved space and invalid terrain use the backend's reason. Escape dismisses a rejected move. A district without coordinates has no map highlight.
+
+Route counts return to **unknown** after a tier change or invalidation, even
+if some belts remain visible. Connected rates describe proposed paths. Sustained
+delivery is unknown. Missing belts do not change the engine's production rates.
+
+Run the [belt routing replay](#belt-routing-v03a) servers on 8865 with stand-in
+banks and 8866 for the GUI. From the repository root, run
+`node experimental/gui/verify-diagnostics.cjs` with Playwright and Chrome
+(or set `CHROME_PATH` to Chromium). Add `--screenshots` to refresh the four
+synthetic views.
+
 ## Blueprint Library
 
 Open **Blueprint Library** in the header with the local backend running.

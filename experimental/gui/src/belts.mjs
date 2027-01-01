@@ -1,3 +1,4 @@
+import { toNumber } from "./rational.mjs";
 import { distance, findPath, mergePoints, occupancy, splitPoints, steps } from "./belt-grid.mjs";
 
 const EPS = 1e-7;
@@ -22,10 +23,13 @@ export const tierEntity = (site, entity, tier) => tier && site.schematic && enti
 
 const sum = (rows, value) => rows.reduce((n, row) => n + value(row), 0);
 const flowKey = (id, item) => JSON.stringify([id, item]);
-const rate = (value) => {
-  const [n, d = 1] = String(value).split("/");
-  return Number(n) / Number(d);
-};
+
+// Shared by the route allocations and district diagnostics.
+export function operatingOutput(production, item, requested) {
+  const actual = production?.achievable?.products[item];
+  const fraction = actual ? toNumber(actual.operating) / toNumber(production.required.products[item].operating) : 1;
+  return requested * Math.min(1, fraction || 0);
+}
 
 // Use the engine's allocations, including reservations for external targets.
 // A reduced production plan supplies only its achievable operating fraction.
@@ -36,9 +40,7 @@ export function connections(plan) {
   for (const d of districts) {
     for (const f of d.inputs) demand.set(flowKey(d.id, f.item), f.rate);
     for (const f of d.outputs) {
-      const actual = plan.production?.achievable?.products[f.item];
-      const fraction = actual ? rate(actual.operating) / rate(plan.production.required.products[f.item].operating) : 1;
-      supply.set(flowKey(d.id, f.item), placed.has(d.id) ? f.rate * Math.min(1, fraction || 0) : 0);
+      supply.set(flowKey(d.id, f.item), placed.has(d.id) ? operatingOutput(plan.production, f.item, f.rate) : 0);
     }
   }
   for (const { item, from, to, rate } of links) {

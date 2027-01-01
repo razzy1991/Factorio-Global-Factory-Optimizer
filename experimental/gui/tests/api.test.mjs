@@ -32,6 +32,22 @@ test("health", () => answering(200, '{"version":"0.1","status":"ok"}', async (ap
   assert.deepEqual([seen[0].method, seen[0].url], ["GET", "/api/health"]);
 }));
 
+test("saved revisions use the exact source copy and preserve server order and rates", async () => {
+  const entry = { id: "a".repeat(64), ref: "b".repeat(64) };
+  const rows = [
+    { key: "c".repeat(64), usable: false, product: null, rate: null },
+    { key: "d".repeat(64), usable: true, product: "iron-plate", rate: "75/2" },
+  ];
+  await answering(200, JSON.stringify(rows), async (api, seen) => {
+    assert.deepEqual(await api.blueprint(entry, "annotations"), rows);
+    assert.deepEqual([seen[0].method, seen[0].url], ["GET", `/api/blueprints/${entry.id}/${entry.ref}/annotations`]);
+  });
+  await answering(200, "[]", async (api) => assert.deepEqual(await api.blueprint(entry, "annotations"), []));
+  await answering(200, JSON.stringify([{ ...rows[1], rate: null }]), async (api) => {
+    assert.equal((await failure(api.blueprint(entry, "annotations"))).kind, "malformed");
+  });
+});
+
 test("the map is sent as the original text", () => answering(200, fixture("map-result"), async (api, seen) => {
   assert.equal((await api.map('{ "bounds": 1.0 }')).bounds.min_x, -192);
   assert.deepEqual(seen[0], { method: "POST", url: "/api/map", type: "application/json", text: '{ "bounds": 1.0 }' });

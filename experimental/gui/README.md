@@ -94,7 +94,11 @@ The overview lists every placed blueprint.
   [Full rules](../gfoe/API.md#blueprint-production-integration-v01). Everything else reserves space only.
 - **Saved revision.** Furnaces do not store a recipe, and a belt connects only to ports someone confirmed.
   Save both with the [annotation tool](../gfoe/intelligence/README.md#blueprint-annotations), then
-  paste its key under **Saved revision** and replan. Copies keep the key. The page cannot list keys yet.
+  select the placed blueprint and open **Saved revision**. Pick a product and rate, newest first,
+  then **Replan factory**. Unavailable revisions are disabled. Copies keep the key.
+  Paste a key manually if needed. Choose **Original settings** or clear the key to remove the revision.
+  If the list is empty, check the source copy. Close and reopen it after saving new revisions.
+  If the request fails, use **Retry** or paste the key.
 - **Only Generate and Replan start counting.** Until then the overview says which blueprints are
   missing from the plan, and other edits keep the current numbers. If you delete or change one the
   plan counts, replan or undo before saving or editing districts. Moving one changes no rate.

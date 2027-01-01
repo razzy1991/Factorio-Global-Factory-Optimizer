@@ -124,17 +124,25 @@ def check_proposal(item, result, game, *, placed=False):
     return proposal
 
 
+def has_annotations(db):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone() is not None
+
+
+def revision_notes(schema, source, notes, data):
+    if schema != SCHEMA or source != data.source["sha256"]:
+        raise ValueError("Annotations use different analysis or game data. Save again for this plan.")
+    return json.loads(notes)
+
+
 def load_revision(db, key, data):
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone():
+    if not has_annotations(db):
         raise ValueError("No saved blueprint annotations")
     row = db.execute("SELECT id, ref, schema, prototypes, notes FROM annotations WHERE key=?",
                      (key,)).fetchone()
     if not row:
         raise ValueError("Unknown annotation key")
     blueprint_id, ref, schema, source, notes = row
-    if schema != SCHEMA or source != data.source["sha256"]:
-        raise ValueError("Annotations use different analysis or game data. Save again for this plan.")
-    return blueprint_id, ref, json.loads(notes)
+    return blueprint_id, ref, revision_notes(schema, source, notes, data)
 
 
 def enable_recipe(game, product):

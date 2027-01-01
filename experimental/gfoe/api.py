@@ -16,6 +16,7 @@ from . import production
 from .blueprints import BlueprintCatalog, DEFAULT_PATH
 from .extract import require
 from .engine import catalog, engine_plan
+from .placed import revisions
 from .preview_map import normalize
 from .production_layouts import PRODUCTS, layout
 from .planning import (check_machines, check_marks, internal_checks, preferences, production_request,
@@ -83,12 +84,14 @@ def dispatch(method, path, body, game=BUILT_IN, library=None):
             data = json.loads(body, object_pairs_hook=production.unique_fields)
             require(isinstance(data, dict), "Expected source and text")
             return 200, library.import_text(data.get("source"), data.get("text"))
-        match = re.fullmatch(r"/api/blueprints/([a-f0-9]{64})/([a-f0-9]{64})/(layout|export)", path)
+        match = re.fullmatch(r"/api/blueprints/([a-f0-9]{64})/([a-f0-9]{64})/(layout|export|annotations)", path)
         if method == "GET" and match:
             key, ref, action = match.groups()
             try:
                 if action == "export":
                     return 200, dict(text=library.export(key, ref))
+                if action == "annotations":
+                    return 200, revisions(library, key, ref, game)
                 return 200, library.layout(key, ref)
             except KeyError:
                 return 404, error("not_found", "Blueprint source not found")
@@ -122,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
     library = BlueprintCatalog()
 
     def reply(self, status, payload):
-        data = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode() if payload else b""
+        data = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode() if payload is not None else b""
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))

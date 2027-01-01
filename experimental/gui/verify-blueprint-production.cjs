@@ -88,9 +88,10 @@ async function verify(browser) {
   await page.click("#lib-close");
   const [entry] = (await (await fetch("http://127.0.0.1:8865/api/blueprints")).json()).entries;
   const file = `${library}.notes.json`;
-  writeFileSync(file, JSON.stringify(notes));
-  const { key } = JSON.parse(execFileSync("python", ["-B", "-m", "experimental.gfoe.annotations", "--library", library, "save", entry.id, file, "--ref", entry.ref], { encoding: "utf8", maxBuffer: 1e8 }));
-  assert.match(key, /^[a-f0-9]{64}$/);
+  const annotate = (revision) => {
+    writeFileSync(file, JSON.stringify(revision));
+    return JSON.parse(execFileSync("python", ["-B", "-m", "experimental.gfoe.annotations", "--library", library, "save", entry.id, file, "--ref", entry.ref], { encoding: "utf8", maxBuffer: 1e8 })).key;
+  };
 
   // Placing sends nothing and changes no number.
   const bare = await replan(), requests = sent.length, site = bare.placements.find((p) => p.id.startsWith("electronic-circuit"));
@@ -126,9 +127,38 @@ async function verify(browser) {
     await page.fill('[aria-label="Revision key"]', value);
     await page.press('[aria-label="Revision key"]', "Enter");
   };
+  const picker = page.getByRole("combobox", { name: "Saved revision" });
+  const summary = page.getByText("Saved revision", { exact: true });
+  await summary.click();
+  await page.getByText("No saved revisions for this copy.").waitFor();
+  const key = annotate(notes), blocked = annotate({});
+  assert.match(key, /^[a-f0-9]{64}$/);
+  await summary.click();
+  let release;
+  const wait = new Promise((resolve) => { release = resolve; });
+  await page.route("**/annotations", async (route) => {
+    await wait;
+    await route.abort();
+  }, { times: 1 });
+  await summary.click();
+  await page.getByText("Loading saved revisions…").waitFor();
+  release();
+  await page.getByText(/Couldn't load revisions/).waitFor();
+  assert.ok(await page.locator('[aria-label="Revision key"]').isVisible());
+  await page.locator("#editor").getByRole("button", { name: "Retry" }).click();
+  await picker.waitFor();
+  assert.deepEqual(await picker.locator("option").evaluateAll((options) => options.map((o) => [o.value, o.disabled])),
+    [["", false], [blocked, true], [key, false]]);
+  assert.match(await picker.innerText(), /Iron plate · 75\/min/);
   await revise("latest");
   assert.match(await text("#feedback"), /64 characters.*Nothing was changed/);
   await revise(key);
+  await picker.waitFor();
+  assert.equal(await picker.inputValue(), key);
+  await picker.selectOption("");
+  assert.match(await text("#feedback"), /Revision cleared/);
+  await summary.click();
+  await picker.selectOption(key);
   assert.match(await text("#feedback"), /Revision set for Iron column/);
   assert.match(await text("#blueprint-note"), /Replan/);
   plan = await replan();

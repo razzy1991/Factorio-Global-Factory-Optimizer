@@ -136,6 +136,13 @@ class Blueprints(unittest.TestCase):
         self.assertEqual(updated.layout(row["id"], row["ref"])["tiles"][0]["x"], .5)
         self.assertEqual(decode(updated.export(row["id"])), sample["blueprint"])
 
+    def test_revisions_before_first_save(self):
+        self.catalog.import_text("File", exchange(blueprint()))
+        item, = self.catalog.entries()
+        path = f"/api/blueprints/{item['id']}/{item['ref']}/annotations"
+        self.assertEqual(dispatch("GET", path, b"", library=self.catalog), (200, []))
+        self.assertEqual(dispatch("POST", path, b"", library=self.catalog)[0], 404)
+
     def test_api_and_storage_version(self):
         def call(method, suffix="", **body):
             return dispatch(method, "/api/blueprints" + suffix, json.dumps(body).encode(), library=self.catalog)

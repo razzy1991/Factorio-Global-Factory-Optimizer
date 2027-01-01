@@ -14,6 +14,13 @@ HTTP clients cannot select a server file path.
   Send the exchange string or the decoded JSON as text. A valid book can return HTTP 200
   with individual failures. Inspect the diagnostics.
 - `GET /api/blueprints/{id}/{ref}/layout` returns normalized entities and tiles for one copy.
+- `GET /api/blueprints/{id}/{ref}/annotations` returns a JSON array of saved revisions for that
+  copy, newest first. An empty list means no saved revisions. Each row has four fields.
+  `{"key":"…","usable":true,"product":"iron-plate","rate":"75"}`
+  The server rechecks the revision against its active game data using the placed production rules.
+  `rate` is exact installed items/min, including any established belt ceiling. Stale or blocked
+  revisions have `usable:false` and null `product` and `rate`. The planner still checks the site,
+  supply and demand when the player selects a key. Reading the list selects nothing.
 - `GET /api/blueprints/{id}/{ref}/export` returns `{"text":"..."}` containing that original as
   a standalone Factorio exchange string. An unknown ID or reference returns HTTP 404.
 

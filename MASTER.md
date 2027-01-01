@@ -1,10 +1,11 @@
 ﻿# GFOE - Current handoff
 ## Current checkpoint · Saved annotation revisions
 
-[Draft PR #52](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/52) from `9d9e176`. Code checked at `91d7216`. [Backend contract](experimental/gfoe/API.md#blueprint-library-v01).
+[Draft PR #52](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/52) from `9d9e176`. Code checked at `874186a`. [Backend contract](experimental/gfoe/API.md#blueprint-library-v01) · [Picker and replay](experimental/gui/README.md#blueprints-that-count-toward-production).
 
 - `GET /api/blueprints/{id}/{ref}/annotations` lists saved keys newest first for the exact source copy. The server checks each against active game data using the placed production rules. Stale or blocked revisions have `usable:false` and null product and rate. The GUI can use this for a picker.
-- Passed 36 focused Python tests. A loopback HTTP check confirmed JSON, local CORS and 404 for a missing copy. Synthetic tests matched installed rates of 75 plates/min, 60 with a slower belt and 45 advanced circuits/min. GUI picker and private data outside this check. Harry to review.
+- Select a placed blueprint and open **Saved revision**. Choose the product and rate or paste a key. **Original settings** clears the revision. Replan to apply. The HTTP handler now sends valid JSON for an empty list.
+- Passed 37 focused Python tests and 266 GUI tests. Chrome with the running app, stand-in banks and a disposable library exercised loading, empty results, a simulated failure, retry, disabled rows, manual entry, selection, clearing, replan, belts, copies and save/reopen. The iron revision cut new production by 75/min. Private inputs and Factorio were outside this check. Harry to review.
 
 ## Previous checkpoint · Blueprints count toward production in the GUI
 

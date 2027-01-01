@@ -61,12 +61,14 @@ export function createApi({ base = API_BASE, fetch = globalThis.fetch.bind(globa
     health: async (signal) => read(await call("/api/health", undefined, signal), validateHealth),
     /** Takes the export's original text, so nothing is changed on the way. */
     map: async (mapText, signal) => read(await call("/api/map", mapText, signal), validateMap),
-    plan: async ({ mapText, request, options, management, signal }) => {
-      const body = `{"map":${mapText},${JSON.stringify({ production_request: request, options, management }).slice(1)}`;
+    plan: async ({ mapText, request, options, management, blueprints, signal }) => {
+      const body = `{"map":${mapText},${JSON.stringify({ production_request: request, options, management, blueprints }).slice(1)}`;
       // HTTP 422 carries a full infeasible plan. Without one it is an ordinary error.
       return read(await call("/api/engine/plan", body, signal), (data, status) => {
         validatePlan(data);
         if (management && !data.management) throw new SchemaError("management", "is missing from a managed plan");
+        if (blueprints && !(data.blueprints?.length === blueprints.length && blueprints.every((b) => data.blueprints.some((r) => r.id === b.id))))
+          throw new SchemaError("blueprints", "must report every placed blueprint that was sent");
         if (status === 422 && data.status !== "infeasible") throw new SchemaError("status", `is ${data.status}, but the backend answered HTTP 422`);
         return data;
       }, (status, data) => status === 422 && data?.production !== undefined);

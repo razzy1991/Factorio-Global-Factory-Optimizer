@@ -46,9 +46,8 @@ The library closes and the blueprint follows the pointer in whole tiles. It turn
 with the reason above the map, where it cannot go. Click to place it. You can do this
 before or after generating a factory.
 
-**A placed blueprint reserves space and nothing else.** It never counts toward
-production, supply or ingredients, whatever machines it contains. Automatic districts and
-belt routes stay off it.
+**A placed blueprint always reserves space.** Automatic districts and belt routes stay off it.
+A supported one also [counts toward production](#blueprints-that-count-toward-production).
 
 | [Placed beside a factory](screenshots/placement.png) | [Refused on water](screenshots/placement-refused.png) | [Turned 90°](screenshots/placement-turned.png) |
 |---|---|---|
@@ -69,8 +68,8 @@ The keys do nothing while you type, while the library is open, or with Ctrl, Alt
   resources, existing structures with the planner's own clearance, reserved land,
   unscanned land, and cliffs unless **Allow cliff removal** is on. A move or turn that does
   not fit leaves the blueprint where it was.
-- **Placing changes no district.** Nothing is sent to the backend. The next plan or edit
-  sends each rectangle as `options.reserved`. **Replan factory** can still move automatic
+- **Placing changes no district.** Nothing is sent to the backend until the next plan or edit.
+  **Replan factory** can still move automatic
   sites, as before. Belt routes under a newly placed blueprint are dropped. Generate them again.
 - **Estimates** have a dashed outline, a hatched fill and the word Estimated. The library does
   not know the exact size of every entity, so the real blueprint may need more or less space.
@@ -81,6 +80,32 @@ The keys do nothing while you type, while the library is open, or with Ctrl, Alt
   If the library no longer has it, the rectangle stays reserved and the page says so.
 - **Limits.** Up to 64 reserved areas, the backend's limit. Placements do not check whether
   entities can be built, powered or connected, and are not exported to Factorio.
+
+### Blueprints that count toward production
+
+Place a blueprint, then **Generate** or **Replan factory**. The engine checks it, and its output
+replaces new machines. Select it to see its rate, needs and belt ports, or why it does not count.
+The overview lists every placed blueprint.
+
+| [Counted](screenshots/production-counted.png) | [Belt from its output to a district](screenshots/production-belt.png) |
+|---|---|
+
+- **Supported.** Electric furnace columns for iron or copper plates, and advanced circuit assemblers.
+  [Full rules](../gfoe/API.md#blueprint-production-integration-v01). Everything else reserves space only.
+- **Saved revision.** Furnaces do not store a recipe, and a belt connects only to ports someone confirmed.
+  Save both with the [annotation tool](../gfoe/intelligence/README.md#blueprint-annotations), then
+  paste its key under **Saved revision** and replan. Copies keep the key. The page cannot list keys yet.
+- **Only Generate and Replan start counting.** Until then the overview says which blueprints are
+  missing from the plan, and other edits keep the current numbers. If you delete or change one the
+  plan counts, replan or undo before saving or editing districts. Moving one changes no rate.
+- **Locked districts.** If a blueprint makes a locked district unnecessary, the replan is refused and
+  names it. Release it and replan. Once you have added districts yourself, it stays instead.
+- **Saves** keep the key and which blueprints the plan counted, so reopening gives the same plan.
+  Older saves reopen with space only. Replan to count their blueprints.
+- **Rates are modeled.** Power, inserters and delivery are assumed, and nothing was checked in Factorio.
+
+To verify, start both servers as below with another **new, temporary** library, set
+`$env:GFOE_CHECK_LIBRARY` to that file and run `node experimental/gui/verify-blueprint-production.cjs --screenshots`.
 
 ### Verify blueprint placement
 
@@ -120,9 +145,9 @@ Starting on the last tile of a belt extends it. Undo, redo and saves include bel
 - **Connections** follow tiles and directions, never distance. A belt connects when it covers
   the port's access tile and runs the right way. Material is **verified** only when both ends
   name one and the same item.
-- **Blueprint ports** count only when the plan reports them as verified. `main` does not report
-  any yet, see [limits](#limits-of-hand-drawn-belts). Until then a belt beside a blueprint is
-  marked Disconnected.
+- **Blueprint ports** count only when the plan reports them as verified. That needs a
+  [saved revision](#blueprints-that-count-toward-production) naming the port. Otherwise a belt
+  beside a blueprint is marked Disconnected.
 - **Refused.** Water, cliffs without consent, resources, existing structures, districts outside
   their port lanes, blueprints, other belts, and tunnels that are too long, turned or interleaved
   with another pair of the same tier. Nothing is added and the reason is shown.
@@ -148,15 +173,13 @@ Starting on the last tile of a belt extends it. Undo, redo and saves include bel
 
 ### Limits of hand-drawn belts
 
-- Blueprint ports need the backend from
-  [PR #49](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/49) and a GUI
-  follow-up that sends `blueprints` with the plan request. See [API.md](API.md#hand-drawn-belts).
+- Blueprint ports need a supported blueprint and a saved revision that names them.
 - Belts cannot connect to belts already on the map, and keep one tile away from structures.
 - No splitters by hand. Belts that join add up their planned loads. Nothing is propagated further.
 - Automatic routes continue only open ends with a single source. Side-loading onto an underground
   end is not counted.
-- The planner accepts 64 reserved areas in total. Blueprints come first, then the longest straight
-  belt runs. The page says when some are left out. Routes avoid every belt regardless.
+- The planner accepts 64 reserved areas in total. Blueprints the plan does not count yet
+  come first, then the longest straight belt runs. The page says when some are left out. Routes avoid every belt regardless.
 - **Save plan** needs a generated factory. Lanes, power, buildability and behavior in Factorio are
   unverified, and belts are not exported to the game.
 
@@ -164,8 +187,8 @@ Starting on the last tile of a belt extends it. Undo, redo and saves include bel
 
 Start both servers as in [Verify blueprint placement](#verify-blueprint-placement), with another
 **new, temporary** library, then run `node experimental/gui/verify-manual-belts.cjs --screenshots`.
-The engine and map are the live synthetic ones. The script adds the blueprint port report itself,
-because `main` has none.
+The engine and map are the live synthetic ones. The script adds a port report for its gear mall,
+which the engine does not support. The production check above uses real ports.
 
 ## Interactive Factory Expansion (3C.2)
 

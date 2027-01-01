@@ -1,7 +1,7 @@
-// Blueprints the player places by hand. They reserve space and nothing else.
+// Blueprints the player places by hand. The engine decides which ones count toward production.
 import { clearance } from "./belt-grid.mjs";
 
-/** The backend accepts this many reserved rectangles in one request. */
+/** The backend accepts this many reserved rectangles, and as many blueprints, in one request. */
 export const MAX_PLACED = 64;
 
 const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -79,6 +79,30 @@ export function obstruction(map, box, { sites = [], blueprints = [], belts = [],
 export const blueprintAt = (list, x, y) => list.find((b) => inside(b, x, y)) ?? null;
 export const nextId = (list) => `blueprint-${1 + Math.max(0, ...list.map((b) => Number(b.id.split("-")[1])))}`;
 export const reservedAreas = (list) => list.map(({ x, y, width, height }) => ({ x, y, width, height }));
+
+/** The rows the engine accepts. It refuses a request with any other field. */
+export const blueprintRows = (list) => list.map(({ id, blueprint, ref, name, x, y, width, height, orientation, estimated, annotation }) =>
+  ({ id, blueprint, ref, name, x, y, width, height, orientation, estimated, ...(annotation && { annotation }) }));
+
+/** Whether a report is about this blueprint as it is now. Where it stands does not change its rate. */
+export const sameRevision = (b, report) => report?.id === b.id && report.blueprint === b.blueprint && report.ref === b.ref &&
+  (report.annotation ?? null) === (b.annotation ?? null);
+
+/**
+ * The blueprints on the map against the plan's reports. `counted` were in that plan. `pending` were not, so the
+ * plan saw only their space. `gone` are reports the plan relies on for blueprints deleted or changed since.
+ */
+export function sincePlan(blueprints, reports = []) {
+  const reported = (b) => reports.some((r) => sameRevision(b, r));
+  return { counted: blueprints.filter(reported), pending: blueprints.filter((b) => !reported(b)),
+    gone: reports.filter((r) => r.installed !== "0" && !blueprints.some((b) => sameRevision(b, r))) };
+}
+
+/** Splits a request. The engine reserves the ground of `blueprints` itself, so only the others go in as areas. */
+export function planShare(list, counted) {
+  const share = list.filter((b) => counted.includes(b.id));
+  return { blueprints: share.length ? blueprintRows(share) : undefined, reserve: list.filter((b) => !counted.includes(b.id)) };
+}
 
 const typing = "input:not([type=checkbox]), select, textarea, [contenteditable]";
 const actions = { q: "copy", delete: "delete", escape: "cancel", b: "belts", u: "underground" };

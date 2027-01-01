@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Blueprint production in the GUI | Claude Code | Working | `claude/blueprint-production-gui` | `experimental/gui/` and GUI tests only. `experimental/gfoe/` is unchanged. | Send placed `blueprints` with the plan request, show which ones count, and accept a saved annotation key. Starts from `73c478d`. |
+| Blueprint production in the GUI | Claude Code | Review | `claude/blueprint-production-gui` | `experimental/gui/` and GUI tests only. `experimental/gfoe/` is unchanged. | Harry reviews the draft pull request from `73c478d`. Possible next step for Codex: [a route that lists saved revisions](experimental/gui/API.md#placed-blueprints-in-the-plan-request), so the page can offer a picker. |
 
 ### Graphical Preview 0.1 backend coordination
 

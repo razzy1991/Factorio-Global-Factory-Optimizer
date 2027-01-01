@@ -40,4 +40,12 @@ type ManualBelt = {
 
 **Blueprint ports.** The GUI reads `plan.blueprints[]` as specified in [PR #49](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/49). It uses only belt ports that are `verified` and have known items, on unblocked instances whose `blueprint` and `ref` match the placement. Ports follow a blueprint that was moved or turned since the plan.
 
-**Still missing, after #49 is merged.** The GUI must send the save's `blueprints` with the plan request, leave those rectangles out of `options.reserved`, and let the player pick an `annotation`. That makes placed blueprints count toward production, which the GUI currently says they never do, so it is a separate step.
+## Placed blueprints in the plan request
+
+The GUI sends `blueprints` as defined in the [engine contract](../gfoe/API.md#blueprint-production-integration-v01) and expects a report for each one.
+
+- **Generate** and **Replan factory** send every placed blueprint. District edits, and reopening a save, send only those the current plan already reported on. The others go in `options.reserved`, so an edit never changes production by surprise.
+- A report belongs to a placement when `id`, `blueprint`, `ref` and `annotation` match. Position and orientation may differ.
+- Saves add two optional fields to 0.4 and 0.5: `blueprints[].annotation`, and `counted_blueprints: string[]`, the placement IDs the plan reported on. Without the second, none are counted.
+
+**Requested from the backend.** No route lists saved revisions, so the player pastes the key. A picker needs something like `GET /api/blueprints/{id}/{ref}/annotations` returning `{key, usable, product, rate}[]` for the active game data.

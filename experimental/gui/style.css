@@ -84,7 +84,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(310px
 #belt-report tr[aria-current] { background: var(--raised); font-weight: 600; }
 #belt-report .advice { color: var(--info); }
 #belt-report .legend .bridge { background: #9a6be0; }
-#editor select { width: 100%; margin-top: 4px; }
+#editor select, #editor input[type=text] { width: 100%; margin-top: 4px; }
 #feedback { position: absolute; left: 10px; bottom: 42px; max-width: calc(100% - 80px); padding: 8px 12px; background: #22252aef; border-left: 3px solid var(--info); pointer-events: none; }
 #feedback.bad { color: #ffb7ae; border-color: var(--bad); background: #421f1cf5; }
 #controls h2, #inspector h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 16px 0 6px; }

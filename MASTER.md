@@ -1,7 +1,21 @@
 ﻿# GFOE - Current handoff
-## Current checkpoint · Manual belt placement (PR 2 of 2)
+## Current checkpoint · Blueprints count toward production in the GUI
 
-[Draft PR #50](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/50) from `339c531`. Code checked at `4898021`. [Use, keys, limits and replay](experimental/gui/README.md#draw-belts-by-hand) · [District to blueprint](experimental/gui/screenshots/manual-blueprint.png) · [Statuses](experimental/gui/screenshots/manual-diagnostics.png)
+Branch `claude/blueprint-production-gui` from `73c478d`. [Use, limits and replay](experimental/gui/README.md#blueprints-that-count-toward-production) · [Counted](experimental/gui/screenshots/production-counted.png) · [Belt to a district](experimental/gui/screenshots/production-belt.png)
+
+- Generate and Replan send placed `blueprints`. The page shows each one's rate and needs, or why it reserves space only. Only `experimental/gui/` changed.
+- A saved annotation key can be pasted per blueprint. Belts connect to the verified ports it names.
+- Other edits and reopened saves keep counting exactly what the plan counted. Saves gain optional `annotation` and `counted_blueprints` fields. Older saves still open with the same plan.
+
+**Verified.** 265 GUI tests, 7 of them new. A new Chrome check uses the live engine's own reports on synthetic data: one annotated two-furnace column cuts new iron plate production by 75/min and two by 150, with ore use unchanged. A hand-drawn belt connects its verified output to a district. The six existing browser checks pass, two with updated expectations.
+
+**Not verified.** Advanced circuit blueprints in the page, private maps and blueprints, sustained delivery, or anything in Factorio. Python is unchanged and left to CI. Keys must come from the annotation CLI, because no route lists them.
+
+Next: Harry's review.
+
+## Previous checkpoint · Manual belt placement (PR 2 of 2)
+
+[Merged PR #50](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/50) from `339c531`. Code checked at `4898021`. [Use, keys, limits and replay](experimental/gui/README.md#draw-belts-by-hand) · [District to blueprint](experimental/gui/screenshots/manual-blueprint.png) · [Statuses](experimental/gui/screenshots/manual-diagnostics.png)
 
 - Basic, fast and express belts with underground pairs can be drawn, selected, changed and deleted on the map. Only `experimental/gui/` changed.
 - Planning and automatic routing never change them. Routes avoid or cross them, skip links they already serve and may continue an open end that carries a needed item.
@@ -11,8 +25,6 @@
 **Verified.** 258 GUI tests, 31 of them new. A new Chrome check with the live engine on synthetic data covers all ten acceptance cases. The existing diagnostics, belt, placement, library and management checks still pass. The port reader also accepted real reports from #49 at `0e8f3f3` in all four orientations.
 
 **Not verified.** The browser check adds its blueprint port report itself, because `main` has none. **Hand-drawn belts cannot connect to blueprints in normal use until the GUI sends `blueprints`.** #49 has merged, with `main` merged in at `7ff6bd1`. No private maps or blueprints, touch input, sustained delivery or in-game check. Python tests were left to CI, as no Python changed.
-
-Next: Harry's review.
 
 ## Previous checkpoint · Blueprint Production Integration v0.1
 

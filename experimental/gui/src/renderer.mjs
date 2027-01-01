@@ -160,7 +160,7 @@ export function createRenderer(canvas) {
   }
 
   const blueprintLines = (p) => [p.name.length > 40 ? p.name.slice(0, 39) + "…" : p.name,
-    `${p.lost ? "No drawing · " : ""}${p.estimated ? "Estimated " : ""}${p.width} × ${p.height} · ${p.orientation}° · Space only`];
+    `${p.lost ? "No drawing · " : ""}${p.estimated ? "Estimated " : ""}${p.width} × ${p.height} · ${p.orientation}° · ${p.tag ?? "Space only"}`];
 
   function drawLabels(view, visible, placements, selected, locked, explicit) {
     ctx.font = FONT;

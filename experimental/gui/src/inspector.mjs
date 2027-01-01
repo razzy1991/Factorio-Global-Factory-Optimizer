@@ -207,6 +207,12 @@ function engineOverview(plan, onSelect) {
       el("p", { className: "short" }, "Achievable rates ignore lost output from unplaced districts, including upstream suppliers."),
     ],
     production && !production.feasible && el("p", { className: "stale" }, "Sites and capacities below are sized for the requested rates."),
+    plan.blueprints?.length > 0 && [
+      el("h2", {}, "Placed blueprints · / min"),
+      table(["Blueprint", "Used", "Capacity"], plan.blueprints.map((b) => [b.name || b.id,
+        ...(b.installed === "0" ? ["Space only", ""] : [rate(b.operating), rate(b.installed)])])),
+      el("p", { className: "dim" }, "Used output replaces new machines and appears as Idle below. Select a blueprint for its needs or the reason it does not count."),
+    ],
     products.length > 0 && [
       el("h2", {}, "Factory capacity · / min"),
       table(["Product", "Gross", "Installed", "Placed"], products.map(([id, p]) =>
@@ -258,6 +264,7 @@ function engineView(plan, state) {
         el("span", {}, total ? `${placed} / ${total} placed` : "No new districts")),
       readiness && el("p", {}, "Layouts · ", readiness),
       el("p", {}, plan.error && plan.status === "infeasible" ? "HTTP 422 · " : "", plan.error?.message ?? "Modeled production · Operation and delivery unverified.")),
+    state.blueprintNote && el("p", { id: "blueprint-note", className: "stale" }, state.blueprintNote),
     total > 0 && el("div", { className: "basis tabs" }, ["overview", "districts"].map((panel) =>
       el("button", { "aria-pressed": String(panel === state.panel), onclick: () => state.onPanel(panel) },
         panel === "overview" ? "Overview" : "Districts · " + total))),

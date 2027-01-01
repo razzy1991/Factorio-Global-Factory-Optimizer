@@ -15,7 +15,7 @@ import { buildRasters, PALETTE } from "./raster.mjs";
 import { addOperation, addedDistrict, guarded, managementRequest, ownReserved, removalBlock } from "./management.mjs";
 import { analyze, associate, cutOff, beltAreas, beltAt, beltEntities, createGround, extendPath, manualTiers, nextBeltId, reversePath, routingInput, shortenPath,
   sitePorts, yieldRoutes } from "./manual-belts.mjs";
-import { blueprintAt, footprint, MAX_PLACED, nextId, obstruction, reservedAreas, shortcut, turn, withLayout } from "./placement.mjs";
+import { blueprintAt, footprint, MAX_PLACED, nextId, obstruction, planShare, reservedAreas, sameRevision, shortcut, sincePlan, turn, withLayout } from "./placement.mjs";
 import { dropRoutes, invalidateRoutes } from "./route-invalidation.mjs";
 import { itemName } from "./request.mjs";
 import { checkReplay, emptyDecisions, fixedSites, identities, mapId, parseSave, patchAt, positionOf, readSave, rotate, same, saveData, siteSizes } from "./planner.mjs";
@@ -23,7 +23,7 @@ import { rejectedSites, releaseSite } from "./planner.mjs";
 import { createHistory } from "./history.mjs";
 import { connection, identityText } from "./identity.mjs";
 import { createRenderer } from "./renderer.mjs";
-import { exportPlan } from "./results.mjs";
+import { blueprintStanding, exportPlan } from "./results.mjs";
 import { fitBounds, knownBounds, panBy, screenToWorld, zoomAt } from "./viewport.mjs";
 import { statusText } from "./entities.mjs";
 import { setupLibrary } from "./library.mjs";
@@ -46,7 +46,7 @@ const state = {
   view: { x: 0, y: 0, scale: 1 }, pointer: null,
   picking: null,          // the product whose destination is being marked
   decisions: emptyDecisions(), choosing: false, ghost: null,
-  blueprints: [],         // placed by hand, space only
+  blueprints: [],         // placed by hand. `annotation` is the saved revision the player chose, if any
   placing: null,          // the blueprint in hand, not on the map yet
   belts: [],              // drawn by hand. Nothing but the player changes their tiles or tier
   drawing: null,          // the belt tool: {tier, path, id, underground, flip}. `id` is the belt being extended
@@ -166,7 +166,7 @@ function generate(fresh = false) {
     feedback("Keep at least one supported target to retain managed districts.", true);
     return;
   }
-  return propose({ planned, fixed, decisions, overview: true, fresh });
+  return propose({ planned, fixed, decisions, overview: true, fresh, counted: state.blueprints.map((b) => b.id) });
 }
 
 async function loadCatalog() {
@@ -290,7 +290,7 @@ function isStale() {
 
 function updateInspector() {
   renderInspector($("inspector"), {
-    ...state, stale: isStale(), beltTier: beltTier(), onSelect: (id) => select(id, true),
+    ...state, stale: isStale(), blueprintNote: blueprintNote(), beltTier: beltTier(), onSelect: (id) => select(id, true),
     onPanel: (panel) => {
       state.panel = panel;
       select(null);
@@ -416,7 +416,9 @@ function update() {
   updateEditor();
   for (const id of ["map-tools", "layers", "zoom", "readout"]) $(id).hidden = !state.map;
   $("focus-plan").hidden = !state.plan?.placements.some((p) => p.status === "placed");
-  $("save").disabled = !editable();
+  const gone = state.plan ? sincePlan(state.blueprints, state.plan.blueprints).gone : [];
+  $("save").disabled = !editable() || gone.length > 0;
+  $("save").title = gone.length ? `${goneText(gone)} Replan before saving.` : "";
   $("open").disabled = !state.map || !state.catalog || state.demoMode || Boolean(state.busy);
   $("open").title = state.map ? "" : "Import the map this plan was saved for first";
   $("undo").disabled = !history.canUndo || !settled();
@@ -473,9 +475,15 @@ function step(kind) {
 }
 
 function propose({ planned = state.planned, fixed, decisions, previous = state.plan && identities(state.plan),
-  message = "", label = "replan", opening = false, blueprints = state.blueprints, belts = state.belts, sizes, overview = opening, fresh = false,
+  message = "", label = "replan", opening = false, blueprints = state.blueprints, belts = state.belts, counted, sizes, overview = opening, fresh = false,
   accepted = !opening && !fresh ? state.plan?.management?.state : undefined, operation, reposition }) {
-  const { request, options } = planned;
+  const { request, options } = planned, now = sincePlan(blueprints, state.plan?.blueprints);
+  // Only a new plan starts to count a blueprint. Counting one during an edit could remove the district being edited.
+  if (!counted && now.gone.length) {
+    state.ghost = null;
+    feedback(`${goneText(now.gone)} Replan first.`, true);
+    return update();
+  }
   fileRead++;
   const before = state.plan;
   const mapText = state.file.text;
@@ -488,13 +496,14 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
   const moving = state.ghost ? [state.ghost] : [], staying = opening
     ? Object.entries(fixed).map(([id, p]) => ({ ...p, width: sizes[id][0], height: sizes[id][1] }))
     : (before?.placements ?? []).filter((p) => p.status === "placed" && p.id !== state.ghost?.id);
-  const reserved = reservedOption(blueprints, beltAreas(belts, staying, moving), accepted?.options.reserved);
+  const share = planShare(blueprints, counted ?? now.counted.map((b) => b.id));
+  const reserved = reservedOption(share.reserve, beltAreas(belts, staying, moving), accepted?.options.reserved);
   feedback("Checking sites…");
   return run("plan", async (signal) => {
     try {
       let prior = accepted;
       const call = (sites, management) => realApi.plan({ mapText, request,
-        options: { ...options, fixed: sites, ore: decisions.ore, ...reserved }, management, signal });
+        options: { ...options, fixed: sites, ore: decisions.ore, ...reserved }, management, blueprints: share.blueprints, signal });
       if (operation && !prior) {
         // Adopt the exact currently placed sites before asking for an edit by stable ID.
         const adopt = fixedSites(before, decisions, true);
@@ -708,7 +717,17 @@ function updateEditor() {
   ].filter(Boolean));
 }
 
-// Placed blueprints. They reserve space and never reach the production request.
+// Placed blueprints. The engine decides which ones count toward production. The others reserve space.
+
+const standing = (b) => blueprintStanding(state.plan?.blueprints?.find((r) => sameRevision(b, r)));
+const goneText = (gone) => `This plan still counts ${gone.map((r) => r.name || r.id).join(", ")}, which you changed or deleted.`;
+/** What the plan does not reflect yet, or an empty text. */
+function blueprintNote() {
+  if (!state.plan || state.demoMode) return "";
+  const { pending, gone } = sincePlan(state.blueprints, state.plan.blueprints);
+  return [gone.length && goneText(gone), pending.length && `${pending.length} placed ${pending.length === 1 ? "blueprint is" : "blueprints are"} not in this plan's production.`,
+    (gone.length || pending.length) && "Replan to update it."].filter(Boolean).join(" ");
+}
 
 const shapes = new Map();     // library blueprint ID to its footprint and drawing, or to why there is none
 const drawn = (p) => withLayout(p, shapes.get(p.blueprint));
@@ -766,7 +785,7 @@ function placeBlueprint() {
   const { why, x, y } = aimed(), id = nextId(state.blueprints);
   if (why) return feedback(`${why}. Nothing was placed.`, true);
   setBlueprints([...state.blueprints, { id, ...state.placing, x, y }], `placement of ${state.placing.name}`, id,
-    `Placed ${state.placing.name} at ${x}, ${y}. It reserves space only.`);
+    `Placed ${state.placing.name} at ${x}, ${y}. It reserves space until ${state.plan ? "you replan" : "you generate a factory"}.`);
 }
 
 function setBlueprints(blueprints, label, selected, message) {
@@ -791,6 +810,15 @@ function changeBlueprint({ id, x, y, width, height, orientation }, verb) {
   }
   setBlueprints(state.blueprints.map((b) => (b === before ? next : b)), `${verb} of ${before.name}`, id,
     `${before.name} is at ${x}, ${y} · ${orientation}°`);
+}
+
+/** Picks the saved revision that names this blueprint's recipes and ports. Empty uses the original alone. */
+function annotate(b, text) {
+  const value = text.trim().toLowerCase(), { annotation = "", ...rest } = b;
+  if (value === annotation) return update();
+  if (value && !/^[a-f0-9]{64}$/.test(value)) { feedback("A revision key has 64 characters, 0-9 and a-f. Nothing was changed.", true); return update(); }
+  setBlueprints(state.blueprints.map((other) => (other === b ? { ...rest, ...(value && { annotation: value }) } : other)),
+    `revision of ${b.name}`, b.id, `${value ? "Revision set" : "Revision cleared"} for ${b.name}. Replan to check it.`);
 }
 
 const copyBlueprint = ({ id, ...blueprint }) => hold(blueprint);
@@ -1013,17 +1041,21 @@ function editBelt(panel, b) {
 }
 
 function editBlueprint(panel, b) {
-  const { lost } = drawn(b), button = (label, onclick, title) => el("button", { type: "button", onclick, title }, label);
+  const { lost } = drawn(b), { tag, lines } = standing(b), button = (label, onclick, title) => el("button", { type: "button", onclick, title }, label);
   panel.replaceChildren(...[
     el("button", { className: "close", type: "button", "aria-label": "Close blueprint", onclick: () => select(null) }, "×"),
     el("h2", {}, b.name),
-    el("p", { className: "explicit" }, "Placed blueprint · Space only"),
+    el("p", { className: "explicit" }, `Placed blueprint · ${tag}`),
     el("p", {}, `${b.width} × ${b.height} tiles · ${b.x}, ${b.y} · ${b.orientation}°`),
     b.estimated && el("p", { className: "stale" }, "Estimated footprint. The real blueprint may need more or less space."),
     lost && el("p", { className: "stale" }, `${lost}. Its saved rectangle stays reserved.`),
-    el("p", { className: "dim" }, "Districts and belt routes stay off it. It never counts toward production, supply or ingredients."),
+    ...lines.map((line) => el("p", { className: "dim" }, line)),
     el("p", { className: "dim" }, ground().ports.filter((p) => p.site === b.id).map((p) => `${p.kind === "in" ? "Takes" : "Gives"} ${p.items.map(itemName).join(", ")}`).join(" · ")
       || "No verified belt ports. Belts beside it stay unconnected."),
+    el("details", { open: Boolean(b.annotation) }, el("summary", {}, "Saved revision"),
+      el("input", { type: "text", value: b.annotation ?? "", placeholder: "Revision key", spellcheck: false, "aria-label": "Revision key",
+        onchange: (e) => annotate(b, e.target.value) }),
+      el("p", { className: "dim" }, "Paste the key from the annotation tool when the blueprint does not name its own recipe or ports.")),
     button("Rotate 90°", () => rotateSelection(1), "R, or Shift+R for counterclockwise"),
     button("Copy", () => copyBlueprint(b), "Q"),
     button("Delete", () => deleteBlueprint(b), "Delete"),
@@ -1139,7 +1171,7 @@ function draw() {
     const ghost = state.placing ? aimed() : state.ghost, note = $("picking").firstChild, draft = state.drawing && state.map && drafted();
     const hint = (state.placing ? ghost : draft)?.why, entities = (b) => beltEntities(b.path, manualTier(b.tier));
     if ((state.placing || draft) && note.textContent !== (hint ? `${hint}. ` : "")) note.textContent = hint ? `${hint}. ` : "";
-    renderer.draw({ ...state, ghost, blueprints: state.blueprints.map(drawn), entityView: $("view-mode").value === "entity",
+    renderer.draw({ ...state, ghost, blueprints: state.blueprints.map((b) => ({ ...drawn(b), tag: standing(b).tag })), entityView: $("view-mode").value === "entity",
       belts: $("show-belts").checked ? proposal?.entities : undefined, beltTier: beltTier(),
       manual: state.belts.map((b) => ({ id: b.id, entities: entities(b) })), ports: state.drawing ? ground().ports : [],
       draft: draft && { why: draft.why, entities: entities({ path: draft.path, tier: state.drawing.tier }) },
@@ -1397,7 +1429,7 @@ function download({ filename, data }) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 $("export").addEventListener("click", () => download(exportPlan({ plan: state.plan, ...state.planned,
-  options: { ...state.planned.options, ...reservedOption(state.blueprints, beltAreas(state.belts, state.plan.placements.filter((p) => p.status === "placed"))) }, summary: state.file.summary })));
+  options: { ...state.planned.options, ...reservedOption(sincePlan(state.blueprints, state.plan.blueprints).pending, beltAreas(state.belts, state.plan.placements.filter((p) => p.status === "placed"))) }, summary: state.file.summary })));
 $("save").addEventListener("click", () => download({ filename: "factory.gfoe.json", data: saveData(state) }));
 const opener = el("input", { type: "file", accept: ".json", hidden: true, id: "plan-file" });
 document.body.append(opener);
@@ -1410,7 +1442,7 @@ opener.addEventListener("change", async () => {
   try {
     const source = await file.text();
     if (read !== fileRead || before !== state.plan || map !== state.file || state.busy) return;
-    const { fixed, decisions, districts, sizes, migration, management, blueprints, belts, ...planned } = readSave(parseSave(source), map.digest, state.catalog);
+    const { fixed, decisions, districts, sizes, migration, management, blueprints, counted, belts, ...planned } = readSave(parseSave(source), map.digest, state.catalog);
     for (const b of blueprints) {
       const why = obstruction(state.map, b, { blueprints: blueprints.filter((other) => other !== b),
         options: { ...planned.options, reserved: management?.options.reserved } });
@@ -1422,7 +1454,7 @@ opener.addEventListener("change", async () => {
     if ((state.plan || handmade()) && !confirm("Replace the current districts, sites, locks, placed blueprints and manual belts with this saved plan? You can undo this.")) return;
     if (planned.options.allow_cliff_removal && !confirm("This plan allows cliff removal. Allow it for this preview?")) return;
     if (!migration && !same(controls.build().request, planned.request) && !confirm("Production request differs. Restore the saved inputs and recheck all sites and locks?")) return;
-    propose({ planned, fixed, decisions, sizes, blueprints, belts, previous: districts, opening: true, accepted: management, label: "opened plan",
+    propose({ planned, fixed, decisions, sizes, blueprints, counted, belts, previous: districts, opening: true, accepted: management, label: "opened plan",
       message: migration ? "Older inputs restored. Sites regenerated without old locks or ore choices." : ["Plan reopened. Saved sites and locks rechecked.", lost].filter(Boolean).join(" ") });
   } catch (error) { feedback(error.message, true); }
 });

@@ -40,6 +40,8 @@ async function verify(browser) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("dialog", (d) => d.accept());
   page.on("request", (r) => { if (r.url().endsWith("/api/engine/plan") && r.method() === "POST") sent.push(r.postDataJSON()); });
+  /** Every blueprint holds its ground, as a reported blueprint or, until the next plan, as an area. */
+  const held = ({ options, blueprints = [], result }) => (options.reserved?.length ?? 0) + (result?.blueprints ?? blueprints).length;
   const button = (name) => page.getByRole("button", { name, exact: true }).click();
   const text = (id) => page.locator(id).innerText();
   const shot = async (name) => {
@@ -147,8 +149,9 @@ async function verify(browser) {
 
   // Districts avoid it and production is untouched.
   const ref = await plan(() => page.click("#submit-row button"));
-  const [reserved] = sent.at(-1).options.reserved;
-  assert.deepEqual(Object.keys(reserved).sort(), ["height", "width", "x", "y"]);
+  const [{ x, y, width, height }] = sent.at(-1).blueprints, reserved = { x, y, width, height };
+  assert.equal(sent.at(-1).options.reserved, undefined);
+  assert.equal(ref.blueprints[0].installed, "0");     // gear wheels are not a supported design
   assert.equal(obstruction({ terrain: [{ ...reserved, kind: "generated" }], resources: [], structures: [] }, reserved, { sites: ref.placements }), null);
   assert.equal(ref.status, "complete");
   for (const key of ["production", "requirements", "targets"]) assert.deepEqual(ref[key], bare[key], key);
@@ -269,7 +272,7 @@ async function verify(browser) {
   const site = sites.find((s) => s.id.startsWith("manual-"));
   await click(...middle(site));
   await plan(() => page.keyboard.press("r"));
-  assert.equal(sent.at(-1).options.reserved.length, 2);
+  assert.equal(held(sent.at(-1)), 2);
   assert.deepEqual(sent.at(-1).management.state.options.reserved, []);
   const spun = await save();
   assert.notEqual(spun.fixed[site.id].orientation, managed.fixed[site.id].orientation, await text("#feedback"));
@@ -281,7 +284,7 @@ async function verify(browser) {
 
   // Reopen in a new page, then with a blueprint the library does not have, then an older save.
   const full = await save();
-  assert.deepEqual((await save("#export")).options.reserved.length, 2);
+  assert.equal(held(await save("#export")), 2);
   await page.reload();
   await page.waitForSelector("#health[data-state=ok]");
   await page.click("#empty-sample");
@@ -294,7 +297,7 @@ async function verify(browser) {
   await reopen(lost);
   assert.match(await text("#feedback"), /Kept the space of 1 blueprint .*Gear mall \(Missing from the Blueprint Library\)/);
   assert.deepEqual((await save()).blueprints, lost.blueprints);
-  assert.equal(sent.at(-1).options.reserved.length, 2);
+  assert.equal(held(sent.at(-1)), 2);
   await click(...middle(lost.blueprints[0]));
   assert.match(await text("#editor"), /Missing from the Blueprint Library/);
   await button("Zoom to blueprint");
@@ -304,7 +307,7 @@ async function verify(browser) {
   const older = await save();
   assert.equal(older.format, "gfoe-planner/0.3");
   assert.equal(older.blueprints, undefined);
-  assert.equal(sent.at(-1).options.reserved, undefined);
+  assert.equal(held(sent.at(-1)), 0);
   await page.keyboard.press("Control+z");
   assert.deepEqual((await save()).blueprints, lost.blueprints);
 

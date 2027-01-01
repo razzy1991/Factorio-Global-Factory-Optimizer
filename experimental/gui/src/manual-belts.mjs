@@ -3,7 +3,7 @@
 // and `from` and `to` remember the ports it last touched, so a broken connection can be named.
 import { key, occupancy, span, steps, touches } from "./belt-grid.mjs";
 import { beltTiers, operatingOutput, portLane, ports as districtPorts } from "./belts.mjs";
-import { obstruction } from "./placement.mjs";
+import { obstruction, sameRevision } from "./placement.mjs";
 import { toNumber } from "./rational.mjs";
 import { dropRoutes } from "./route-invalidation.mjs";
 
@@ -136,7 +136,7 @@ const usable = (p) => p?.status === "verified" && p.medium === "belt" && ["in", 
  * Candidates, blocked instances, other originals and ports off the blueprint's edge never count.
  */
 function blueprintPorts(b, report) {
-  if (!report || report.blueprint !== b.blueprint || report.ref !== b.ref || report.blockers?.length) return [];
+  if (!sameRevision(b, report) || report.blockers?.length) return [];
   const turns = (b.orientation - report.orientation + 360) % 360 / 90, list = report.ports?.filter(usable) ?? [];
   return list.flatMap((port) => {
     let [x, y] = [port.position[0] - report.x, port.position[1] - report.y], [dx, dy] = port.normal;

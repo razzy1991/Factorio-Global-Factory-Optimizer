@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="diagnostics.css">
   <script type="module" src="src/app.mjs"></script>
 </head>
 <body>
@@ -57,6 +58,18 @@
       <div id="readout"></div>
     </section>
     <aside id="results">
+      <section id="diagnostics" hidden aria-label="Factory health">
+        <label><strong>Factory health</strong>
+          <select id="overlay" aria-label="Diagnostics overlay">
+            <option value="normal">Normal factory view</option>
+            <option value="production">Production utilization</option>
+            <option value="logistics">Logistics throughput</option>
+            <option value="connectivity">Connectivity</option>
+            <option value="placement">Placement conflicts</option>
+          </select>
+        </label>
+        <div id="findings"></div>
+      </section>
       <form id="expand" aria-label="Add production district" hidden>
         <h2>Add production district</h2>
         <fieldset id="expand-fields">

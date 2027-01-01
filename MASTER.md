@@ -1,7 +1,7 @@
 ﻿# GFOE - Current handoff
 ## Current checkpoint · Blueprints count toward production in the GUI
 
-Branch `claude/blueprint-production-gui` from `73c478d`. [Use, limits and replay](experimental/gui/README.md#blueprints-that-count-toward-production) · [Counted](experimental/gui/screenshots/production-counted.png) · [Belt to a district](experimental/gui/screenshots/production-belt.png)
+[Draft PR #51](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/51) from `73c478d`. Code checked at `d05aa81`. [Use, limits and replay](experimental/gui/README.md#blueprints-that-count-toward-production) · [Counted](experimental/gui/screenshots/production-counted.png) · [Belt to a district](experimental/gui/screenshots/production-belt.png)
 
 - Generate and Replan send placed `blueprints`. The page shows each one's rate and needs, or why it reserves space only. Only `experimental/gui/` changed.
 - A saved annotation key can be pasted per blueprint. Belts connect to the verified ports it names.

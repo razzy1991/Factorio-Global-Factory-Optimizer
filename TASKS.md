@@ -6,6 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
+| Saved annotation revisions | Codex | Working | codex/annotation-revisions | experimental/gfoe/ | From `9d9e176`. List revisions for the GUI picker. |
 | Blueprint production in the GUI | Claude Code | Review | `claude/blueprint-production-gui` | `experimental/gui/` and GUI tests only. `experimental/gfoe/` is unchanged. | Harry reviews [draft #51](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/51) from `73c478d`. Possible next step for Codex: [a route that lists saved revisions](experimental/gui/API.md#placed-blueprints-in-the-plan-request), so the page can offer a picker. |
 
 ### Graphical Preview 0.1 backend coordination

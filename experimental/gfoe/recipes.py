@@ -55,6 +55,7 @@ class Catalog:
     belts: dict                 # belt -> items/min
     source: Source
     advanced: Recipe | None = None  # Optional snapshot recipe for the opt-in module only.
+    effects: dict | None = None  # Snapshot subset for rating installed machines.
 
     @property
     def raw(self):

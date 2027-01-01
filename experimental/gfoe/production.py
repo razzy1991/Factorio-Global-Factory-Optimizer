@@ -62,7 +62,12 @@ def validate(data, game):
 
 
 def surplus(request, item):
-    return request["installed"].get(item, Fraction(0)) - request["committed"].get(item, Fraction(0))
+    return installed(request, item) - request["committed"].get(item, Fraction(0))
+
+
+def installed(request, item):
+    return request["installed"].get(item, Fraction(0)) + sum(
+        capacity for capacity, _ in request.get("reuse", {}).get(item, ()))
 
 
 def supplied(request, item):
@@ -73,6 +78,30 @@ def supplied(request, item):
 def machine_rate(request, item, game):
     recipe = game.recipes[item]
     return output_per_min(recipe, machine_config(recipe.category, request["machines"][recipe.category], game.speeds))
+
+
+def consumption(request, item, recipe, directed, remaining):
+    """Allocate residual work after finished supply. Return inputs, the next
+    marginal recipe and the output left before that recipe changes."""
+    normal = input_ratios(recipe)
+    batches = request.get("reuse", {}).get(item)
+    if not batches:
+        return {k: (directed + remaining) * v for k, v in normal.items()}, normal, None, None
+    idle = rate(request["installed"].get(item, 0), item) - rate(request["committed"].get(item, 0), item)
+    if idle < 0:
+        raise ValueError(f"Committed exceeds installed for {item}")
+    reused = dict.fromkeys(normal, Fraction(0))
+    marginal, left = normal, None
+    for capacity, ratios in [(idle, normal), *batches]:
+        used = min(remaining, capacity)
+        for k in reused:
+            reused[k] += used * ratios[k]
+        remaining -= used
+        if used < capacity:
+            marginal, left = ratios, capacity - used
+            break
+    inputs = {k: reused[k] + (directed + remaining) * v for k, v in normal.items()}
+    return inputs, marginal, left, reused
 
 
 def balances(request, order, scale, game):
@@ -87,27 +116,30 @@ def balances(request, order, scale, game):
         floor = request["directed"].get(item, 0)
         residual = demand[item] - floor * scale
         change = slope[item] - floor
-        yield item, demand[item], residual, change
         if item in game.raw:
+            yield item, demand[item], residual, change, None, None, None
             continue
         made = residual - supplied(request, item)
         active = made > 0 or (made == 0 and change > 0)
-        for ingredient, ratio in input_ratios(game.recipes[item]).items():
-            demand[ingredient] += (floor * scale + max(0, made)) * ratio
-            slope[ingredient] += (floor + (change if active else 0)) * ratio
+        recipe = game.recipes[item]
+        inputs, marginal, left, reused = consumption(request, item, recipe, floor * scale, max(0, made))
+        yield item, demand[item], residual, change, inputs, left, reused
+        for ingredient, ratio in input_ratios(recipe).items():
+            demand[ingredient] += inputs[ingredient]
+            slope[ingredient] += floor * ratio + (change * marginal[ingredient] if active else 0)
 
 
 def maximum(request, order, game):
     """Advance exactly to the next exhausted surplus or binding supply/cap.
 
-    Between events each demand is linear. Slopes can only increase, so a
-    binding constraint with positive slope rules out every larger fraction.
+    Between events each demand is linear. Reused machines can change the
+    marginal input rate, but every additional unit still consumes ingredients.
     """
     scale = Fraction(0)
     while scale < 1:
         step = 1 - scale
         limiting = []
-        for item, demand, residual, change in balances(request, order, scale, game):
+        for item, demand, residual, change, _, left, _ in balances(request, order, scale, game):
             if item in game.raw:
                 remaining = request["raw_limits"][item] - demand
                 slope = change
@@ -117,6 +149,8 @@ def maximum(request, order, game):
                 extra = residual - supplied(request, item)
                 if extra < 0 and change > 0:
                     step = min(step, -extra / change)
+                if extra >= 0 and change > 0 and left is not None:
+                    step = min(step, left / change)
                 if item not in request["machine_caps"]:
                     continue
                 floor = request["directed"].get(item, 0)
@@ -141,7 +175,7 @@ def maximum(request, order, game):
 
 def requirements(request, order, scale, game):
     products, raw = {}, {}
-    for item, demand, residual, _ in balances(request, order, scale, game):
+    for item, demand, residual, _, inputs, _, reused in balances(request, order, scale, game):
         if item in game.raw:
             limit = request["raw_limits"][item]
             raw[item] = dict(required=demand, limit=limit, deficit=max(Fraction(0), demand - limit))
@@ -161,14 +195,16 @@ def requirements(request, order, scale, game):
         expanded = units_needed(operating, per_machine, request["headroom"])
         cap = request["machine_caps"].get(item)
         products[item] = dict(
-            required=demand, installed=request["installed"].get(item, Fraction(0)),
+            required=demand, installed=installed(request, item),
             committed=request["committed"].get(item, Fraction(0)), surplus=available, surplus_used=used,
             operating=operating, machine=request["machines"][recipe.category],
             per_machine=per_machine, required_machines=count, planned_capacity=planned,
             utilization=operating / planned if count else Fraction(0),
             excess_capacity=planned - operating, reserved_machines=expanded - count,
             machine_cap=cap, machine_deficit=max(0, count - cap) if cap is not None else 0,
-            inputs={k: made * ratio for k, ratio in input_ratios(recipe).items()})
+            inputs=inputs)
+        if reused is not None:
+            products[item]["reused_inputs"] = reused
         if item in request["directed"]:
             products[item].update(directed=directed, excess_output=excess)
         if request["existing_supply"]:
@@ -184,8 +220,9 @@ def data_source(game):
             f"{limits} Fuel and power estimates use built-in values.")
 
 
-def plan(data, game=BUILT_IN, *, directed=None):
+def plan(data, game=BUILT_IN, *, directed=None, reuse=None):
     request, order = validate(data, game)
+    request["reuse"] = reuse or {}
     request["directed"] = directed or {}
     if directed:
         order = production_order(request["targets"].keys() | directed.keys(), game.recipes, game.raw)

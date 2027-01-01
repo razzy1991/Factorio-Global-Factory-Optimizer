@@ -303,6 +303,7 @@ need, with layouts, sites and explicit gaps. [Design, limits and handoff](../../
 ```ts
 type EngineRequest = {
   management?: Management,
+  blueprints?: BlueprintPlacement[],
   map: object, options?: object, // as in /api/plan. fixed and ore use engine district IDs
   production_request: {
     targets: Record<string,Rate>,
@@ -318,6 +319,7 @@ type EngineRequest = {
 type Readiness = "construction-ready"|"blueprint-backed"|"schematic"
 type EnginePlan = Plan & {                  // every /api/plan field, same shapes
   engine:"gfoe-engine/0.1",
+  blueprints?: BlueprintReport[],
   management?: ManagementResult,
   targets:Record<string,{
     basis:"net"|"gross", requested:Exact, net:Exact|null, gross:Exact|null,
@@ -348,6 +350,90 @@ type EnginePlan = Plan & {                  // every /api/plan field, same shape
     unit:"items/min"|"kW"|"belts", detail:string}[]
 }
 ```
+
+### Blueprint production integration v0.1
+
+Pass the planner save's `blueprints` array alongside `map` and `production_request`.
+Use the current placements on every request, including after moving, copying or
+deleting an instance. Omit their rectangles from `options.reserved`. The engine
+reserves each footprint for this plan, including unresolved copies. Separate
+reservations and managed holds still apply. Overlapping placements receive zero
+capacity. A conflicting fixed district can still reject the plan.
+
+```ts
+type BlueprintPlacement = Rect & {
+  id:string,                    // unique blueprint-1, blueprint-2, ...
+  blueprint:string, ref:string, // library design and exact original, 64 lowercase hex digits each
+  orientation:0|90|180|270,     // clockwise, width and height already turned
+  name?:string, estimated?:boolean,
+  annotation?:string            // explicitly selected saved revision key, same copy and game data
+}
+type BlueprintPort = {
+  instance:string,              // placement id, not the library design
+  position:[number,number],     // world tile edge, including half tiles
+  normal:[number,number],       // outward, also for inputs
+  kind:"in"|"out", medium:"belt", items:string[]|null,
+  capacity_per_min:Exact|null,  // nominal shared belt capacity
+  status:"candidate"|"verified"
+}
+type BlueprintReport = BlueprintPlacement & {
+  installed:Exact, operating:Exact, inputs:Record<string,Exact>, operating_inputs:Record<string,Exact>,
+  product?:string, theoretical?:Exact, rate_basis?:"theoretical"|"logistics-limited",
+  readiness?:"ready"|"partial"|"unsupported"|"manual_annotation",
+  machines:object[], diagnostics:object[], assumptions:string[], blockers:string[], ports:BlueprintPort[]
+}
+```
+
+The server resolves the local library copy and runs [Blueprint Intelligence](intelligence/README.md#blueprint-annotations)
+against the selected game data. Save recipes and port assignments with the existing
+annotation CLI or Python API. A key selects one revision per placement. Omitting
+it uses the original settings alone. A missing, mismatched or stale revision
+blocks reuse. Names are display text. Invalid request shapes and repeated instance
+IDs return HTTP 400. A well-formed but unsupported placement has `installed:"0"`
+and reasons in `blockers`. Its analysis may still show individual machine rates.
+
+The supported contracts are ready, single-recipe electric iron or copper columns
+and advanced circuit assemblers with compatible belt materials, continuous
+operation and verified whole-tile geometry. Advanced circuits require a declared
+plastic-bar limit. The snapshot supplies module effects, slots, productivity and
+protected yields. Built-in tables support plain machines. Unknown effects, quality
+changes, beacons, unsupported fuel or fluid requirements and conditional machines
+block reuse. Power, inserter throughput, belt lanes and delivery remain assumptions.
+
+**Routing.** Read `plan.blueprints[].ports` for connected production belt mouths
+with medium or high confidence. Use only unblocked instances with known items.
+Only an explicit port annotation gives `verified`. A recipe annotation can name
+the material while the port remains a candidate. Treat candidates as suggestions
+for confirmation. The outward normal points toward the adjacent belt tile. The
+external tile center is `position + normal / 2`. For an input the belt travels
+against the normal. Coordinates already include floor tiles, rotation and translation.
+Verification describes the annotation, with no delivery guarantee.
+
+**Accounting.** `theoretical` is the full machine rate. `installed` uses the
+analyzer's belt ceiling when established, otherwise the theoretical rate.
+`inputs` covers that installed rate. `operating` and `operating_inputs` show the
+requested plan's allocation, including on HTTP 422. See `production.achievable`
+for reduced totals. `machines` uses the analyzer's grouped machine records.
+Explicit district work and finished supply come first, then declared idle
+capacity and placements in lexical instance ID order. Only remaining work
+needs new machines. Declare independent capacity only in `production_request.installed`.
+The solver adds recognized placements to `production.required.products[item].installed`
+and reports the idle input split in `reused_inputs`. The existing district totals
+in `requirements` count proposed construction. The response omits `blueprints`
+when the request omits it.
+
+**Example.** At 150 iron plates/min, each annotated two-furnace column contributes
+75/min. The synthetic endpoint test uses default stone furnaces for new work.
+
+| Copies | Reused plates/min | New plates/min | New stone furnaces | New districts | Iron ore/min |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | 150 | 8 | 1 | 150 |
+| 1 | 75 | 75 | 4 | 1 | 150 |
+| 2 | 150 | 0 | 0 | 0 | 150 |
+
+Replay with `python -B -m unittest experimental.gfoe.test_placed`.
+
+### Engine accounting
 
 **Targets.** A net target is what remains after the plan feeds itself, so 1,800 net
 iron plates beside 900 circuits means 2,700 gross. A gross target is the total,

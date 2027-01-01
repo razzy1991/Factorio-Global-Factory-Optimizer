@@ -1,5 +1,8 @@
 # Blueprint Catalog Importer v0.1
 
+For local annotations and explicit production layout selection, see
+[Blueprint annotations](intelligence/README.md#blueprint-annotations).
+
 [Run GFOE](../gui/README.md#run) and open **Blueprint Library** in the workspace header.
 The panel uses the local backend even in demo mode. Choose **Import files** for
 one or more UTF-8 exchange strings or decoded JSON documents. **Paste string**

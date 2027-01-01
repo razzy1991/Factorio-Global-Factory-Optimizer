@@ -142,8 +142,107 @@ Categories for the whole library were compared with book names only in bulk, not
 2. Store results apart from the entry, keyed by blueprint ID, `schema`, `prototypes.sha256` and the annotations. Labels differ between copies of one ID and can raise a low confidence, so add `ref` if that matters.
 3. Show `candidates` as unconfirmed, and `rate` as installed capacity.
 
-**Smallest next milestone:** save annotations (furnace recipe and port materials) for one catalog entry, and let the planner match a `ready` proposal as a `blueprint-backed` layout behind an opt-in. Start with one electric smelting column and one advanced circuit module, and import both in Factorio before offering more.
+## Blueprint annotations
+
+Use the Python API or CLI from the repository root. The CLI reads the same private
+SQLite library as the importer. Put `--library PATH` and `--game-data SNAPSHOT`
+before the subcommand to override the default library and built-in game tables.
+Use the same game data for inspection, saving and planning.
 
 ```powershell
-python -B -m unittest experimental.gfoe.test_intelligence
+python -B -m experimental.gfoe.annotations list
+python -B -m experimental.gfoe.annotations inspect $id
+python -B -m experimental.gfoe.annotations save $id notes.json
+python -B -m experimental.gfoe.annotations plan request.json $key
+```
+
+Set `$id` to the library entry's ID. Use `--ref REF` on inspect and save to choose
+a specific original when there are duplicates. The default is the first copy.
+Copy the returned `key` into `$key`. Pass a second key to include both designs.
+The request file is the ordinary engine request with `map`, `production_request`
+and optional `options`. The command prints the usual plan JSON.
+
+The `annotations` table keeps each revision's notes and analysis apart from the
+original. The key hashes the blueprint ID, source ref, analysis schema, prototype
+hash and canonical JSON notes. Built-in tables use a digest of their values.
+Saving the same revision again returns the same key. A new revision leaves older
+keys available. The planner rejects a stale key and reruns analysis against the
+plan's game data. Saving alone never selects a design.
+
+For a two-furnace electric iron column, save these notes and request 75 plates/min.
+
+```json
+{"recipes":{"electric-furnace":"iron-plate"}}
+```
+
+```json
+{"targets":{"iron-plate":75},"machines":{"smelting":"electric-furnace"}}
+```
+
+For the six-assembler advanced circuit module in [the synthetic tests](../test_annotations.py),
+use the following notes. For another design, read the exact positions and directions
+from `interfaces.candidates` and check the materials against the actual belts.
+
+```json
+{"ports":[
+  {"kind":"in","position":[15,0.5],"items":["copper-cable"]},
+  {"kind":"in","position":[15,1.5],"items":["electronic-circuit","plastic-bar"]},
+  {"kind":"in","position":[15,13.5],"items":["electronic-circuit","plastic-bar"]},
+  {"kind":"in","position":[15,14.5],"items":["copper-cable"]}
+]}
+```
+
+```json
+{"targets":{"advanced-circuit":45},"raw_limits":{"plastic-bar":90}}
+```
+
+The selected circuit module enables its recipe for that plan. Plastic bars are
+an external supply in items/min. Declare the limit explicitly. Copper cable and
+electronic circuits can be supplied by other districts or `existing_supply`.
+The planner uses its ordinary machine, recipe and belt rates. A snapshot must
+contain a supported advanced circuit recipe to use this module.
+
+```python
+from experimental.gfoe.annotations import save
+from experimental.gfoe.blueprints import BlueprintCatalog
+from experimental.gfoe.engine import engine_plan
+
+library = BlueprintCatalog()
+key, analysis = save(library, blueprint_id, notes)
+plan = engine_plan(request, library=library, annotations=[key])
+```
+
+Select at most one electric iron or copper column and one advanced circuit module.
+This adapter accepts ready, single-recipe, plain-machine belt layouts with verified
+whole-tile importer geometry and quarter turns. It uses the imported footprint,
+including floor tiles, and offsets the ports from the proposal origin. The preview
+shows entities and empty growth reserves. The original export stays intact.
+
+One whole module must fit the district's recipe, machine selection, inputs, output,
+capacity, machine cap and preview budget. A mismatch leaves the ordinary estimate
+and a reason in `gaps.missing_layouts`. A belt-limited module below its nominal
+machine rate also falls back. The adapter supports new automatic plans, including
+fixed sites and `options.reserved`. Hand placement and managed edits are outside
+this path. Matches use the existing `blueprint-backed` status for player review.
+
+### Factorio check for Harry
+
+Import the two original exchange strings separately in a disposable world.
+Power every machine, supply the designated belts and keep the exits clear.
+
+- **electric-iron** has two electric furnaces. Feed iron ore from the left on
+  the top belt. Check both furnaces smelt iron and the bottom belt carries
+  plates to the right. Compare steady output with 75 plates/min.
+- **advanced-circuit** has six assembling machine 2s. Feed the outer two
+  belts from the right with copper cable and the inner two with electronic
+  circuits and plastic bars on separate lanes. Check all six recipes, the
+  long-handed inserters and the central output to the left. Compare steady
+  output with 45/min and input use with 180 cable, 90 circuits and 90 plastic/min.
+
+Check both footprints, port positions and directions against the previews. Record
+starvation, blocked output or placement conflicts. These rates are modeled
+ceilings. Factorio verification is pending.
+
+```powershell
+python -B -m unittest experimental.gfoe.test_intelligence experimental.gfoe.test_annotations
 ```

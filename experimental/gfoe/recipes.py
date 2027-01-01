@@ -54,6 +54,11 @@ class Catalog:
     speeds: dict                # category -> machine -> crafting speed
     belts: dict                 # belt -> items/min
     source: Source
+    advanced: Recipe | None = None  # Optional snapshot recipe for the opt-in module only.
+
+    @property
+    def raw(self):
+        return RAW | {"plastic-bar"} if "advanced-circuit" in self.recipes else RAW
 
     @property
     def belt(self):
@@ -69,7 +74,7 @@ def machine_config(category, name, speeds=SPEEDS):
     return MachineConfig(name, speeds[category][name])
 
 
-def production_order(targets, recipes=RECIPES):
+def production_order(targets, recipes=RECIPES, raw=RAW):
     """Visit each product before *all* its ingredients, including shared ones."""
     path, finished = [], {}
 
@@ -78,7 +83,7 @@ def production_order(targets, recipes=RECIPES):
             return
         if item in path:
             raise ValueError("Recipe cycle: " + " -> ".join(path[path.index(item):] + [item]))
-        if item not in RAW:
+        if item not in raw:
             if item not in recipes:
                 raise ValueError(f"Unsupported recipe: {item}. Only listed solids are supported "
                                  "(no fluid or multi-output recipes).")

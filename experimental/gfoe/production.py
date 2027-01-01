@@ -7,7 +7,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from .rates import input_ratios, output_per_min, units_needed
-from .recipes import BUILT_IN, RAW, machine_config, production_order
+from .recipes import BUILT_IN, machine_config, production_order
 
 
 def rate(value, field):
@@ -34,9 +34,9 @@ def validate(data, game):
             raise ValueError(f"{field} must be an object")
     for field in ("targets", "installed", "committed", "raw_limits", "existing_supply"):
         request[field] = {item: rate(value, f"{field}.{item}") for item, value in request[field].items()}
-    if not request["targets"] or RAW.intersection(request["targets"]):
+    if not request["targets"] or game.raw.intersection(request["targets"]):
         raise ValueError("Provide at least one manufactured target and no raw targets")
-    order = production_order(request["targets"], game.recipes)
+    order = production_order(request["targets"], game.recipes, game.raw)
     for field in ("installed", "committed", "machine_caps", "existing_supply"):
         unknown = request[field].keys() - game.recipes.keys()
         if unknown:
@@ -48,15 +48,15 @@ def validate(data, game):
         if type(cap) is not int or cap < 0:
             raise ValueError(f"Expected nonnegative integer machine cap for {item}")
     limits = request["raw_limits"].keys()
-    if not RAW.intersection(order) <= limits <= RAW:
-        raise ValueError(f"raw_limits must cover {sorted(RAW.intersection(order))} "
-                         f"and may only contain {sorted(RAW)}")
+    if not game.raw.intersection(order) <= limits <= game.raw:
+        raise ValueError(f"raw_limits must cover {sorted(game.raw.intersection(order))} "
+                         f"and may only contain {sorted(game.raw)}")
     machines = request["machines"]
     for category, name in machines.items():
         if not isinstance(name, str) or name not in game.speeds.get(category, {}):
             raise ValueError(f"Invalid machine for {category}: {name}")
     for item in order:
-        if item not in RAW and game.recipes[item].category not in machines:
+        if item not in game.raw and game.recipes[item].category not in machines:
             raise ValueError(f"Missing machine for {game.recipes[item].category}")
     return request, order
 
@@ -88,7 +88,7 @@ def balances(request, order, scale, game):
         residual = demand[item] - floor * scale
         change = slope[item] - floor
         yield item, demand[item], residual, change
-        if item in RAW:
+        if item in game.raw:
             continue
         made = residual - supplied(request, item)
         active = made > 0 or (made == 0 and change > 0)
@@ -108,7 +108,7 @@ def maximum(request, order, game):
         step = 1 - scale
         limiting = []
         for item, demand, residual, change in balances(request, order, scale, game):
-            if item in RAW:
+            if item in game.raw:
                 remaining = request["raw_limits"][item] - demand
                 slope = change
             else:
@@ -142,7 +142,7 @@ def maximum(request, order, game):
 def requirements(request, order, scale, game):
     products, raw = {}, {}
     for item, demand, residual, _ in balances(request, order, scale, game):
-        if item in RAW:
+        if item in game.raw:
             limit = request["raw_limits"][item]
             raw[item] = dict(required=demand, limit=limit, deficit=max(Fraction(0), demand - limit))
             continue
@@ -188,14 +188,14 @@ def plan(data, game=BUILT_IN, *, directed=None):
     request, order = validate(data, game)
     request["directed"] = directed or {}
     if directed:
-        order = production_order(request["targets"].keys() | directed.keys(), game.recipes)
+        order = production_order(request["targets"].keys() | directed.keys(), game.recipes, game.raw)
     fraction, limiting = maximum(request, order, game)
     targets = {item: dict(requested=value, achieved=value * fraction, deficit=value * (1 - fraction))
                for item, value in request["targets"].items()}
     result = dict(
         version="gfoe-production-plan/0.1", rates="nominal items/min", feasible=fraction == 1,
         uniform_fraction=fraction, targets=targets, headroom=request["headroom"],
-        limiting_constraints=[dict(item=item, kind="raw_limit" if item in RAW else "machine_cap")
+        limiting_constraints=[dict(item=item, kind="raw_limit" if item in game.raw else "machine_cap")
                               for item in limiting],
         assumptions=[
             data_source(game),

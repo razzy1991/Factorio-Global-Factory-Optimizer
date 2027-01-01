@@ -20,3 +20,24 @@ Connected mode reads `GET /api/catalog` and posts to `/api/engine/plan`. The ins
 For 0.1 the map digest still has to match. After consent, restore compatible goals as net, machines, limits, capacities, growth, cliff preference and destinations. The old numbered IDs cannot safely identify repeated engine districts. Show the affected positions, locks and source choices before generating new sites. Cancel keeps the current plan. No file is written during migration.
 
 On edits and 0.2 reopening, all placed districts go in `options.fixed`. Replan holds manual and locked sites, rechecks their identities and locked dimensions and lets automatic sites move. A rejected held site can be explicitly released by ID before trying again. Explicit repositioning releases one site. Each request resends the manual `options.ore` anchors. Only accepted responses replace the plan.
+
+## Hand-drawn belts
+
+**Saves.** A plan with hand-drawn belts is saved as `gfoe-planner/0.5`, which adds `manual_belts`. Without any, the format is unchanged, and 0.1 to 0.4 still open as before. Proposed routes are never saved.
+
+```ts
+type ManualBelt = {
+  id: string,                              // unique belt-1, belt-2, ...
+  owner: "player",
+  tier: "Basic"|"Fast"|"Express",
+  path: {x:int, y:int, direction:0|4|8|12, type?:"input"|"output"}[], // top-left tiles in order of flow
+  from: null|{site:string, kind:"out", item:string|null},             // the port each end last touched
+  to: null|{site:string, kind:"in", item:string|null}
+}
+```
+
+**Plan requests.** Straight runs go to the planner as `options.reserved` rectangles. The engine needs no change.
+
+**Blueprint ports.** The GUI reads `plan.blueprints[]` as specified in [PR #49](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/49). It uses only belt ports that are `verified` and have known items, on unblocked instances whose `blueprint` and `ref` match the placement. Ports follow a blueprint that was moved or turned since the plan.
+
+**Still missing, after #49 is merged.** The GUI must send the save's `blueprints` with the plan request, leave those rectangles out of `options.reserved`, and let the player pick an `annotation`. That makes placed blueprints count toward production, which the GUI currently says they never do, so it is a separate step.

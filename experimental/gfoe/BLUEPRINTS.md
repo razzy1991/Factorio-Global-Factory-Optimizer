@@ -2,6 +2,7 @@
 
 For local annotations and explicit production layout selection, see
 [Blueprint annotations](intelligence/README.md#blueprint-annotations).
+For hand-placed instances see [Blueprint production integration](API.md#blueprint-production-integration-v01).
 
 [Run GFOE](../gui/README.md#run) and open **Blueprint Library** in the workspace header.
 The panel uses the local backend even in demo mode. Choose **Import files** for
@@ -101,7 +102,7 @@ zoom with the wheel, and use **Fit** to recenter.
 
 These envelopes do not check collision masks, placement rules, wiring,
 connections, throughput or operation. The original holds configuration for
-subsequent inspection. No planner consumes the imported library.
+subsequent inspection. The engine resolves explicitly supplied placements against this library.
 
 ## Verification
 

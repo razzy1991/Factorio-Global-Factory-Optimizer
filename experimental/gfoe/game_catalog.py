@@ -137,7 +137,13 @@ def from_snapshot(path, data, digest):
             advanced = read_recipe("advanced-circuit", data["recipes"]["advanced-circuit"], machines)
         except CatalogError:
             pass  # An unsupported optional recipe must not prevent ordinary planning.
-    return Catalog(recipes, speeds, belts, Source("snapshot", data["game_version"], digest), advanced)
+    effects = dict(game_version=data["game_version"], technologies={},
+                   recipes={k: data["recipes"][k] for k in recipes},
+                   entities={m: data["entities"][m] for group in speeds.values() for m in group},
+                   items={k: v for k, v in data["items"].items() if "module_effects" in v})
+    if advanced:
+        effects["recipes"]["advanced-circuit"] = data["recipes"]["advanced-circuit"]
+    return Catalog(recipes, speeds, belts, Source("snapshot", data["game_version"], digest), advanced, effects)
 
 
 def compare(catalog, base=BUILT_IN):

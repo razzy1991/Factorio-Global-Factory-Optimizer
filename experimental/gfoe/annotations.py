@@ -24,6 +24,16 @@ def prototypes(game):
     if advanced:
         game = replace(game, recipes={**game.recipes, ADVANCED: advanced})
     data = Prototypes.from_catalog(game)
+    if game.effects:
+        # The solver owns recipe quantities and speeds. Retain the snapshot's
+        # module slots, productivity limits and protected yields for installed work.
+        effects = Prototypes.from_snapshot(game.effects, game.source.sha256)
+        data.modules.update(effects.modules)
+        for name, spec in effects.machines.items():
+            data.machines[name] = replace(spec, speed=data.machines[name].speed)
+        for name, spec in effects.recipes.items():
+            data.recipes[name] = replace(spec, seconds=data.recipes[name].seconds,
+                                         ingredients=data.recipes[name].ingredients)
     if not advanced:
         del data.recipes[ADVANCED]  # The gallery's preview recipe cannot stand in for a snapshot.
     if not data.source["sha256"]:
@@ -84,7 +94,7 @@ def save(library, blueprint_id, annotations, game=BUILT_IN, ref=None):
     return key, result
 
 
-def check_proposal(item, result, game):
+def check_proposal(item, result, game, *, placed=False):
     fit = result["compatibility"]
     if fit["readiness"] != "ready":
         raise ValueError("Blueprint is not ready: " + " ".join(fit["blockers"]))
@@ -101,7 +111,7 @@ def check_proposal(item, result, game):
     if (item["confidence"] != "verified" or not all(float(n).is_integer()
             for n in (item["width"], item["height"])) or proposal["orientations"] != [0, 90]):
         raise ValueError("Expected verified whole-tile geometry with quarter turns")
-    if any(m["modules"] or m["beacons"] or m["operation"] != "continuous"
+    if any((m["modules"] and not placed) or m["beacons"] or m["operation"] != "continuous"
            for m in result["production"]["machines"]):
         raise ValueError("Only plain, continuously rated machines are supported")
     ports = proposal["ports"]
@@ -114,31 +124,41 @@ def check_proposal(item, result, game):
     return proposal
 
 
+def load_revision(db, key, data):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone():
+        raise ValueError("No saved blueprint annotations")
+    row = db.execute("SELECT id, ref, schema, prototypes, notes FROM annotations WHERE key=?",
+                     (key,)).fetchone()
+    if not row:
+        raise ValueError("Unknown annotation key")
+    blueprint_id, ref, schema, source, notes = row
+    if schema != SCHEMA or source != data.source["sha256"]:
+        raise ValueError("Annotations use different analysis or game data. Save again for this plan.")
+    return blueprint_id, ref, json.loads(notes)
+
+
+def enable_recipe(game, product):
+    if product != ADVANCED:
+        return game
+    recipe = PREVIEW_RECIPES[ADVANCED] if game.source.kind == "built-in" else game.advanced
+    if not recipe or recipe.ingredients.keys() != PREVIEW_RECIPES[ADVANCED].ingredients.keys():
+        raise ValueError("This game lacks a supported advanced-circuit recipe")
+    return replace(game, recipes={**game.recipes, ADVANCED: recipe})
+
+
 def select(library, keys, game):
     """Reanalyze against the plan, never install a cached rate or caller-supplied proposal."""
     data, choices = prototypes(game), {}
     with closing(library.connect()) as db:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='annotations'").fetchone():
-            raise ValueError("No saved blueprint annotations")
         for key in keys:
-            row = db.execute("SELECT id, ref, schema, prototypes, notes FROM annotations WHERE key=?",
-                             (key,)).fetchone()
-            if not row:
-                raise ValueError("Unknown annotation key")
-            blueprint_id, ref, schema, source, notes = row
-            if schema != SCHEMA or source != data.source["sha256"]:
-                raise ValueError("Annotations use different analysis or game data. Save again for this plan.")
+            blueprint_id, ref, notes = load_revision(db, key, data)
             item = library.get(blueprint_id, ref)
-            result = analyze(from_importer(item), data, json.loads(notes))
+            result = analyze(from_importer(item), data, notes)
             proposal = check_proposal(item, result, data)
             product = proposal["product"]
             if product in choices or (product in PLATES and PLATES.intersection(choices)):
                 raise ValueError("Select at most one electric column and one advanced-circuit module")
-            if product == ADVANCED:
-                recipe = PREVIEW_RECIPES[ADVANCED] if game.source.kind == "built-in" else game.advanced
-                if not recipe or recipe.ingredients.keys() != PREVIEW_RECIPES[ADVANCED].ingredients.keys():
-                    raise ValueError("This game lacks a supported advanced-circuit recipe")
-                game = replace(game, recipes={**game.recipes, ADVANCED: recipe})
+            game = enable_recipe(game, product)
             choices[product] = (item, proposal)
     return game, choices
 

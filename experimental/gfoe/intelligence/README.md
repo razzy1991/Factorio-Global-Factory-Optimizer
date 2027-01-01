@@ -222,8 +222,10 @@ One whole module must fit the district's recipe, machine selection, inputs, outp
 capacity, machine cap and preview budget. A mismatch leaves the ordinary estimate
 and a reason in `gaps.missing_layouts`. A belt-limited module below its nominal
 machine rate also falls back. The adapter supports new automatic plans, including
-fixed sites and `options.reserved`. Hand placement and managed edits are outside
-this path. Matches use the existing `blueprint-backed` status for player review.
+fixed sites and `options.reserved`. Matches use the existing `blueprint-backed`
+status for player review. For installed copies, including managed plans, use the
+[placement contract](../API.md#blueprint-production-integration-v01) with a saved
+revision key on each instance. This path also accepts supported snapshot modules.
 
 ### Factorio check for Harry
 

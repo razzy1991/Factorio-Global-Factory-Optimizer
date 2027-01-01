@@ -15,7 +15,6 @@ from .layouts import LAYOUTS, READINESS, apply_layouts, companions
 from .planning import (MAX_MACHINES, check_machines, check_marks, internal_checks, preferences,
                        production_request, resite, site_warnings, sited)
 from .preview_map import normalize
-from .rates import input_ratios
 from .recipes import BUILT_IN, RAW, production_order
 
 ENGINE = "gfoe-engine/0.1"
@@ -55,9 +54,10 @@ def read_request(data, game):
     return request, basis, targets, unsupported
 
 
-def net_targets(request, game, directed):
+def net_targets(request, game, directed, reuse):
     """Net rates whose total requirement matches each gross target. Consumers come first."""
     gross, net, demand = request["targets"], {}, defaultdict(Fraction)
+    request = dict(request, reuse=reuse)
     supply = {k: production.rate(v, f"existing_supply.{k}") for k, v in request.get("existing_supply", {}).items()}
     for item in production_order(gross.keys() | directed.keys(), game.recipes, game.raw):
         if item in game.raw:
@@ -65,13 +65,15 @@ def net_targets(request, game, directed):
         if item in gross:
             net[item] = max(Fraction(0), gross[item] - demand[item])
             demand[item] += net[item]
-        made = max(directed.get(item, Fraction(0)), demand[item] - supply.get(item, 0))
-        for ingredient, ratio in input_ratios(game.recipes[item]).items():
-            demand[ingredient] += made * ratio
+        floor = directed.get(item, Fraction(0))
+        remaining = max(0, demand[item] - floor - supply.get(item, 0))
+        inputs, _, _, _ = production.consumption(request, item, game.recipes[item], floor, remaining)
+        for ingredient, amount in inputs.items():
+            demand[ingredient] += amount
     return net
 
 
-def solve(request, game, directed):
+def solve(request, game, directed, reuse):
     """Run the production planner. An undeclared ore limit is set to the requirement, so it never binds."""
     needed = game.raw.intersection(production_order(request["targets"].keys() | directed.keys(), game.recipes, game.raw))
     require("plastic-bar" not in needed or "plastic-bar" in request["raw_limits"],
@@ -79,10 +81,22 @@ def solve(request, game, directed):
     undeclared = needed - request["raw_limits"].keys()
     if undeclared:
         trial = production.plan(dict(request, raw_limits={**request["raw_limits"], **dict.fromkeys(undeclared, 0)}),
-                                game, directed=directed)
+                                game, directed=directed, reuse=reuse)
         limits = {item: trial["required"]["raw"][item]["required"] for item in undeclared}
         request = dict(request, raw_limits={**request["raw_limits"], **limits})
-    return production.plan(request, game, directed=directed), undeclared
+    return production.plan(request, game, directed=directed, reuse=reuse), undeclared
+
+
+def district_inputs(raw, rows):
+    """The district adapter normally splits inputs pro rata. Keep the exact
+    split when installed machines use different ratios from new construction."""
+    for step in raw["steps"]:
+        row = rows[step["id"]]
+        if "reused_inputs" in row:
+            step["inputs"] = {k: v - row["reused_inputs"][k] for k, v in row["inputs"].items()}
+    for item, reused in raw["reused"].items():
+        if "reused_inputs" in rows[item]:
+            reused["inputs"] = {k: str(v) for k, v in rows[item]["reused_inputs"].items()}
 
 
 def describe_instances(districts, placements, rows, game, choices=None):
@@ -179,8 +193,8 @@ def unmodeled(result, instances, districts):
 
 def engine_plan(data, game=BUILT_IN, *, library=None, annotations=()):
     require(isinstance(data, dict) and {"map", "production_request"} <= data.keys()
-            <= {"map", "production_request", "options", "management"},
-            "Expected map, production_request and optional options or management")
+            <= {"map", "production_request", "options", "management", "blueprints"},
+            "Expected map, production_request and optional options, management or blueprints")
     choices = {}
     if annotations:
         from .annotations import select
@@ -189,10 +203,21 @@ def engine_plan(data, game=BUILT_IN, *, library=None, annotations=()):
         require("management" not in data, "Blueprint selections require a new automatic plan")
         game, choices = select(library, annotations, game)
     options = preferences(data.get("options", {}))
+    world = normalize(data["map"])
+    reuse = {}
+    if "blueprints" in data:
+        from . import placed
+        placement_options = options
+        if "management" in data:
+            edit = data["management"]
+            require(isinstance(edit, dict) and isinstance(edit.get("state", {}), dict), "Invalid management state")
+            saved = preferences(edit.get("state", {}).get("options", {}))
+            placement_options = {**saved, **options, "reserved": [
+                *saved.get("reserved", []), *options.get("reserved", [])]}
+        game, reports, reuse = placed.resolve(data["blueprints"], world, placement_options, game, library)
     request, basis, asked, unsupported = read_request(data["production_request"], game)
     options = dict(options, destinations={k: v for k, v in options.get("destinations", {}).items()
                                           if k not in unsupported})
-    world = normalize(data["map"])
     plan = dict(version="0.1", engine=ENGINE, status="infeasible", targets={}, requirements=dict(products={}, raw={}),
                 instances=[], gaps=dict(shortfalls=[], missing_layouts=[], unplaced=[], unsupported=[
                     dict(item=k, requested=str(asked[k]), reason=v) for k, v in unsupported.items()]),
@@ -207,16 +232,22 @@ def engine_plan(data, game=BUILT_IN, *, library=None, annotations=()):
         management = Management(data["management"], options, game, MAX_DISTRICTS)
         options = management.options
     directed = management.directed() if management else {}
+    if "blueprints" in data:
+        plan["blueprints"] = reports
     if not request["targets"]:
         return plan
     if basis == "gross":
-        request["targets"] = net_targets(request, game, directed)
-    result, undeclared = solve(request, game, directed)
+        request["targets"] = net_targets(request, game, directed, reuse)
+    result, undeclared = solve(request, game, directed, reuse)
     check_machines(result)
     check_marks(options, result["targets"], world["bounds"])
     rows = result["required"]["products"]
+    if reuse:
+        placed.allocate(reports, rows)
     with internal_checks():
         raw = adapt(result, game)
+        if reuse:
+            district_inputs(raw, rows)
         policy = Policy(belt=game.belt, growth=raw["growth"],
                         placement={k: "central" for k in game.recipes["advanced-circuit"].ingredients
                                    if k in game.recipes} if "advanced-circuit" in choices else {})

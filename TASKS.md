@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Saved annotation revisions | Codex | Review | codex/annotation-revisions | experimental/gfoe/ | From `9d9e176`, code `91d7216`. Harry reviews [draft #52](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/52). [Route for the GUI picker](experimental/gfoe/API.md#blueprint-library-v01). |
+| Saved annotation revisions | Codex | Working | codex/annotation-revisions | experimental/gfoe/ and experimental/gui/ | From `9d9e176`. Add the revision picker and test it in [draft #52](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/52). |
 
 ### Graphical Preview 0.1 backend coordination
 

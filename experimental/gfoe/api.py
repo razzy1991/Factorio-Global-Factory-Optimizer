@@ -109,7 +109,7 @@ def dispatch(method, path, body, game=BUILT_IN, library=None):
                       object_pairs_hook=production.unique_fields)
     if path == "/api/map":
         return 200, normalize(data)
-    result = planners[path](data, game)
+    result = engine_plan(data, game, library=library) if path == "/api/engine/plan" else integrated_plan(data, game)
     if result["status"] == "infeasible":
         result.update(error("infeasible", "Production cannot meet all requested targets." if result["production"]
                             else "None of the requested products are supported."))

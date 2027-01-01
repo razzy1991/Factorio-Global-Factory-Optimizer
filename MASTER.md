@@ -10,9 +10,19 @@
 
 **Verified.** 258 GUI tests, 31 of them new. A new Chrome check with the live engine on synthetic data covers all ten acceptance cases. The existing diagnostics, belt, placement, library and management checks still pass. The port reader also accepted real reports from #49 at `0e8f3f3` in all four orientations.
 
-**Not verified.** The browser check adds its blueprint port report itself, because `main` has none. **Hand-drawn belts cannot connect to blueprints in normal use until #49 is merged and the GUI sends `blueprints`.** No private maps or blueprints, touch input, sustained delivery or in-game check. Python tests were left to CI, as no Python changed.
+**Not verified.** The browser check adds its blueprint port report itself, because `main` has none. **Hand-drawn belts cannot connect to blueprints in normal use until the GUI sends `blueprints`.** #49 has merged, with `main` merged in at `7ff6bd1`. No private maps or blueprints, touch input, sustained delivery or in-game check. Python tests were left to CI, as no Python changed.
 
 Next: Harry's review.
+
+## Previous checkpoint · Blueprint Production Integration v0.1
+
+[Merged PR #49](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/49) from `339c531`. Code checked at `12e8ed5`. [Placement and port contract, example and replay](experimental/gfoe/API.md#blueprint-production-integration-v01).
+
+- Send the planner save's `blueprints` array to `/api/engine/plan`. Keep `options.reserved` for independent reservations. Select a saved annotation key on each instance that needs one. The engine rechecks the local copy and game data. Missing or incompatible entries reserve space with a reason.
+- At 150 iron plates/min, zero, one and two annotated electric columns need eight, four and zero new stone furnaces. Iron ore stays at 150/min. Two productive furnaces in the snapshot test make 72 plates from 60 ore/min. With an ore limit of 90/min the same target reaches 102/min.
+- The response includes world belt positions and normals, material, capacity and annotation status. Candidates need confirmation. The current GUI sends only rectangles. Claude can use the documented contract when wiring the planner and belt tools.
+- Passed 332 Python tests including 10 placement regressions in 64.6 seconds. All eight generated engine fixtures matched the committed bytes. Synthetic endpoint runs took about 10 ms each on the 128² example. Private inputs, Windows launcher, GUI and Factorio were outside this run.
+- Ready electric iron and copper columns and advanced circuit assemblers are supported. Snapshot data enables supported modules. Power, connections and sustained output remain unverified.
 
 ## Previous checkpoint · Factory Diagnostics Overlay v0.1
 

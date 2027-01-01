@@ -1,5 +1,16 @@
 ﻿# GFOE - Current handoff
-## Review · Factory Diagnostics Overlay v0.1
+
+## Review · Blueprint Production Integration v0.1
+
+[Draft PR #49](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/49) from `339c531`. Code checked at `12e8ed5`. [Placement and port contract, example and replay](experimental/gfoe/API.md#blueprint-production-integration-v01).
+
+- Send the planner save's `blueprints` array to `/api/engine/plan`. Keep `options.reserved` for independent reservations. Select a saved annotation key on each instance that needs one. The engine rechecks the local copy and game data. Missing or incompatible entries reserve space with a reason.
+- At 150 iron plates/min, zero, one and two annotated electric columns need eight, four and zero new stone furnaces. Iron ore stays at 150/min. Two productive furnaces in the snapshot test make 72 plates from 60 ore/min. With an ore limit of 90/min the same target reaches 102/min.
+- The response includes world belt positions and normals, material, capacity and annotation status. Candidates need confirmation. The current GUI sends only rectangles. Claude can use the documented contract when wiring the planner and belt tools.
+- Passed 332 Python tests including 10 placement regressions in 64.6 seconds. All eight generated engine fixtures matched the committed bytes. Synthetic endpoint runs took about 10 ms each on the 128² example. Private inputs, Windows launcher, GUI and Factorio were outside this run.
+- Ready electric iron and copper columns and advanced circuit assemblers are supported. Snapshot data enables supported modules. Power, connections and sustained output remain unverified. Stop for Harry’s review.
+
+## Previous checkpoint · Factory Diagnostics Overlay v0.1
 
 [PR #48](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/48) from `9bf403e`. Code checked at `1d247f2`. [Use, screenshots and replay](experimental/gui/README.md#factory-diagnostics-v01).
 

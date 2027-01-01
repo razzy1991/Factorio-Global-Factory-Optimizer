@@ -1,5 +1,6 @@
 import { beltLoad, diagnose } from "./diagnostics.mjs";
 import { el } from "./dom.mjs";
+import { STATUSES } from "./manual-belts.mjs";
 import { formatRate } from "./rational.mjs";
 import { fitBounds, worldToScreen } from "./viewport.mjs";
 
@@ -7,6 +8,8 @@ const tones = {
   "Below target": "#ff7068", Full: "#56e1ac", Excess: "#6ccaff", Unknown: "#b2bac5",
   Saturated: "#ffae52", Partial: "#56e1ac", "Under 50%": "#6ccaff", Bottleneck: "#ff739d",
   "External only": "#b2bac5", Complete: "#56e1ac", Disconnected: "#ff7068", Incomplete: "#ffca57", Connected: "#56e1ac",
+  Illegal: "#c77dff", "Wrong way": "#ff739d", Incompatible: "#ff9dec", "Tier bottleneck": "#ffae52",
+  "Insufficient capacity": "#ffca57", Unverified: "#b2bac5",
   Overlap: "#ff7068", Protected: "#ff9dec", Terrain: "#ffca57", "No site": "#b2bac5", Clear: "#56e1ac",
 };
 const keys = {
@@ -14,12 +17,15 @@ const keys = {
   logistics: ["Saturated", "Partial", "Under 50%", "Bottleneck", "Disconnected"],
   connectivity: ["Complete", "Incomplete", "Disconnected", "External only"],
   placement: ["Overlap", "Protected", "Terrain", "No site"],
+  manual: STATUSES,
 };
 const rate = n => Number.isFinite(n) ? formatRate(n) : "unknown";
-const name = row => row.item ? `${row.item} · ${row.from} → ${row.to}` : row.id;
+const ends = ({ from, to, joins }) => `${from?.name ?? "open"} → ${to?.name ?? joins ?? "open"}`;
+const name = row => row.belt ? `${row.id} · ${row.item ?? "no item"} · ${ends(row)}` : row.item ? `${row.item} · ${row.from} → ${row.to}` : row.id;
 const style = status => `--tone:${tones[status]}`;
 
 function details(row, mode, tier) {
+  if (row.belt) return [...row.issues, ...row.notes];
   if (row.item) return [
     `${tier ?? "unknown"} belt · required ${rate(row.requested)} · connected ${rate(row.connected)} · delivered unknown (/min)`,
     ...(row.shortfalls ?? []).map(s => `${rate(s.rate)}/min unmet · ${s.reason}`),
@@ -42,7 +48,12 @@ function paint(ctx, view, data, mode, focused, showBelts, showSites) {
     ctx.strokeRect(...box);
   };
   ctx.save();
-  if (showSites && mode !== "logistics") {
+  if (mode === "manual") for (const row of data.manual) for (const { x, y } of row.belt.path) {
+    const at = worldToScreen(view, x + .5, y + .5), w = Math.max(5, scale * (row === focused ? 1.3 : 1));
+    ctx.fillStyle = tones[row.status] + "b8";
+    ctx.fillRect(at.x - w / 2, at.y - w / 2, w, w);
+  }
+  if (showSites && !["logistics", "manual"].includes(mode)) {
     for (const node of data.nodes.values()) {
       const status = node[mode];
       if (node.placed && status !== "Clear") outline(node.site, tones[status], node === focused);
@@ -84,10 +95,10 @@ export function setupDiagnostics(canvas, state, select, draw) {
   const mode = () => picker.value;
 
   function locate(row) {
-    const sites = row.item ? [row.from, row.to].map(id => data.nodes.get(id)?.site)
+    const sites = row.belt ? [] : row.item ? [row.from, row.to].map(id => data.nodes.get(id)?.site)
       : [row.ghost ?? data.nodes.get(row.id)?.site];
     const boxes = sites.filter(s => s && (s.status === "placed" || s === row.ghost));
-    for (const route of row.routes ?? []) for (const tile of route.path)
+    for (const route of row.belt ? [row.belt] : row.routes ?? []) for (const tile of route.path)
       boxes.push({ x: tile.x, y: tile.y, width: 1, height: 1 });
     if (boxes.length) {
       const bounds = { min_x: Infinity, min_y: Infinity, max_x: -Infinity, max_y: -Infinity };
@@ -100,7 +111,7 @@ export function setupDiagnostics(canvas, state, select, draw) {
       state.view = fitBounds(bounds, canvas.clientWidth, canvas.clientHeight, 65);
     }
     if (row !== data.rejected) select(row.id ?? null);
-    focused = row;
+    focused = row.belt ? data.manual.find(r => r.id === row.id) : row;
     render();
     draw();
   }
@@ -123,11 +134,14 @@ export function setupDiagnostics(canvas, state, select, draw) {
         },
       }, label + " ", el("b", {}, n ?? "unknown")));
     }
-    metric("On target", "meeting", "production");
-    metric("Below", "below", "production");
-    metric("Disconnected", "disconnected", "connectivity");
-    metric("Bottlenecks", "bottlenecks", "logistics");
-    metric("Conflicts", "conflicts", "placement");
+    if (state.plan) {
+      metric("On target", "meeting", "production");
+      metric("Below", "below", "production");
+      metric("Disconnected", "disconnected", "connectivity");
+      metric("Bottlenecks", "bottlenecks", "logistics");
+      metric("Conflicts", "conflicts", "placement");
+    }
+    if (data.manual.length) metric("Manual belt issues", "manual", "manual");
     findings.replaceChildren(summary);
     if (current === "normal") return;
     const routing = current === "logistics" || current === "connectivity";
@@ -135,13 +149,13 @@ export function setupDiagnostics(canvas, state, select, draw) {
       findings.append(el("p", {}, "Unknown · Generate Belt Routes for this plan and tier."));
       return;
     }
-    const rows = current === "logistics" ? links : current === "placement" ? conflicts : all;
-    const note = routing ? "Internal links only · delivery unverified." : current === "production"
+    const rows = current === "manual" ? data.manual : current === "logistics" ? links : current === "placement" ? conflicts : all;
+    const note = current === "manual" ? "Connection follows tiles and directions. Rates are planned loads, delivery is unverified." : routing ? "Internal links only · delivery unverified." : current === "production"
       ? "Modeled rates before routing · counts cover placed districts." : "Current sites and rejected placement.";
     findings.append(el("div", { className: "key" }, keys[current].map(s => el("span", { style: style(s) }, s))),
       el("p", { className: "dim" }, note));
     if (!rows.length) {
-      findings.append(el("p", {}, current === "placement" ? "No placement conflicts." : "No internal links or districts to show."));
+      findings.append(el("p", {}, current === "manual" ? "No manual belts. Use Draw belts on the map." : current === "placement" ? "No placement conflicts." : "No internal links or districts to show."));
       return;
     }
     const status = r => (r.status ?? r[current]) + (r.placed === false ? " · no site" : "");
@@ -155,21 +169,25 @@ export function setupDiagnostics(canvas, state, select, draw) {
   }
 
   function switchMode() {
-    focused = ["production", "connectivity"].includes(mode()) ? data?.nodes.get(state.selected) : null;
+    focused = mode() === "manual" ? data?.manual.find(r => r.id === state.selected) : ["production", "connectivity"].includes(mode()) ? data?.nodes.get(state.selected) : null;
     if (mode() === "placement") focused = data?.rejected ?? data?.conflicts.find(c => c.id === state.selected) ?? data?.conflicts[0];
     render();
     draw();
   }
   picker.onchange = switchMode;
   return {
-    update(proposal, rejected) {
-      const plan = state.plan;
-      panel.hidden = !plan?.districts || !plan.instances || state.demoMode;
+    update(proposal, rejected, manual) {
+      const plan = state.plan, planned = plan?.districts && plan.instances;
+      panel.hidden = (!planned && !manual.length) || state.demoMode;
       if (panel.hidden) { data = null; return; }
-      if (data && plan === previousPlan && proposal === previousProposal && rejected === data.rejected) return;
+      if (data && plan === previousPlan && proposal === previousProposal && rejected === data.rejected && manual === data.manual) return;
       previousPlan = plan;
       previousProposal = proposal;
-      data = diagnose(plan, proposal, rejected);
+      data = planned ? diagnose(plan, proposal, rejected)
+        : { nodes: new Map(), links: [], conflicts: [], health: {}, groups: {}, routed: false };
+      data.manual = manual;
+      data.groups.manual = manual.filter(r => !["Connected", "Unverified"].includes(r.status));
+      data.health.manual = data.groups.manual.length;
       switchMode();
     },
     production(id) {

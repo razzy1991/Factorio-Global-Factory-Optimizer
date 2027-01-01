@@ -49,11 +49,13 @@ export const turn = (p, quarter = 1) => ({
  * Why a rectangle cannot go here, or null. Mirrors the planner's `obstruction` and the routing grid,
  * but reads the map's rectangles directly, so it can follow the pointer on a large map.
  */
-export function obstruction(map, box, { sites = [], blueprints = [], options = {} } = {}) {
+export function obstruction(map, box, { sites = [], blueprints = [], belts = [], options = {} } = {}) {
   const site = sites.find((s) => s.status === "placed" && overlaps(box, s));
   if (site) return `Overlaps ${site.id} or its access space`;
   const other = blueprints.find((b) => overlaps(box, b));
   if (other) return `Overlaps the blueprint ${other.name}`;
+  const belt = belts.find((b) => b.path.some((t) => inside(box, t.x, t.y)));
+  if (belt) return `Overlaps your ${belt.id}`;
   if (options.reserved?.some((r) => overlaps(box, r))) return "Overlaps reserved land";
   for (const s of map.structures) {
     if (!overlaps(box, padded(s, clearance(s)))) continue;
@@ -79,7 +81,7 @@ export const nextId = (list) => `blueprint-${1 + Math.max(0, ...list.map((b) => 
 export const reservedAreas = (list) => list.map(({ x, y, width, height }) => ({ x, y, width, height }));
 
 const typing = "input:not([type=checkbox]), select, textarea, [contenteditable]";
-const actions = { q: "copy", delete: "delete", escape: "cancel" };
+const actions = { q: "copy", delete: "delete", escape: "cancel", b: "belts", u: "underground" };
 
 /** What a key press asks for on the map, or null. */
 export function shortcut({ key, target, shiftKey, ctrlKey, altKey, metaKey, repeat }, libraryOpen = false) {

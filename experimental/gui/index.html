@@ -48,6 +48,13 @@
           <option value="district">District view</option>
         </select>
         <button type="button" id="focus-plan" hidden>Fit factory</button>
+        <button type="button" id="draw-belts" aria-pressed="false">Draw belts</button>
+        <span id="belt-tool" hidden>
+          <select id="manual-tier" aria-label="Manual belt tier"></select>
+          <button type="button" id="manual-tunnel" aria-pressed="false" title="U">Underground</button>
+          <button type="button" id="manual-flip" title="R">Flip corner</button>
+          <button type="button" id="manual-finish">Finish</button>
+        </span>
       </div>
       <details id="layers" hidden><summary>Layers</summary></details>
       <div id="zoom">
@@ -66,6 +73,7 @@
             <option value="logistics">Logistics throughput</option>
             <option value="connectivity">Connectivity</option>
             <option value="placement">Placement conflicts</option>
+            <option value="manual">Manual belts</option>
           </select>
         </label>
         <div id="findings"></div>

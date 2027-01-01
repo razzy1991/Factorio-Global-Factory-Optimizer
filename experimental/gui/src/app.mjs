@@ -13,6 +13,8 @@ import { renderInspector } from "./inspector.mjs";
 import { formatLayers, LAYERS, parseLayers } from "./layers.mjs";
 import { buildRasters, PALETTE } from "./raster.mjs";
 import { addOperation, addedDistrict, guarded, managementRequest, ownReserved, removalBlock } from "./management.mjs";
+import { analyze, associate, cutOff, beltAreas, beltAt, beltEntities, createGround, extendPath, manualTiers, nextBeltId, reversePath, routingInput, shortenPath,
+  sitePorts, yieldRoutes } from "./manual-belts.mjs";
 import { blueprintAt, footprint, MAX_PLACED, nextId, obstruction, reservedAreas, shortcut, turn, withLayout } from "./placement.mjs";
 import { dropRoutes, invalidateRoutes } from "./route-invalidation.mjs";
 import { itemName } from "./request.mjs";
@@ -46,10 +48,14 @@ const state = {
   decisions: emptyDecisions(), choosing: false, ghost: null,
   blueprints: [],         // placed by hand, space only
   placing: null,          // the blueprint in hand, not on the map yet
+  belts: [],              // drawn by hand. Nothing but the player changes their tiles or tier
+  drawing: null,          // the belt tool: {tier, path, id, underground, flip}. `id` is the belt being extended
 };
 const history = createHistory();
 const selectedSite = () => state.plan?.placements.find((p) => p.id === state.selected);
 const selectedBlueprint = () => state.blueprints.find((b) => b.id === state.selected);
+const selectedBelt = () => state.belts.find((b) => b.id === state.selected);
+const handmade = () => state.blueprints.length + state.belts.length > 0;
 /** Blueprints need only a map. Districts also need a plan. */
 const settled = () => Boolean(state.map) && !state.demoMode && !state.busy && !isStale();
 const editable = () => state.plan && settled();
@@ -62,7 +68,7 @@ const diagnostics = setupDiagnostics(canvas, state, select, draw);
 let conflict = null;
 function updateDiagnostics() {
   if (conflict && (conflict.ghost ? conflict.ghost !== state.ghost : !state.rejected.includes(conflict.id))) conflict = null;
-  diagnostics.update(proposal, conflict);
+  diagnostics.update(proposal, conflict, beltRows());
 }
 
 // Requests
@@ -96,7 +102,7 @@ function stop() {
 function clearPlan() {
   history.clear();
   Object.assign(state, { plan: null, planned: null, selected: null, decisions: emptyDecisions(), choosing: false, ghost: null,
-    blueprints: [], placing: null });
+    blueprints: [], placing: null, belts: [], drawing: null });
   feedback();
 }
 
@@ -114,7 +120,7 @@ function setMap(map) {
 
 async function importFile(file) {
   if (!file) return;
-  if ((state.plan || state.blueprints.length) && !state.demoMode && !confirm("Replacing the map clears this plan, placed blueprints, locks and undo history. Save first to keep them. Continue?")) return;
+  if ((state.plan || handmade()) && !state.demoMode && !confirm("Replacing the map clears this plan, placed blueprints, manual belts, locks and undo history. Save first to keep them. Continue?")) return;
   if (state.demoMode) setDemo(false);
   const read = ++fileRead;
   stop();
@@ -228,6 +234,7 @@ const controls = createControls($("controls"), { onSubmit: generate, onChange: (
   if (state.picking && !controls.hasTarget(state.picking)) return pick(null);
   state.choosing = false;
   state.placing = null;
+  state.drawing = null;
   state.ghost = null;
   feedback();
   update();
@@ -319,7 +326,8 @@ $("generate-belts").addEventListener("click", () => {
     endRouting();
     $("belt-report").replaceChildren(el("p", { className: "failure" }, "Routing failed. ", event.message));
   };
-  router.postMessage(routeJob(state.plan, state.map, { ...state.planned.options, ...reservedOption() }, available, job.tier));
+  const manual = routingInput(state.belts, { result: inspectBelts(), tiers: manualTierList() });
+  router.postMessage(routeJob(state.plan, state.map, { ...state.planned.options, ...reservedOption(), ...manual && { manual } }, available, job.tier));
   proposal = null;
   $("belt-report").replaceChildren(el("p", { className: "dim" }, "Routing…"));
   update();
@@ -342,6 +350,7 @@ function showRoutes(result) {
   report.replaceChildren(
     el("p", {}, el("strong", { className: outcome(connected, requested - connected) }, `Connected ${fmt(connected)} of ${fmt(requested)}/min`),
       ` · ${count} route${count === 1 ? "" : "s"} · ${proposal.count} belts · ${proposal.ms.toFixed(1)} ms`),
+    proposal.rows.some((r) => r.manual) && el("p", { className: "dim" }, `Includes ${fmt(proposal.rows.reduce((n, r) => n + (r.manual ?? 0), 0))}/min over your belts.`),
     unmetText(unmet) && el("p", { className: "partial" }, "Unmet: ", unmetText(unmet)),
     el("p", { className: "dim" }, "Between placed districts. Production is not reduced by missing belts, and sustained delivery is unverified."),
     el("div", { id: "belt-comparison" }, el("p", { className: "dim" }, "Comparing the other tiers…")),
@@ -356,7 +365,8 @@ function showRoutes(result) {
       el("b", {}, itemName(r.item)), el("div", {}, r.from, " → ", r.to),
       el("div", {}, `Requested ${fmt(r.requested)} · allocated ${fmt(r.allocated)} · ${r.required} belt${r.required === 1 ? "" : "s"} needed`),
       el("strong", { className: outcome(r.connected, r.unmet) }, `Connected ${fmt(r.connected)} · unmet ${fmt(r.unmet)}`),
-      el("div", {}, routeText(r.routes)),
+      el("div", {}, routeText(r.routes, r.manual)),
+      ...r.routes.filter((b) => b.via).map((b) => el("div", {}, `Continues ${b.via.join(" and ")}`)),
       ...r.routes.flatMap((b) => ["from", "join"].filter((end) => b[end]).map((end) => {
         const { at, priority } = b[end], trunk = proposal.routes[b[end].route], { x, y } = trunk.path[at];
         return el("div", {}, `${end === "from" ? "Branches off" : "Merges into"} the belt from ${owner.get(trunk)} at ${x}, ${y}. ` +
@@ -418,8 +428,9 @@ function update() {
   $("empty").hidden = Boolean(state.map || state.busy || state.file);
   controls.body.inert = !state.catalog && !state.demoMode;
   controls.setMarking({ picking: state.picking, canMark: Boolean(state.map) && !state.demoMode });
-  canvas.classList.toggle("picking", Boolean(state.picking || state.choosing || state.placing));
-  $("picking").hidden = !state.picking && !state.placing;
+  canvas.classList.toggle("picking", Boolean(state.picking || state.choosing || state.placing || state.drawing));
+  $("picking").hidden = !state.picking && !state.placing && !state.drawing;
+  updateBeltTool();
   if (state.placing) $("picking").replaceChildren(el("strong", {}, ""), `Click to place ${state.placing.name}` +
     `${state.placing.estimated ? " (estimated footprint)" : ""}. R rotates, drag pans, Esc cancels.`);
   if (state.picking) $("picking").replaceChildren(el("span", {}, ""), `Click where ${itemName(state.picking)} should be delivered. Drag to pan, Esc to cancel.`);
@@ -441,26 +452,28 @@ function feedback(message = "", bad = false) {
   note.classList.toggle("bad", bad);
 }
 
-const snapshot = ({ plan, planned, decisions, selected, panel, blueprints }) => ({ plan, planned, decisions, selected, panel, blueprints });
+const snapshot = ({ plan, planned, decisions, selected, panel, blueprints, belts }) => ({ plan, planned, decisions, selected, panel, blueprints, belts });
 /** Call once per accepted change. A drag reaches this only through its release. */
 function remember(label, always = false) {
-  if (always || state.plan || state.blueprints.length) history.record(label, snapshot(state));
+  if (always || state.plan || handmade()) history.record(label, snapshot(state));
 }
 
 function step(kind) {
   if (!settled() || drag) return;
-  const placed = state.blueprints, entry = history[kind](snapshot(state));
+  const placed = state.blueprints, drawn = state.belts, entry = history[kind](snapshot(state));
   if (!entry) return;
+  if (state.drawing) Object.assign(state.drawing, { path: null, id: null });
   Object.assign(state, entry.state, { choosing: false, picking: null, placing: null, ghost: null, error: null });
   state.rejected = [];
   if (state.planned) controls.restore(state.planned.form);
   if (placed !== state.blueprints) clearCrossed();
+  if (drawn !== state.belts) yieldToBelts(drawn);
   feedback(`${kind === "undo" ? "Undid" : "Redid"} ${entry.label}.`);
   update();
 }
 
 function propose({ planned = state.planned, fixed, decisions, previous = state.plan && identities(state.plan),
-  message = "", label = "replan", opening = false, blueprints = state.blueprints, sizes, overview = opening, fresh = false,
+  message = "", label = "replan", opening = false, blueprints = state.blueprints, belts = state.belts, sizes, overview = opening, fresh = false,
   accepted = !opening && !fresh ? state.plan?.management?.state : undefined, operation, reposition }) {
   const { request, options } = planned;
   fileRead++;
@@ -468,14 +481,20 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
   const mapText = state.file.text;
   state.picking = null;
   state.placing = null;
+  state.drawing = null;
   state.choosing = false;
   if (!state.ghost?.pending) state.ghost = null;
+  // The planner keeps new sites off the belts. A district that stays, or moves onto its own belt, keeps its access lanes.
+  const moving = state.ghost ? [state.ghost] : [], staying = opening
+    ? Object.entries(fixed).map(([id, p]) => ({ ...p, width: sizes[id][0], height: sizes[id][1] }))
+    : (before?.placements ?? []).filter((p) => p.status === "placed" && p.id !== state.ghost?.id);
+  const reserved = reservedOption(blueprints, beltAreas(belts, staying, moving), accepted?.options.reserved);
   feedback("Checking sites…");
   return run("plan", async (signal) => {
     try {
       let prior = accepted;
       const call = (sites, management) => realApi.plan({ mapText, request,
-        options: { ...options, fixed: sites, ore: decisions.ore, ...reservedOption(blueprints) }, management, signal });
+        options: { ...options, fixed: sites, ore: decisions.ore, ...reserved }, management, signal });
       if (operation && !prior) {
         // Adopt the exact currently placed sites before asking for an edit by stable ID.
         const adopt = fixedSites(before, decisions, true);
@@ -513,7 +532,10 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
       proposal = invalidateRoutes(proposal, before, plan, beltTier());
       showDropped();
     }
-    Object.assign(state, { plan, planned, decisions: nextDecisions, blueprints, ghost: null });
+    const ports = opening ? [] : ground().ports;
+    Object.assign(state, { plan, planned, decisions: nextDecisions, blueprints, belts, ghost: null });
+    const cut = cutNote(ports, " Undo, lock its districts and replan to keep them in place.");
+    state.belts = associate(belts, ground().ports);
     if (operation) {
       const added = addedDistrict(before, plan);
       state.selected = added ?? null;
@@ -521,12 +543,12 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
       $("inspector").scrollTop = 0;
       fitFactory();
     }
-    if (overview || !(selectedSite() || selectedBlueprint())) state.selected = null;
+    if (overview || !(selectedSite() || selectedBlueprint() || selectedBelt())) state.selected = null;
     if (overview) { state.panel = "overview"; $("inspector").scrollTop = 0; }
     if (overview) fitFactory();
     const outcome = plan.status === "infeasible" ? "HTTP 422 · Insufficient supply or machine capacity. Deficits are shown in Overview."
       : plan.status === "partial" ? "Partial plan. See Overview for placement and production gaps." : "";
-    feedback([message, outcome].filter(Boolean).join(" "));
+    feedback([message, cut, outcome, reserved.skipped].filter(Boolean).join(" "));
   });
 }
 
@@ -557,6 +579,13 @@ function adjust(next) {
     feedback("Position unchanged.");
     return draw();
   }
+  const under = state.belts.find((b) => beltAreas([b], [], [next]).some((r) => r.x < next.x + next.width && next.x < r.x + r.width &&
+    r.y < next.y + next.height && next.y < r.y + r.height));
+  if (under) {
+    state.ghost = null;
+    feedback(`Overlaps your ${under.id}. ${next.id} was not moved.`, true);
+    return draw();
+  }
   const label = `${before.status !== "placed" ? "placement" : before.orientation !== next.orientation ? "rotation" : "move"} of ${next.id}`;
   const decisions = structuredClone(state.decisions);
   if (!decisions.manual.includes(next.id)) decisions.manual.push(next.id);
@@ -574,7 +603,11 @@ function assign(p, patch) {
 }
 
 function updateEditor() {
-  const p = selectedSite(), panel = $("editor"), placed = selectedBlueprint();
+  const p = selectedSite(), panel = $("editor"), placed = selectedBlueprint(), belt = selectedBelt();
+  if (belt && settled() && !state.rejected.length) {
+    panel.hidden = false;
+    return editBelt(panel, belt);
+  }
   if (placed && settled() && !state.rejected.length) {
     panel.hidden = false;
     return editBlueprint(panel, placed);
@@ -583,7 +616,7 @@ function updateEditor() {
   if (panel.hidden) return;
   const button = (label, onclick, disabled = false) => el("button", { type: "button", onclick, disabled }, label);
   const reset = button("New plan", () => {
-    if (confirm("Generate from the current inputs without explicit districts, sites, locks or ore choices? Placed blueprints stay.")) generate(true);
+    if (confirm("Generate from the current inputs without explicit districts, sites, locks or ore choices? Placed blueprints and manual belts stay.")) generate(true);
   }, Boolean(state.busy));
   if (isStale() || state.rejected.length) {
     const actions = state.rejected.map((id) => {
@@ -679,11 +712,18 @@ function updateEditor() {
 
 const shapes = new Map();     // library blueprint ID to its footprint and drawing, or to why there is none
 const drawn = (p) => withLayout(p, shapes.get(p.blueprint));
-const reservedOption = (list = state.blueprints) => list.length ? { reserved: reservedAreas(list) } : {};
+/** Blueprints first, then belt runs, longest first, up to the number of areas the backend accepts. */
+function reservedOption(list = state.blueprints, runs = [], held = []) {
+  const areas = [...reservedAreas(list), ...runs], room = Math.max(list.length, MAX_PLACED - held.length), option = {};
+  if (areas.length) option.reserved = areas.slice(0, room);
+  // Not enumerable, so it never reaches a request.
+  if (areas.length > room) Object.defineProperty(option, "skipped", { value: `The planner accepts ${MAX_PLACED} areas, so ${areas.length - room} short belt runs were not reserved. Check Manual belts for overlaps.` });
+  return option;
+}
 
 /** Why this rectangle cannot be used now, or null. */
 function blocked(p) {
-  return obstruction(state.map, p, { sites: state.plan?.placements, blueprints: state.blueprints.filter((b) => b.id !== p.id),
+  return obstruction(state.map, p, { sites: state.plan?.placements, blueprints: state.blueprints.filter((b) => b.id !== p.id), belts: state.belts,
     options: { ...controls.options(), reserved: state.plan?.management?.state.options.reserved } });
 }
 
@@ -730,10 +770,13 @@ function placeBlueprint() {
 }
 
 function setBlueprints(blueprints, label, selected, message) {
+  const ports = ground().ports;
   remember(label, true);
   Object.assign(state, { blueprints, selected, placing: null, ghost: null });
+  const cut = cutNote(ports);
+  state.belts = associate(state.belts, ground().ports);
   clearCrossed();
-  feedback(message);
+  feedback([message, cut].filter(Boolean).join(" "));
   update();
 }
 
@@ -756,7 +799,8 @@ const deleteBlueprint = (b) => setBlueprints(state.blueprints.filter((other) => 
 /** R turns whatever is in hand or selected. Districts only have 0 and 90 degrees, so both directions do the same. */
 function rotateSelection(quarter) {
   const b = selectedBlueprint(), p = selectedSite();
-  if (state.placing) {
+  if (state.drawing) flipCorner();
+  else if (state.placing) {
     state.placing = turn(state.placing, quarter);
     draw();
   } else if (state.picking || state.choosing) return;
@@ -768,13 +812,16 @@ function rotateSelection(quarter) {
   }
 }
 
+function stopRouting(what) {
+  if (!routing) return;
+  endRouting();
+  proposal = null;
+  $("belt-report").replaceChildren(el("p", { className: "dim" }, `Routing stopped because the ${what} changed. Generate Belt Routes again.`));
+}
+
 /** Placed blueprints and belts cannot share ground, so routes under one are dropped. The plan stays as it is. */
 function clearCrossed() {
-  if (routing) {
-    endRouting();
-    proposal = null;
-    $("belt-report").replaceChildren(el("p", { className: "dim" }, "Routing stopped because the blueprints changed. Generate Belt Routes again."));
-  }
+  stopRouting("blueprints");
   if (!proposal || proposal.plan !== state.plan) return;
   const kept = dropRoutes(proposal, state.blueprints, beltTier());
   if (kept.routes.length === proposal.routes.length) return;
@@ -789,6 +836,182 @@ function showDropped() {
     "Generate Belt Routes to update the full proposal."));
 }
 
+// Manual belts. The player's tiles are never moved, rerouted or downgraded. Problems are only reported.
+
+const manualTierList = () => manualTiers(state.plan?.districts?.policy.belt ?? 900, state.catalog?.belts);
+const manualTier = (name) => manualTierList().find((t) => t.name === name);
+
+let surveyed = { on: [] };
+/** Ports and free ground of the current map and plan, kept until one of them changes. */
+function ground() {
+  const tier = beltTier() ?? manualTier("Fast"), options = { ...controls.options(), reserved: state.plan?.management?.state.options.reserved };
+  const on = [state.map, state.plan, state.blueprints, tier.name, tier.rate, JSON.stringify(options)];
+  if (on.some((v, i) => v !== surveyed.on[i])) {
+    const { map, plan, blueprints } = state, sites = plan?.placements.filter((p) => p.status === "placed") ?? [];
+    const ports = sitePorts({ plan, blueprints, basic: manualTier("Basic").rate, tier });
+    let built;
+    surveyed = { on, ports, problem: (...args) => (built ??= createGround({ map, sites, blueprints, options, ports })).problem(...args) };
+  }
+  return surveyed;
+}
+
+/** The diagnostics of every manual belt. Without `routes`, as if nothing had been proposed. */
+function inspectBelts(routes) {
+  const survey = ground();
+  return analyze(state.belts, { ground: survey, ports: survey.ports, tiers: manualTierList(), proposal: routes });
+}
+/** Names the player's belts that lost a connection since these ports. The belts themselves stay as they are. */
+function cutNote(before, advice = "") {
+  const ids = cutOff(state.belts, before, ground().ports);
+  return ids.length ? `${ids.join(", ")} lost a connection and stayed in place.${advice}` : "";
+}
+let inspected = { on: [], rows: [] };
+function beltRows() {
+  const current = proposal?.plan === state.plan ? proposal : undefined, on = [state.belts, state.map && state.belts.length && ground(), current];
+  if (on.some((v, i) => v !== inspected.on[i])) inspected = { on, rows: state.map && state.belts.length ? [...inspectBelts(current).values()] : [] };
+  return inspected.rows;
+}
+
+function drawingBlock() {
+  if (state.demoMode) return "Turn off demo mode to draw belts.";
+  if (!state.map) return "Import a map first.";
+  if (state.busy) return "Wait for the plan to finish.";
+  return isStale() ? "The inputs changed. Replan or restore them first." : null;
+}
+
+function updateBeltTool() {
+  const why = drawingBlock(), d = state.drawing, button = $("draw-belts"), options = manualTierList().map((t) => [t.name, `${t.name} · ${t.rate.toLocaleString("en-US")}/min`]);
+  button.disabled = Boolean(why);
+  button.title = why ?? "B";
+  button.setAttribute("aria-pressed", String(Boolean(d)));
+  $("belt-tool").hidden = !d;
+  if (options.join() !== [...$("manual-tier").options].map((o) => [o.value, o.text]).join())
+    $("manual-tier").replaceChildren(...options.map(([value, text]) => el("option", { value, selected: value === "Fast" }, text)));
+  if (!d) return;
+  $("manual-tier").value = d.tier;
+  $("manual-tier").disabled = Boolean(d.id);      // an extension keeps the belt's tier
+  $("manual-tunnel").setAttribute("aria-pressed", String(d.underground));
+  $("manual-finish").disabled = !(d.path?.length > 1);
+  $("picking").replaceChildren(el("strong", {}, ""), !d.path ? "Click or drag to start a belt. Start on a belt's last tile to extend it. Middle-drag pans, Esc closes."
+    : d.underground ? "Click the tunnel's exit. U returns to the surface." : "Click to add a leg, click the last tile again to finish. U tunnels, R flips the corner, Esc cancels.");
+}
+
+function toggleDrawing(tier = $("manual-tier").value || "Fast") {
+  const on = !state.drawing, why = on && drawingBlock();
+  if (why) return feedback(why, true);
+  select(null);
+  state.picking = null;
+  state.drawing = on ? { tier, path: null, id: null, underground: false, flip: false } : null;
+  update();
+  canvas.focus();
+}
+function flipCorner() {
+  state.drawing.flip = !state.drawing.flip;
+  draw();
+}
+function toggleTunnel() {
+  state.drawing.underground = !state.drawing.underground;
+  update();
+}
+
+const tileAt = (p) => { const { x, y } = screenToWorld(state.view, p.x, p.y); return { x: Math.floor(x), y: Math.floor(y) }; };
+const aimedTile = () => tileAt(state.pointer ?? { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 });
+
+/** The belt in hand carried on to this tile, and why that is not possible. */
+function drafted(tile = aimedTile()) {
+  const d = state.drawing, tier = manualTier(d.tier);
+  if (!d.path) {
+    const own = beltAt(state.belts, tile.x, tile.y), last = own?.path.at(-1), path = [{ ...tile, direction: 4 }];
+    if (own && last.x === tile.x && last.y === tile.y) return { path: own.path, extends: own };
+    return { path, why: own ? `${own.id} is here. Start on its last tile to extend it` : ground().problem(path, tier, state.belts) };
+  }
+  const { path = d.path, why } = extendPath(d.path, tile, { tier, underground: d.underground, flip: d.flip });
+  return { path, why: why ?? (path.length > 1 ? ground().problem(path, tier, state.belts, d.id) : null) };
+}
+
+/** Starts a belt here, adds a leg, or finishes on its last tile. Returns false when refused. */
+function drawTo(tile) {
+  const d = state.drawing, next = drafted(tile);
+  if (next.why) {
+    feedback(`${next.why}. Nothing was added.`, true);
+    return false;
+  }
+  if (!d.path && next.extends) Object.assign(d, { id: next.extends.id, tier: next.extends.tier });
+  else if (d.path && next.path === d.path) { finishBelt(); return true; }
+  Object.assign(d, { path: next.path, underground: d.path ? false : d.underground });
+  feedback();
+  update();
+  return true;
+}
+
+function finishBelt() {
+  const { path, tier, id } = state.drawing, old = state.belts.find((b) => b.id === id);
+  if (path.length < 2) return feedback("Draw at least two tiles.", true);
+  Object.assign(state.drawing, { path: null, id: null, underground: false });
+  if (old?.path === path) { feedback(); return update(); }
+  const next = old ? { ...old, path } : { id: nextBeltId(state.belts), owner: "player", tier, path, from: null, to: null };
+  setBelts(old ? state.belts.map((b) => (b === old ? next : b)) : [...state.belts, next], `${old ? "extension" : "drawing"} of ${next.id}`, next.id);
+}
+
+/** Every change to manual belts goes through here, and only the player starts one. */
+function setBelts(belts, label, selected) {
+  const before = state.belts;
+  remember(label, true);
+  Object.assign(state, { belts: associate(belts, ground().ports), selected, ghost: null });
+  yieldToBelts(before);
+  const row = beltRows().find((r) => r.id === selected);
+  feedback(row ? `${row.id} · ${row.status}. ${row.issues[0] ?? row.notes.at(-1) ?? ""}` : `Undo brings it back.`, false);
+  update();
+}
+
+/** Proposed routes give way to the player's belts, never the other way round. */
+function yieldToBelts(before) {
+  stopRouting("manual belts");
+  if (!proposal || proposal.plan !== state.plan) return;
+  proposal = yieldRoutes(proposal, before, state.belts, manualTierList(), beltTier());
+  showDropped();
+}
+
+function changeBelt(b, change, verb) {
+  const next = { ...b, ...change }, check = (v) => ground().problem(v.path, manualTier(v.tier), state.belts, b.id), why = check(next);
+  // A belt that something already landed on may still be changed.
+  if (why && why !== check(b)) {
+    feedback(`${why}. ${b.id} was not changed.`, true);
+    return update();
+  }
+  setBelts(state.belts.map((other) => (other === b ? next : other)), `${verb} of ${b.id}`, b.id);
+}
+const deleteBelt = (b) => setBelts(state.belts.filter((other) => other !== b), `deletion of ${b.id}`, null);
+
+function extendBelt(b) {
+  toggleDrawing(b.tier);
+  if (!state.drawing) return;
+  Object.assign(state.drawing, { path: b.path, id: b.id });
+  update();
+}
+
+function editBelt(panel, b) {
+  const row = beltRows().find((r) => r.id === b.id), button = (label, onclick, title) => el("button", { type: "button", onclick, title }, label);
+  const shorter = shortenPath(b.path), xs = b.path.map((t) => t.x), ys = b.path.map((t) => t.y);
+  const end = (port, none) => (port ? `${port.name} (${port.items.map(itemName).join(", ")})` : none);
+  panel.replaceChildren(...[
+    el("button", { className: "close", type: "button", "aria-label": "Close belt", onclick: () => select(null) }, "×"),
+    el("h2", {}, `${b.id} · ${row.status}`),
+    el("p", { className: "explicit" }, "Manual belt · only you change it"),
+    el("p", {}, `${end(row.from, "Open start")} → ${end(row.to, row.joins ?? "open end")}`),
+    el("p", {}, `${b.path.length} belts · ${b.path.filter((t) => t.type === "input").length} tunnels · material ${row.material}`),
+    ...row.issues.map((text) => el("p", { className: "stale" }, text)),
+    ...row.notes.map((text) => el("p", { className: "dim" }, text)),
+    el("select", { "aria-label": "Belt tier", onchange: (e) => changeBelt(b, { tier: e.target.value }, "tier change") },
+      manualTierList().map((t) => el("option", { value: t.name, selected: t.name === b.tier }, `${t.name} · ${t.rate.toLocaleString("en-US")}/min`))),
+    button("Extend", () => extendBelt(b), "Carry on from its last tile"),
+    shorter && button("Shorten", () => changeBelt(b, { path: shorter }, "shortening"), "Remove the last leg or tunnel"),
+    button("Reverse", () => changeBelt(b, { path: reversePath(b.path), from: null, to: null }, "reversal"), "Turn the flow around"),
+    button("Delete", () => deleteBelt(b), "Delete"),
+    button("Zoom to belt", () => zoomTo({ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs) + 1, height: Math.max(...ys) - Math.min(...ys) + 1 })),
+  ].filter(Boolean));
+}
+
 function editBlueprint(panel, b) {
   const { lost } = drawn(b), button = (label, onclick, title) => el("button", { type: "button", onclick, title }, label);
   panel.replaceChildren(...[
@@ -799,6 +1022,8 @@ function editBlueprint(panel, b) {
     b.estimated && el("p", { className: "stale" }, "Estimated footprint. The real blueprint may need more or less space."),
     lost && el("p", { className: "stale" }, `${lost}. Its saved rectangle stays reserved.`),
     el("p", { className: "dim" }, "Districts and belt routes stay off it. It never counts toward production, supply or ingredients."),
+    el("p", { className: "dim" }, ground().ports.filter((p) => p.site === b.id).map((p) => `${p.kind === "in" ? "Takes" : "Gives"} ${p.items.map(itemName).join(", ")}`).join(" · ")
+      || "No verified belt ports. Belts beside it stay unconnected."),
     button("Rotate 90°", () => rotateSelection(1), "R, or Shift+R for counterclockwise"),
     button("Copy", () => copyBlueprint(b), "Q"),
     button("Delete", () => deleteBlueprint(b), "Delete"),
@@ -829,6 +1054,7 @@ async function loadShapes(blueprints) {
 function pick(item) {
   state.choosing = false;
   state.placing = null;
+  state.drawing = null;
   state.ghost = null;
   feedback();
   const before = state.picking;
@@ -878,9 +1104,10 @@ const zoomTo = (p) => {
 };
 
 function select(id, reveal = false) {
-  const placing = state.placing;
+  const placing = state.placing || state.drawing;
   state.choosing = false;
   state.placing = null;
+  state.drawing = null;
   state.ghost = null;
   feedback();
   state.selected = state.selected === id && reveal ? null : id;
@@ -909,10 +1136,13 @@ function draw() {
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    const ghost = state.placing ? aimed() : state.ghost, note = $("picking").firstChild;
-    if (state.placing && note.textContent !== (ghost.why ? `${ghost.why}. ` : "")) note.textContent = ghost.why ? `${ghost.why}. ` : "";
+    const ghost = state.placing ? aimed() : state.ghost, note = $("picking").firstChild, draft = state.drawing && state.map && drafted();
+    const hint = (state.placing ? ghost : draft)?.why, entities = (b) => beltEntities(b.path, manualTier(b.tier));
+    if ((state.placing || draft) && note.textContent !== (hint ? `${hint}. ` : "")) note.textContent = hint ? `${hint}. ` : "";
     renderer.draw({ ...state, ghost, blueprints: state.blueprints.map(drawn), entityView: $("view-mode").value === "entity",
       belts: $("show-belts").checked ? proposal?.entities : undefined, beltTier: beltTier(),
+      manual: state.belts.map((b) => ({ id: b.id, entities: entities(b) })), ports: state.drawing ? ground().ports : [],
+      draft: draft && { why: draft.why, entities: entities({ path: draft.path, tier: state.drawing.tier }) },
       placements: state.plan?.placements ?? [], ...pinsAndLegs() });
     diagnostics.paint($("show-belts").checked);
     readout();
@@ -924,8 +1154,8 @@ function readout() {
   if (!state.map) { $("readout").textContent = ""; return; }
   if (!state.pointer) { $("readout").textContent = zoom; return; }
   const at = screenToWorld(state.view, state.pointer.x, state.pointer.y);
-  const district = districtAt(state.plan?.placements ?? [], at.x, at.y), blueprint = blueprintAt(state.blueprints, at.x, at.y);
-  $("readout").textContent = [`x ${Math.floor(at.x)}, y ${Math.floor(at.y)}`, zoom, district && `Proposed ${district}`, blueprint && `Blueprint ${blueprint.name}`,
+  const district = districtAt(state.plan?.placements ?? [], at.x, at.y), blueprint = blueprintAt(state.blueprints, at.x, at.y), belt = beltAt(state.belts, at.x, at.y);
+  $("readout").textContent = [`x ${Math.floor(at.x)}, y ${Math.floor(at.y)}`, zoom, district && `Proposed ${district}`, blueprint && `Blueprint ${blueprint.name}`, belt && `Manual ${belt.id}`,
     ...tileInfo(state.map, at.x, at.y)].filter(Boolean).join("  ·  ");
 }
 
@@ -951,11 +1181,23 @@ canvas.addEventListener("pointerdown", (event) => {
   if (event.button > 1) return;
   canvas.setPointerCapture(event.pointerId);
   const at = position(event);
-  drag = { start: at, last: at, moved: false, pin: state.picking || state.placing ? null : pinAt(controls.destinations(), state.view, at.x, at.y) };
+  drag = { start: at, last: at, moved: false, pin: state.picking || state.placing || state.drawing ? null : pinAt(controls.destinations(), state.view, at.x, at.y) };
   if (state.choosing || event.button === 1) drag.pin = null;
-  const world = screenToWorld(state.view, at.x, at.y), idle = !event.button && !drag.pin && !state.picking && !state.choosing && !state.placing;
-  const blueprint = idle && settled() && blueprintAt(state.blueprints, world.x, world.y);
-  if (blueprint) {
+  const world = screenToWorld(state.view, at.x, at.y), idle = !event.button && !drag.pin && !state.picking && !state.choosing && !state.placing && !state.drawing;
+  if (state.drawing && !event.button) {
+    state.pointer = at;
+    const tile = tileAt(at), begun = !state.drawing.path;
+    drag.tile = tile;
+    if (begun) drag.begun = drawTo(tile);
+    if (begun && !drag.begun) drag.refused = true;
+    return;
+  }
+  const belt = idle && settled() && beltAt(state.belts, world.x, world.y);
+  const blueprint = idle && settled() && !belt && blueprintAt(state.blueprints, world.x, world.y);
+  if (belt) {
+    select(belt.id);
+    drag.belt = belt;
+  } else if (blueprint) {
     select(blueprint.id);
     drag.blueprint = blueprint;
   } else if (idle && editable() && state.layers.has("districts")) {
@@ -974,7 +1216,9 @@ canvas.addEventListener("pointermove", (event) => {
     const held = drag.site ?? drag.blueprint;
     const x = held && held.x + Math.round((state.pointer.x - drag.start.x) / state.view.scale);
     const y = held && held.y + Math.round((state.pointer.y - drag.start.y) / state.view.scale);
-    if (drag.moved && drag.blueprint) {
+    if (drag.tile) {
+      // The belt follows the pointer. Nothing is added before the release.
+    } else if (drag.moved && drag.blueprint) {
       const why = blocked({ ...held, x, y });
       state.ghost = { ...drawn(held), x, y, pending: !why };
       feedback(why ? `${why}.` : `Move to ${x}, ${y} · Release to place`, Boolean(why));
@@ -989,7 +1233,7 @@ canvas.addEventListener("pointermove", (event) => {
       state.view = panBy(state.view, state.pointer.x - drag.last.x, state.pointer.y - drag.last.y);
       drag.last = state.pointer;
     }
-  } else canvas.classList.toggle("pin", !state.picking && !state.placing && Boolean(pinAt(controls.destinations(), state.view, state.pointer.x, state.pointer.y)));
+  } else canvas.classList.toggle("pin", !state.picking && !state.placing && !state.drawing && Boolean(pinAt(controls.destinations(), state.view, state.pointer.x, state.pointer.y)));
   draw();
 });
 const release = (event) => {
@@ -997,6 +1241,17 @@ const release = (event) => {
   if ((drag?.site || drag?.blueprint) && !done) {
     state.ghost = null;
     feedback();
+  } else if (drag?.tile) {
+    const { tile, begun, refused } = drag, to = tileAt(position(event)), dragged = to.x !== tile.x || to.y !== tile.y, d = state.drawing;
+    drag = null;
+    if (!d || refused) return draw();
+    if (!done) Object.assign(d, begun ? { path: null, id: null } : {});
+    else if (dragged || !begun) {
+      const added = drawTo(to);
+      if (added && dragged && d.path) finishBelt();
+      else if (!added && begun) Object.assign(d, { path: null, id: null });
+    }
+    return update();
   } else if (done?.blueprint && done.moved) {
     drag = null;
     changeBlueprint(state.ghost, "move");
@@ -1015,7 +1270,7 @@ const release = (event) => {
       const at = screenToWorld(state.view, done.start.x, done.start.y), shape = state.choosing;
       adjust({ ...shape, x: Math.round(at.x - shape.width / 2), y: Math.round(at.y - shape.height / 2) });
     }
-  } else if (done && !done.moved && !done.site && !done.pin && !state.picking && !state.choosing &&
+  } else if (done && !done.moved && !done.site && !done.belt && !done.pin && !state.picking && !state.choosing &&
       $("show-belts").checked && diagnostics.routeAt(screenToWorld(state.view, done.start.x, done.start.y))) {
     // The route inspector owns this click. District drags and destination pins take priority.
   } else if (done?.mark) {
@@ -1026,8 +1281,8 @@ const release = (event) => {
     placeMark();
   } else if (drag && !drag.moved && !state.placing && event.type === "pointerup") {
     const at = screenToWorld(state.view, drag.start.x, drag.start.y), districts = state.plan && state.layers.has("districts");
-    const hit = blueprintAt(state.blueprints, at.x, at.y);
-    if (hit || districts || selectedBlueprint()) select(hit?.id ?? (districts ? districtAt(state.plan.placements, at.x, at.y) : null));
+    const hit = beltAt(state.belts, at.x, at.y) ?? blueprintAt(state.blueprints, at.x, at.y);
+    if (hit || districts || selectedBlueprint() || selectedBelt()) select(hit?.id ?? (districts ? districtAt(state.plan.placements, at.x, at.y) : null));
   }
   drag = null;
   canvas.classList.remove("dragging");
@@ -1044,8 +1299,8 @@ canvas.addEventListener("wheel", (event) => {
 canvas.addEventListener("keydown", (event) => {
   const pan = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[event.key];
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.key === "Enter" && (state.picking || state.placing)) {
-    if (state.placing) placeBlueprint(); else placeMark();
+  if (event.key === "Enter" && (state.picking || state.placing || state.drawing)) {
+    if (state.placing) placeBlueprint(); else if (state.drawing) drawTo(aimedTile()); else placeMark();
     event.preventDefault();
     return;
   }
@@ -1057,8 +1312,15 @@ canvas.addEventListener("keydown", (event) => {
 });
 
 addEventListener("keydown", (event) => {
-  const action = shortcut(event, $("library").open), b = selectedBlueprint();
+  const action = shortcut(event, $("library").open), b = selectedBlueprint(), belt = selectedBelt();
   if (!action || state.busy) return;
+  if (action === "cancel" && state.drawing) {
+    drag = null;
+    if (state.drawing.path) Object.assign(state.drawing, { path: null, id: null, underground: false });
+    else state.drawing = null;
+    feedback();
+    return update();
+  }
   if (action === "cancel") {
     if (state.picking) pick(null);
     drag = null;
@@ -1072,6 +1334,9 @@ addEventListener("keydown", (event) => {
   if (drag || !settled()) return;
   if (action === "clockwise") rotateSelection(1);
   else if (action === "counterclockwise") rotateSelection(-1);
+  else if (action === "belts") toggleDrawing();
+  else if (action === "underground") { if (!state.drawing) return; toggleTunnel(); }
+  else if (belt) { if (action !== "delete" || state.drawing?.path) return; deleteBelt(belt); }
   else if (!b) return;
   else if (action === "copy") copyBlueprint(b);
   else deleteBlueprint(b);
@@ -1108,7 +1373,7 @@ $("scenario").addEventListener("change", (event) => {
   if (state.map) generate(); else update();
 });
 $("demo-mode").addEventListener("change", (event) => {
-  if (event.target.checked && (state.plan || state.blueprints.length) && !confirm("Demo mode clears the current plan, placed blueprints and locks. Continue?")) return update();
+  if (event.target.checked && (state.plan || handmade()) && !confirm("Demo mode clears the current plan, placed blueprints, manual belts and locks. Continue?")) return update();
   setDemo(event.target.checked);
 });
 $("empty-sample").addEventListener("click", async () => {
@@ -1119,6 +1384,11 @@ $("empty-sample").addEventListener("click", async () => {
 $("empty-import").addEventListener("click", () => picker.click());
 $("zoom").addEventListener("click", (event) => { if (event.target.dataset.zoom) zoom(Number(event.target.dataset.zoom)); });
 $("fit").addEventListener("click", fit);
+$("draw-belts").addEventListener("click", () => toggleDrawing());
+$("manual-tier").addEventListener("change", (event) => { if (state.drawing) state.drawing.tier = event.target.value; update(); canvas.focus(); });
+$("manual-tunnel").addEventListener("click", () => { toggleTunnel(); canvas.focus(); });
+$("manual-flip").addEventListener("click", () => { flipCorner(); canvas.focus(); });
+$("manual-finish").addEventListener("click", () => { finishBelt(); canvas.focus(); });
 $("focus-plan").addEventListener("click", fitFactory);
 $("view-mode").addEventListener("change", draw);
 function download({ filename, data }) {
@@ -1127,7 +1397,7 @@ function download({ filename, data }) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 $("export").addEventListener("click", () => download(exportPlan({ plan: state.plan, ...state.planned,
-  options: { ...state.planned.options, ...reservedOption() }, summary: state.file.summary })));
+  options: { ...state.planned.options, ...reservedOption(state.blueprints, beltAreas(state.belts, state.plan.placements.filter((p) => p.status === "placed"))) }, summary: state.file.summary })));
 $("save").addEventListener("click", () => download({ filename: "factory.gfoe.json", data: saveData(state) }));
 const opener = el("input", { type: "file", accept: ".json", hidden: true, id: "plan-file" });
 document.body.append(opener);
@@ -1140,7 +1410,7 @@ opener.addEventListener("change", async () => {
   try {
     const source = await file.text();
     if (read !== fileRead || before !== state.plan || map !== state.file || state.busy) return;
-    const { fixed, decisions, districts, sizes, migration, management, blueprints, ...planned } = readSave(parseSave(source), map.digest, state.catalog);
+    const { fixed, decisions, districts, sizes, migration, management, blueprints, belts, ...planned } = readSave(parseSave(source), map.digest, state.catalog);
     for (const b of blueprints) {
       const why = obstruction(state.map, b, { blueprints: blueprints.filter((other) => other !== b),
         options: { ...planned.options, reserved: management?.options.reserved } });
@@ -1149,10 +1419,10 @@ opener.addEventListener("change", async () => {
     const lost = await loadShapes(blueprints);
     if (read !== fileRead || before !== state.plan || map !== state.file || state.busy) return;
     if (migration && !confirm(migration)) return;
-    if ((state.plan || state.blueprints.length) && !confirm("Replace the current districts, sites, locks and placed blueprints with this saved plan? You can undo this.")) return;
+    if ((state.plan || handmade()) && !confirm("Replace the current districts, sites, locks, placed blueprints and manual belts with this saved plan? You can undo this.")) return;
     if (planned.options.allow_cliff_removal && !confirm("This plan allows cliff removal. Allow it for this preview?")) return;
     if (!migration && !same(controls.build().request, planned.request) && !confirm("Production request differs. Restore the saved inputs and recheck all sites and locks?")) return;
-    propose({ planned, fixed, decisions, sizes, blueprints, previous: districts, opening: true, accepted: management, label: "opened plan",
+    propose({ planned, fixed, decisions, sizes, blueprints, belts, previous: districts, opening: true, accepted: management, label: "opened plan",
       message: migration ? "Older inputs restored. Sites regenerated without old locks or ore choices." : ["Plan reopened. Saved sites and locks rechecked.", lost].filter(Boolean).join(" ") });
   } catch (error) { feedback(error.message, true); }
 });

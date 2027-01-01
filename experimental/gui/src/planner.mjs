@@ -1,4 +1,5 @@
 // Save decisions, never a trusted map or a trusted placement verdict.
+import { manualTiers, pathProblem } from "./manual-belts.mjs";
 import { MAX_PLACED } from "./placement.mjs";
 import { activeDestinations, buildRequest, MACHINES, productId, RECIPES } from "./request.mjs";
 import { validateManagementState } from "./schema.mjs";
@@ -7,6 +8,7 @@ import { worldToScreen } from "./viewport.mjs";
 export const SAVE_FORMAT = "gfoe-planner/0.2";
 const MANAGED = "gfoe-planner/0.3";
 const PLACED = "gfoe-planner/0.4";     // with placed blueprints, managed or not
+const DRAWN = "gfoe-planner/0.5";      // with hand-drawn belts, and blueprints or not
 const LEGACY = "gfoe-planner/0.1";
 export const emptyDecisions = () => ({ locked: [], manual: [], ore: {} });
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -73,13 +75,14 @@ export async function mapId(text) {
   return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
 }
 
-export function saveData({ file, planned, plan, decisions, blueprints = [] }) {
+export function saveData({ file, planned, plan, decisions, blueprints = [], belts = [] }) {
   return {
-    format: blueprints.length ? PLACED : plan.management ? MANAGED : SAVE_FORMAT, source: { name: file.name, sha256: file.digest },
+    format: belts.length ? DRAWN : blueprints.length ? PLACED : plan.management ? MANAGED : SAVE_FORMAT, source: { name: file.name, sha256: file.digest },
     form: planned.form, production_request: planned.request, options: planned.options,
     districts: identities(plan), sizes: siteSizes(plan), fixed: fixedSites(plan, decisions, true), decisions,
     ...(plan.management && { management: plan.management.state }),
     ...(blueprints.length && { blueprints }),
+    ...(belts.length && { manual_belts: belts }),
   };
 }
 
@@ -90,9 +93,9 @@ export function parseSave(source) {
   let data;
   try { data = JSON.parse(text); } catch (error) { throw Error(`The file is not valid JSON. ${error.message}`); }
   const format = data?.format;
-  if (format === PLACED || format === MANAGED || format === SAVE_FORMAT || format === LEGACY) return data;
+  if (format === DRAWN || format === PLACED || format === MANAGED || format === SAVE_FORMAT || format === LEGACY) return data;
   if (typeof format === "string" && format.startsWith("gfoe-planner/"))
-    throw Error(`This plan was saved as ${format}. This version reads ${LEGACY}, ${SAVE_FORMAT}, ${MANAGED} and ${PLACED}.`);
+    throw Error(`This plan was saved as ${format}. This version reads ${LEGACY}, ${SAVE_FORMAT}, ${MANAGED}, ${PLACED} and ${DRAWN}.`);
   if (typeof format === "string" && format.startsWith("gfoe-gui-export/"))
     throw Error("This is an exported report, which cannot be reopened. Choose a file made with Save plan.");
   if (data?.generated_chunks !== undefined)
@@ -155,6 +158,34 @@ function checkBlueprints(list) {
   });
 }
 
+/** Checks the shape only. Ground and reach can change, so the diagnostics judge those and keep the belt. */
+function checkBelts(list) {
+  const seen = new Set(), names = manualTiers(1).map((t) => t.name);
+  each(list, "manual_belts", (b, f) => {
+    object(b, f);
+    if (!/^belt-[1-9]\d{0,8}$/.test(b.id) || seen.has(b.id)) wrong(`${f}.id`, "is not a valid unique ID");
+    seen.add(b.id);
+    if (b.owner !== "player") wrong(`${f}.owner`, "must be player");
+    if (!names.includes(b.tier)) wrong(`${f}.tier`, `must be ${names.join(", ")}`);
+    each(b.path, `${f}.path`, (t, k) => {
+      object(t, k);
+      integer(t.x, `${k}.x`);
+      integer(t.y, `${k}.y`);
+      if (![0, 4, 8, 12].includes(t.direction)) wrong(`${k}.direction`, "must be 0, 4, 8 or 12");
+      if (![undefined, "input", "output"].includes(t.type)) wrong(`${k}.type`, "must be input or output");
+    });
+    const problem = b.path.length < 2 ? "needs at least two tiles" : pathProblem(b.path, { name: b.tier, reach: Infinity });
+    if (problem) wrong(`${f}.path`, `is broken: ${problem}`);
+    for (const [end, kind] of [["from", "out"], ["to", "in"]]) {
+      if (b[end] === null) continue;
+      object(b[end], `${f}.${end}`);
+      string(b[end].site, `${f}.${end}.site`);
+      if (b[end].kind !== kind) wrong(`${f}.${end}.kind`, `must be ${kind}`);
+      if (b[end].item !== null) string(b[end].item, `${f}.${end}.item`);
+    }
+  });
+}
+
 /** Checks a parsed save against the loaded map. The backend still has to accept every site. */
 export function readSave(data, digest, catalog) {
   object(data.source, "source");
@@ -187,7 +218,9 @@ export function readSave(data, digest, catalog) {
     object(sizes, "sizes");
     for (const id of decisions.locked) if (!Object.hasOwn(sizes, id)) wrong("sizes", "missing locked footprint for " + id);
   }
-  const placed = data.format === PLACED, managed = data.format === MANAGED || (placed && data.management !== undefined);
+  const drawn = data.format === DRAWN, placed = data.format === PLACED || (drawn && data.blueprints !== undefined);
+  const managed = data.format === MANAGED || ((placed || drawn) && data.management !== undefined);
+  if (drawn) checkBelts(data.manual_belts);
   if (placed) checkBlueprints(data.blueprints);
   if (managed) {
     try { validateManagementState(data.management, "management"); }
@@ -202,9 +235,9 @@ export function readSave(data, digest, catalog) {
     const migration = `Older plan on this map. Restore production inputs and destinations? District IDs changed. ` +
       `Cannot restore positions (${Object.keys(fixed).join(", ") || "none"}), locks (${decisions.locked.join(", ") || "none"}) ` +
       `or ore choices (${Object.keys(decisions.ore).join(", ") || "none"}). The original file stays unchanged.`;
-    return { request, options, form, migration, fixed: {}, decisions: emptyDecisions(), districts: {}, sizes: {}, blueprints: [] };
+    return { request, options, form, migration, fixed: {}, decisions: emptyDecisions(), districts: {}, sizes: {}, blueprints: [], belts: [] };
   }
   return { request, options, form, fixed: Object.fromEntries(Object.entries(fixed).map(([id, p]) => [id, positionOf(p)])), decisions, districts, sizes,
-    blueprints: placed ? data.blueprints : [],
+    blueprints: placed ? data.blueprints : [], belts: drawn ? data.manual_belts : [],
     ...(managed && { management: data.management }) };
 }

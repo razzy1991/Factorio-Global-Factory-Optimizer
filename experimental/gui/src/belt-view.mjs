@@ -48,14 +48,50 @@ export function drawRoutes(ctx, entities, toScreen, scale) {
   }
 }
 
+/** Hand-drawn belts: the same belts inside a bright edge that proposed routes never have. */
+export function drawManual(ctx, entities, toScreen, scale, edge) {
+  const size = Math.max(2, scale) + 2 * Math.max(1, .16 * scale);
+  ctx.fillStyle = edge;
+  for (const { x, y } of entities) {
+    const at = toScreen(x, y);
+    ctx.fillRect(at.x - size / 2, at.y - size / 2, size, size);
+  }
+  drawRoutes(ctx, entities, toScreen, scale);
+}
+
+/** Ports a belt may connect to. The marked tile is the one it has to cover. */
+export function drawPorts(ctx, ports, toScreen, scale) {
+  if (scale < 2) return;
+  ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+  ctx.textBaseline = "middle";
+  for (const { kind, items, contact, lane, dir } of ports) {
+    const color = kind === "in" ? "#65d8ff" : "#ffca54", at = toScreen(contact.x + .5, contact.y + .5);
+    ctx.fillStyle = color + "40";
+    for (const t of lane) {
+      const p = toScreen(t.x, t.y);
+      ctx.fillRect(p.x, p.y, scale, scale);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(at.x - scale / 2, at.y - scale / 2, scale, scale);
+    if (scale < 9) continue;
+    const text = `${kind === "in" ? "In" : "Out"} · ${items.join(", ")}`, w = ctx.measureText(text).width + 6;
+    const x = at.x + (dir === 3 ? -scale * (lane.length || 1) - w : dir === 1 ? scale * (lane.length || 1) : scale * .7), y = at.y - scale * 1.1;
+    ctx.fillStyle = "rgb(12 13 14 / .86)";
+    ctx.fillRect(x, y - 8, w, 16);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x + 3, y);
+  }
+}
+
 const CAUSES = { belt: "belt capacity", "fixed-belt": "unchanged basic belts", module: "module capacity",
-  supply: "allocated supply", port: "port availability", geometry: "blocked ground", search: "search limit" };
+  supply: "allocated supply", port: "port availability", geometry: "blocked ground", search: "search limit", manual: "manual belts" };
 /** Unmet items/min by cause, largest first. */
 export const unmetText = (unmet) => Object.entries(unmet).sort((a, b) => b[1] - a[1])
   .map(([kind, n]) => `${fmt(n)} ${CAUSES[kind] ?? kind}`).join(", ");
 
-export function routeText(routes) {
-  if (!routes.length) return "No route";
+export function routeText(routes, manual) {
+  if (!routes.length) return manual ? "Connected by your belts" : "No route";
   const list = (value) => routes.map((r) => value(r).toLocaleString("en-US")).join(" + ");
   const splitters = routes.reduce((n, r) => n + Boolean(r.from) + Boolean(r.join), 0);
   return `${list((r) => r.path.length)} belts · ${list((r) => r.length)} tiles · ` +

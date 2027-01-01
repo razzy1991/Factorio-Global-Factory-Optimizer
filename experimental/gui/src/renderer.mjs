@@ -1,5 +1,5 @@
 // Draws everything on one canvas. Terrain, resources and structures are prepared once as images.
-import { drawRoutes } from "./belt-view.mjs";
+import { drawManual, drawPorts, drawRoutes } from "./belt-view.mjs";
 import { tierEntity } from "./belts.mjs";
 import { PIN_HEIGHT, pinTip } from "./destinations.mjs";
 import { drawEntities } from "./entities.mjs";
@@ -7,7 +7,7 @@ import { drawLibrary } from "./library-preview.mjs";
 import { CHUNK, PALETTE } from "./raster.mjs";
 import { gridStep, visibleBounds, worldToScreen } from "./viewport.mjs";
 
-const PIN = "#ee7fd5", PROPOSED = "#55c7e0", SELECTED = "#f0932b", BLUEPRINT = "#c3a6ff", DETAIL_SCALE = 6;
+const PIN = "#ee7fd5", PROPOSED = "#55c7e0", SELECTED = "#f0932b", BLUEPRINT = "#c3a6ff", MANUAL = "#ffffff", DETAIL_SCALE = 6;
 const FONT = '12px "Segoe UI", system-ui, sans-serif';
 
 const HALVINGS = 4;
@@ -269,7 +269,7 @@ export function createRenderer(canvas) {
       canvas.width = Math.round(canvas.clientWidth * ratio);
       canvas.height = Math.round(canvas.clientHeight * ratio);
     },
-    draw({ view, layers, placements, blueprints = [], plan, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true, belts = [], beltTier }) {
+    draw({ view, layers, placements, blueprints = [], plan, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true, belts = [], manual = [], draft, ports = [], beltTier }) {
       const width = canvas.clientWidth, height = canvas.clientHeight, visible = visibleBounds(view, width, height);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -285,12 +285,20 @@ export function createRenderer(canvas) {
       if (layers.has("districts")) drawDistricts(view, visible, placed, selected, entityView, beltTier, explicit);
       if (layers.has("districts")) drawLegs(view, legs);
       drawBlueprints(view, visible, blueprints, selected, entityView);
-      drawRoutes(ctx, belts, (x, y) => worldToScreen(view, x, y), view.scale);
+      const toScreen = (x, y) => worldToScreen(view, x, y);
+      drawRoutes(ctx, belts, toScreen, view.scale);
+      for (const { id, entities } of manual) drawManual(ctx, entities, toScreen, view.scale, id === selected ? SELECTED : MANUAL);
       if (layers.has("grid")) drawGrid(view, width, height, visible);
       if (layers.has("labels")) drawLabels(view, visible, [...placed, ...blueprints], selected, decisions.locked, explicit);
       const site = placements.find((p) => p.id === selected);
       if (site && (choosing || layers.has("districts"))) drawSources(view, site, choosing);
       drawPins(view, pins);
+      drawPorts(ctx, ports, toScreen, view.scale);
+      if (draft) {
+        ctx.globalAlpha = .85;
+        drawManual(ctx, draft.entities, toScreen, view.scale, draft.why ? "#ff453a" : "#7dffb0");
+        ctx.globalAlpha = 1;
+      }
       if (ghost) {
         const box = place(view, ghost);
         ctx.fillStyle = ghost.pending ? "#ffffff30" : "#ff453a55";

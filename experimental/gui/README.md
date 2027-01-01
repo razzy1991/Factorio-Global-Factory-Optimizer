@@ -13,8 +13,63 @@ Use **Import files** or **Paste string** for a blueprint or nested book.
 Search and filter across libraries, select a source copy, then use **Copy string**
 or **Export .txt**. Scroll to zoom, drag to pan and hover to inspect a footprint.
 The panel keeps its own local catalog. Imports never change the current plan.
+**Place on map** puts the selected blueprint on the planner map, see below.
 
 [Storage, limits and replay](../gfoe/BLUEPRINTS.md) · [Entity preview](screenshots/library-assembly.png) · [Unknown footprints](screenshots/library-footprints.png)
+
+## Place blueprints by hand
+
+Import a map, open **Blueprint Library**, pick a blueprint and choose **Place on map**.
+The library closes and the blueprint follows the pointer in whole tiles. It turns red,
+with the reason above the map, where it cannot go. Click to place it. You can do this
+before or after generating a factory.
+
+**A placed blueprint reserves space and nothing else.** It never counts toward
+production, supply or ingredients, whatever machines it contains. Automatic districts and
+belt routes stay off it.
+
+| [Placed beside a factory](screenshots/placement.png) | [Refused on water](screenshots/placement-refused.png) | [Turned 90°](screenshots/placement-turned.png) |
+|---|---|---|
+| [Estimated footprint](screenshots/placement-estimated.png) | [Missing from the library](screenshots/placement-missing.png) | |
+
+Click a placed blueprint to select it, or drag it to move it.
+
+| Key | Action |
+|---|---|
+| `R`, `Shift+R` | Rotate clockwise or counterclockwise. A selected district switches between 0° and 90° unless it is locked |
+| `Q` | Copy the selected blueprint, then click to place the copy |
+| `Delete` | Delete the selected blueprint |
+| `Esc` | Cancel placing or dragging |
+
+The keys do nothing while you type, while the library is open, or with Ctrl, Alt or Meta held.
+
+- **Refused ground.** Districts and their access space, other placed blueprints, water,
+  resources, existing structures with the planner's own clearance, reserved land,
+  unscanned land, and cliffs unless **Allow cliff removal** is on. A move or turn that does
+  not fit leaves the blueprint where it was.
+- **Placing changes no district.** Nothing is sent to the backend. The next plan or edit
+  sends each rectangle as `options.reserved`. **Replan factory** can still move automatic
+  sites, as before. Belt routes under a newly placed blueprint are dropped. Generate them again.
+- **Estimates** have a dashed outline, a hatched fill and the word Estimated. The library does
+  not know the exact size of every entity, so the real blueprint may need more or less space.
+- **Undo, redo and saves** include placements. A plan with blueprints is saved as
+  `gfoe-planner/0.4`, which older versions refuse to open. Without any, the format is
+  unchanged, and older saves still open. **Save plan** needs a generated factory.
+- **Missing blueprints.** The save holds a library ID, name and rectangle, not the blueprint.
+  If the library no longer has it, the rectangle stays reserved and the page says so.
+- **Limits.** Up to 64 reserved areas, the backend's limit. Placements do not check whether
+  entities can be built, powered or connected, and are not exported to Factorio.
+
+### Verify blueprint placement
+
+Uses synthetic blueprints and a **new, temporary** library, never your own. From the
+repository root, with the [Playwright setup](#verify-3b1):
+
+```powershell
+python -B -m experimental.gui.fixtures.standin --port 8865 --blueprint-catalog "$env:TEMP\gfoe-placement.sqlite3"
+python -m http.server 8866 --bind 127.0.0.1 --directory experimental/gui
+node experimental/gui/verify-placement.cjs --screenshots
+```
 
 ## Interactive Factory Expansion (3C.2)
 
@@ -47,7 +102,7 @@ again after switching history or reopening a plan.
 
 Managed saves use `gfoe-planner/0.3`. Reimport the exact same map, then choose
 **Open plan**. The workspace rechecks the saved decisions with the backend.
-Unmanaged plans use 0.2. Existing 0.2 files and the 0.1 inputs migration remain
+Unmanaged plans use 0.2. Plans with [placed blueprints](#place-blueprints-by-hand) use 0.4. Existing 0.2 files and the 0.1 inputs migration remain
 supported. Saves exclude map contents and generated routes.
 
 ### Verify 3C.2
@@ -374,7 +429,8 @@ Trees and rocks are freely removable. Water, unscanned land, deposits, existing 
 | **Fit**, or `0` | Show all scanned land |
 | **Fit factory** | Frame placed districts |
 | Click, or `Enter` for the middle of the view | Place a destination while marking |
-| `Esc` | Stop marking |
+| `Esc` | Stop marking or placing |
+| `R`, `Q`, `Delete` | [Rotate, copy and delete](#place-blueprints-by-hand) |
 
 The six layer switches are saved in the page address.
 
@@ -407,6 +463,7 @@ A real request never falls back to demo data. If the backend cannot be reached, 
 | `src/destinations.mjs` | Destination pins and their explanations |
 | `src/viewport.mjs`, `src/raster.mjs`, `src/renderer.mjs`, `src/hit.mjs` | Map drawing and picking |
 | `src/results.mjs`, `src/inspector.mjs`, `src/controls.mjs`, `src/app.mjs` | Results, panels and page wiring |
+| `src/placement.mjs` | Placed blueprints: footprint, turning, refused ground and shortcuts |
 | `src/planner.mjs` | Site decisions, map identity, saved plan checks and replay checks |
 | `src/belts.mjs`, `src/belt-grid.mjs`, `src/belt-worker.mjs` | Belt links, tiers, module loads, merging, path search and its worker |
 | `src/belt-view.mjs` | Drawing and wording for routes |
@@ -501,7 +558,7 @@ This does not include the graphics card's own work. The benchmark's frame times 
 - Tested in Chromium browsers on Windows. No touch pinch zoom. See [browser compatibility](#browser-compatibility).
 - The launcher is for Windows PowerShell 5.1. Elsewhere, start both services by hand.
 - Harry confirmed that the [plate bank test](#try-one-plate-bank-in-factorio) in Factorio was completed. No measurements were recorded. No other layout, route or splitter was tested in the game.
-- The backend's `reserved`, `reuse_sites` and `expansion_sites` options have no controls yet. Cliff removal and destinations do.
+- The backend's `reuse_sites` and `expansion_sites` options have no controls yet. Placed blueprints use `reserved`.
 - Destinations are cleared when a map is imported. Marking is off in demo mode.
 - Live targets use the engine catalog. Offline demo and 0.1 compatibility keep a tested copy of the original recipes.
 - The server reprocesses the map on release. Large maps can take several seconds per edit. Recovery tries at most two extra orders and can leave a partial plan.

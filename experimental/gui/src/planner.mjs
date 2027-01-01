@@ -1,10 +1,12 @@
 // Save decisions, never a trusted map or a trusted placement verdict.
+import { MAX_PLACED } from "./placement.mjs";
 import { activeDestinations, buildRequest, MACHINES, productId, RECIPES } from "./request.mjs";
 import { validateManagementState } from "./schema.mjs";
 import { worldToScreen } from "./viewport.mjs";
 
 export const SAVE_FORMAT = "gfoe-planner/0.2";
 const MANAGED = "gfoe-planner/0.3";
+const PLACED = "gfoe-planner/0.4";     // with placed blueprints, managed or not
 const LEGACY = "gfoe-planner/0.1";
 export const emptyDecisions = () => ({ locked: [], manual: [], ore: {} });
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -71,12 +73,13 @@ export async function mapId(text) {
   return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
 }
 
-export function saveData({ file, planned, plan, decisions }) {
+export function saveData({ file, planned, plan, decisions, blueprints = [] }) {
   return {
-    format: plan.management ? MANAGED : SAVE_FORMAT, source: { name: file.name, sha256: file.digest },
+    format: blueprints.length ? PLACED : plan.management ? MANAGED : SAVE_FORMAT, source: { name: file.name, sha256: file.digest },
     form: planned.form, production_request: planned.request, options: planned.options,
     districts: identities(plan), sizes: siteSizes(plan), fixed: fixedSites(plan, decisions, true), decisions,
     ...(plan.management && { management: plan.management.state }),
+    ...(blueprints.length && { blueprints }),
   };
 }
 
@@ -87,9 +90,9 @@ export function parseSave(source) {
   let data;
   try { data = JSON.parse(text); } catch (error) { throw Error(`The file is not valid JSON. ${error.message}`); }
   const format = data?.format;
-  if (format === MANAGED || format === SAVE_FORMAT || format === LEGACY) return data;
+  if (format === PLACED || format === MANAGED || format === SAVE_FORMAT || format === LEGACY) return data;
   if (typeof format === "string" && format.startsWith("gfoe-planner/"))
-    throw Error(`This plan was saved as ${format}. This version reads ${LEGACY}, ${SAVE_FORMAT} and ${MANAGED}.`);
+    throw Error(`This plan was saved as ${format}. This version reads ${LEGACY}, ${SAVE_FORMAT}, ${MANAGED} and ${PLACED}.`);
   if (typeof format === "string" && format.startsWith("gfoe-gui-export/"))
     throw Error("This is an exported report, which cannot be reopened. Choose a file made with Save plan.");
   if (data?.generated_chunks !== undefined)
@@ -135,6 +138,23 @@ function checkForm(form, catalog, legacy) {
   record(form.destinations, "form.destinations", (p, f) => { object(p, f); integer(p.x, `${f}.x`); integer(p.y, `${f}.y`); });
 }
 
+function checkBlueprints(list) {
+  const seen = new Set();
+  array(list, "blueprints");
+  if (list.length > MAX_PLACED) wrong("blueprints", `has more than ${MAX_PLACED} entries`);
+  each(list, "blueprints", (b, f) => {
+    object(b, f);
+    if (!/^blueprint-[1-9]\d{0,8}$/.test(b.id) || seen.has(b.id)) wrong(`${f}.id`, "is not a valid unique ID");
+    seen.add(b.id);
+    for (const key of ["blueprint", "ref"]) if (!/^[a-f0-9]{64}$/.test(b[key])) wrong(`${f}.${key}`, "is not a library ID");
+    string(b.name, `${f}.name`);
+    for (const key of ["x", "y", "width", "height"]) integer(b[key], `${f}.${key}`);
+    for (const key of ["width", "height"]) if (b[key] < 1) wrong(`${f}.${key}`, "must be positive");
+    if (![0, 90, 180, 270].includes(b.orientation)) wrong(`${f}.orientation`, "must be 0, 90, 180 or 270");
+    if (typeof b.estimated !== "boolean") wrong(`${f}.estimated`, "must be true or false");
+  });
+}
+
 /** Checks a parsed save against the loaded map. The backend still has to accept every site. */
 export function readSave(data, digest, catalog) {
   object(data.source, "source");
@@ -167,7 +187,8 @@ export function readSave(data, digest, catalog) {
     object(sizes, "sizes");
     for (const id of decisions.locked) if (!Object.hasOwn(sizes, id)) wrong("sizes", "missing locked footprint for " + id);
   }
-  const managed = data.format === MANAGED;
+  const placed = data.format === PLACED, managed = data.format === MANAGED || (placed && data.management !== undefined);
+  if (placed) checkBlueprints(data.blueprints);
   if (managed) {
     try { validateManagementState(data.management, "management"); }
     catch (error) { throw Error(`Invalid saved plan: ${error.message}. Nothing was changed.`); }
@@ -181,8 +202,9 @@ export function readSave(data, digest, catalog) {
     const migration = `Older plan on this map. Restore production inputs and destinations? District IDs changed. ` +
       `Cannot restore positions (${Object.keys(fixed).join(", ") || "none"}), locks (${decisions.locked.join(", ") || "none"}) ` +
       `or ore choices (${Object.keys(decisions.ore).join(", ") || "none"}). The original file stays unchanged.`;
-    return { request, options, form, migration, fixed: {}, decisions: emptyDecisions(), districts: {}, sizes: {} };
+    return { request, options, form, migration, fixed: {}, decisions: emptyDecisions(), districts: {}, sizes: {}, blueprints: [] };
   }
   return { request, options, form, fixed: Object.fromEntries(Object.entries(fixed).map(([id, p]) => [id, positionOf(p)])), decisions, districts, sizes,
+    blueprints: placed ? data.blueprints : [],
     ...(managed && { management: data.management }) };
 }

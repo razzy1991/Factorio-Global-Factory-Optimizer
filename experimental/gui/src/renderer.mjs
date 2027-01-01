@@ -3,10 +3,11 @@ import { drawRoutes } from "./belt-view.mjs";
 import { tierEntity } from "./belts.mjs";
 import { PIN_HEIGHT, pinTip } from "./destinations.mjs";
 import { drawEntities } from "./entities.mjs";
+import { drawLibrary } from "./library-preview.mjs";
 import { CHUNK, PALETTE } from "./raster.mjs";
 import { gridStep, visibleBounds, worldToScreen } from "./viewport.mjs";
 
-const PIN = "#ee7fd5", PROPOSED = "#55c7e0", SELECTED = "#f0932b", DETAIL_SCALE = 6;
+const PIN = "#ee7fd5", PROPOSED = "#55c7e0", SELECTED = "#f0932b", BLUEPRINT = "#c3a6ff", DETAIL_SCALE = 6;
 const FONT = '12px "Segoe UI", system-ui, sans-serif';
 
 const HALVINGS = 4;
@@ -39,7 +40,7 @@ function hatch(ctx, color) {
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext("2d");
-  const hatches = { [PROPOSED]: hatch(ctx, PROPOSED), [SELECTED]: hatch(ctx, SELECTED) };
+  const hatches = { [PROPOSED]: hatch(ctx, PROPOSED), [SELECTED]: hatch(ctx, SELECTED), [BLUEPRINT]: hatch(ctx, BLUEPRINT) };
   let images = null, map = null, ratio = 1;
 
   const overlaps = (r, v) => r.x < v.max_x && r.y < v.max_y && r.x + r.width > v.min_x && r.y + r.height > v.min_y;
@@ -132,22 +133,51 @@ export function createRenderer(canvas) {
     }
   }
 
+  function drawPlaced(view, p) {
+    if (p.layout && view.scale >= 1) {
+      drawLibrary(ctx, p.layout, { x: view.x - p.x, y: view.y - p.y, scale: view.scale }, canvas.clientWidth, canvas.clientHeight);
+    }
+  }
+
+  /** Solid outline for a known footprint. Hatched and dashed when it is an estimate or cannot be drawn. */
+  function drawBlueprints(view, visible, blueprints, selected, entityView) {
+    for (const p of blueprints) {
+      if (!overlaps(p, visible)) continue;
+      const color = p.id === selected ? SELECTED : BLUEPRINT, box = place(view, p), uncertain = p.estimated || p.lost;
+      ctx.fillStyle = entityView && p.layout && view.scale >= 1 ? "#241f33e0" : color + "38";
+      ctx.fillRect(...box);
+      if (entityView) drawPlaced(view, p);
+      if (uncertain) {
+        ctx.fillStyle = hatches[color];
+        ctx.fillRect(...box);
+        ctx.setLineDash([6, 4]);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = p.id === selected ? 3 : 2;
+      ctx.strokeRect(...box);
+      ctx.setLineDash([]);
+    }
+  }
+
+  const blueprintLines = (p) => [p.name.length > 40 ? p.name.slice(0, 39) + "…" : p.name,
+    `${p.lost ? "No drawing · " : ""}${p.estimated ? "Estimated " : ""}${p.width} × ${p.height} · ${p.orientation}° · Space only`];
+
   function drawLabels(view, visible, placements, selected, locked, explicit) {
     ctx.font = FONT;
     ctx.textBaseline = "top";
     const used = [];
     for (const p of [...placements].sort((a, b) => (b.id === selected) - (a.id === selected))) {
       if (!overlaps(p, visible)) continue;
-      const [x, y] = place(view, p), lines = [p.id + (explicit.has(p.id) ? " · EXPLICIT" : "") + (locked.includes(p.id) ? " · LOCKED" : ""),
+      const [x, y] = place(view, p), lines = p.blueprint ? blueprintLines(p) : [p.id + (explicit.has(p.id) ? " · EXPLICIT" : "") + (locked.includes(p.id) ? " · LOCKED" : ""),
         `${p.layout?.status ?? (p.catalog ? "Catalog" : "est.")} ${p.width} × ${p.height} · ${p.orientation ?? 0}°`];
       const box = { x: x + 4, y: y + 4, width: Math.max(...lines.map((t) => ctx.measureText(t).width)) + 10, height: 34 };
       // A small footprint would vanish under its own label, so the label goes above it.
-      if (p.width * view.scale < box.width + 8 || p.height * view.scale < box.height * 2 || (p.layout && view.scale < 10)) Object.assign(box, { x: x - 1, y: y - box.height - 4 });
+      if (p.width * view.scale < box.width + 8 || p.height * view.scale < box.height * 2 || ((p.layout || p.blueprint) && view.scale < 10)) Object.assign(box, { x: x - 1, y: y - box.height - 4 });
       if (used.some((u) => overlaps(box, { min_x: u.x, min_y: u.y, max_x: u.x + u.width, max_y: u.y + u.height }))) continue;
       used.push(box);
       ctx.fillStyle = "rgb(12 13 14 / .86)";
       ctx.fillRect(box.x, box.y, box.width, box.height);
-      ctx.fillStyle = p.id === selected ? SELECTED : PROPOSED;
+      ctx.fillStyle = p.id === selected ? SELECTED : p.blueprint ? BLUEPRINT : PROPOSED;
       ctx.fillText(lines[0], box.x + 5, box.y + 3);
       ctx.fillStyle = "#c9c8c2";
       ctx.fillText(lines[1], box.x + 5, box.y + 18);
@@ -239,7 +269,7 @@ export function createRenderer(canvas) {
       canvas.width = Math.round(canvas.clientWidth * ratio);
       canvas.height = Math.round(canvas.clientHeight * ratio);
     },
-    draw({ view, layers, placements, plan, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true, belts = [], beltTier }) {
+    draw({ view, layers, placements, blueprints = [], plan, selected, pins = [], legs = [], decisions, ghost, choosing, entityView = true, belts = [], beltTier }) {
       const width = canvas.clientWidth, height = canvas.clientHeight, visible = visibleBounds(view, width, height);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -254,9 +284,10 @@ export function createRenderer(canvas) {
       const explicit = new Set(plan?.instances?.filter((i) => i.explicit).map((i) => i.id));
       if (layers.has("districts")) drawDistricts(view, visible, placed, selected, entityView, beltTier, explicit);
       if (layers.has("districts")) drawLegs(view, legs);
+      drawBlueprints(view, visible, blueprints, selected, entityView);
       drawRoutes(ctx, belts, (x, y) => worldToScreen(view, x, y), view.scale);
       if (layers.has("grid")) drawGrid(view, width, height, visible);
-      if (layers.has("labels")) drawLabels(view, visible, placed, selected, decisions.locked, explicit);
+      if (layers.has("labels")) drawLabels(view, visible, [...placed, ...blueprints], selected, decisions.locked, explicit);
       const site = placements.find((p) => p.id === selected);
       if (site && (choosing || layers.has("districts"))) drawSources(view, site, choosing);
       drawPins(view, pins);
@@ -266,8 +297,13 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = ghost.pending ? "#fff" : "#ff655c";
         ctx.lineWidth = 3;
         ctx.fillRect(...box);
-        if (entityView) drawEntities(ctx, ghost, box, view.scale, (e) => tierEntity(ghost, e, beltTier));
+        if (entityView && ghost.blueprint) drawPlaced(view, ghost);
+        else if (entityView) drawEntities(ctx, ghost, box, view.scale, (e) => tierEntity(ghost, e, beltTier));
+        // Tint again above a dense blueprint, so a refused site still reads as red.
+        if (ghost.blueprint && !ghost.pending) ctx.fillStyle = "#ff453a70", ctx.fillRect(...box);
+        ctx.setLineDash(ghost.estimated || ghost.lost ? [6, 4] : []);
         ctx.strokeRect(...box);
+        ctx.setLineDash([]);
       }
     },
   };

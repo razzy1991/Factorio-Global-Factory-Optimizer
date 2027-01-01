@@ -1,14 +1,28 @@
 ﻿# GFOE - Current handoff
 
-## Current checkpoint · Blueprint annotations
+## Current checkpoint · Manual blueprint placement (PR 1 of 2)
 
-[Draft PR #46](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/46) from `e11edbc`. Code checked at `fa87e66`. [CLI, Python API and Factorio replay](experimental/gfoe/intelligence/README.md#blueprint-annotations).
+[Draft PR #47](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/47) from `e11edbc`. [Use, keys, limits and replay](experimental/gui/README.md#place-blueprints-by-hand) · [Beside a factory](experimental/gui/screenshots/placement.png) · [Estimated footprint](experimental/gui/screenshots/placement-estimated.png)
+
+- Blueprint Library entries can be placed, dragged, turned in four directions, copied and deleted on the planner map. They are space only. Only `experimental/gui/` changed.
+- Each rectangle goes to the planner and router as `options.reserved`. The backend adds reserved areas to managed plans for good, so the page keeps its own out of the saved management state. A moved or deleted blueprint frees its old ground.
+- Refusals mirror the planner's rules. On the synthetic map they agree with the routing grid on every sampled rectangle, with and without cliff consent.
+
+**Verified.** 220 GUI tests on Harry's PC, 13 of them new. A new Chrome check with the live engine, stand-in banks and synthetic blueprints covers placing before and after a plan, refusals, dropped and rerouted belts, all keys, drag, undo, managed edits, save, reopen, a missing blueprint and an older save. The same targets gave identical production with and without a blueprint. The existing library, management and belt checks still pass.
+
+**Not verified.** Harry's private blueprints and maps, touch input, and anything in Factorio. Estimated footprints can be wrong. No buildability, power or connection is checked.
+
+Next: Harry's review. Hand-drawn belts are PR 2 and wait for Harry's go-ahead.
+
+## Previous checkpoint · Blueprint annotations
+
+[Merged PR #46](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/46) from `e11edbc`. Code checked at `fa87e66`. [CLI, Python API and Factorio replay](experimental/gfoe/intelligence/README.md#blueprint-annotations).
 
 - Save local revisions by blueprint ID, source copy, analysis schema, prototypes hash and notes. Pass saved keys explicitly to the planner. It reanalyzes the original against the plan's game data and uses importer geometry for matching `blueprint-backed` districts.
 - One plain electric plate column and one plain advanced circuit module are supported. The latter needs declared external plastic supply. One whole module must fit the district. Managed edits, hand placement and construction approval remain outside this path.
 - Synthetic CLI replay preserved both decoded originals. Two furnaces modeled 75 iron plates/min. Six assembling machine 2s modeled 45 advanced circuits/min. Doubling the recipe time in a synthetic snapshot reduced that to 22.5/min. The GUI validator accepted the opted-in plan. All eight ordinary engine fixtures matched.
 - Across runs, 329 Python tests passed and 16 skipped for absent private maps, captures or pinned catalogs. The rerun with pinned jsonschema and Windows CIM access passed all 48 affected tests. All 207 GUI tests passed.
-- Harry to import `electric-iron` and `advanced-circuit` in Factorio and check the belts, inserters and sustained output. No in-game verification. Stop for review.
+- Harry confirmed both synthetic blueprints, `electric-iron` and `advanced-circuit`, worked as intended in Factorio. The rates above are modeled.
 
 ## Previous checkpoint · Blueprint Intelligence v0.1
 

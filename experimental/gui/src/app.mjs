@@ -10,8 +10,9 @@ import { ImportError, parseExport } from "./importer.mjs";
 import { renderInspector } from "./inspector.mjs";
 import { formatLayers, LAYERS, parseLayers } from "./layers.mjs";
 import { buildRasters, PALETTE } from "./raster.mjs";
-import { addOperation, addedDistrict, guarded, managementRequest, removalBlock } from "./management.mjs";
-import { invalidateRoutes } from "./route-invalidation.mjs";
+import { addOperation, addedDistrict, guarded, managementRequest, ownReserved, removalBlock } from "./management.mjs";
+import { blueprintAt, footprint, MAX_PLACED, nextId, obstruction, reservedAreas, shortcut, turn, withLayout } from "./placement.mjs";
+import { dropRoutes, invalidateRoutes } from "./route-invalidation.mjs";
 import { itemName } from "./request.mjs";
 import { checkReplay, emptyDecisions, fixedSites, identities, mapId, parseSave, patchAt, positionOf, readSave, rotate, same, saveData, siteSizes } from "./planner.mjs";
 import { rejectedSites, releaseSite } from "./planner.mjs";
@@ -26,7 +27,7 @@ import { setupLibrary } from "./library.mjs";
 const $ = (id) => document.getElementById(id);
 const canvas = $("map"), renderer = createRenderer(canvas);
 const realApi = createApi();
-setupLibrary(realApi);
+setupLibrary(realApi, { blocked: placingBlock, place: startPlacing });
 const loadFixture = async (name) => {
   const response = await fetch(new URL(`../fixtures/${name}`, import.meta.url));
   if (!response.ok) throw new Error(`Missing fixture ${name}`);
@@ -41,10 +42,15 @@ const state = {
   view: { x: 0, y: 0, scale: 1 }, pointer: null,
   picking: null,          // the product whose destination is being marked
   decisions: emptyDecisions(), choosing: false, ghost: null,
+  blueprints: [],         // placed by hand, space only
+  placing: null,          // the blueprint in hand, not on the map yet
 };
 const history = createHistory();
 const selectedSite = () => state.plan?.placements.find((p) => p.id === state.selected);
-const editable = () => state.plan && !state.demoMode && !state.busy && !isStale();
+const selectedBlueprint = () => state.blueprints.find((b) => b.id === state.selected);
+/** Blueprints need only a map. Districts also need a plan. */
+const settled = () => Boolean(state.map) && !state.demoMode && !state.busy && !isStale();
+const editable = () => state.plan && settled();
 let fileRead = 0;
 let job = null;           // the request in progress
 
@@ -80,7 +86,8 @@ function stop() {
 
 function clearPlan() {
   history.clear();
-  Object.assign(state, { plan: null, planned: null, selected: null, decisions: emptyDecisions(), choosing: false, ghost: null });
+  Object.assign(state, { plan: null, planned: null, selected: null, decisions: emptyDecisions(), choosing: false, ghost: null,
+    blueprints: [], placing: null });
   feedback();
 }
 
@@ -98,7 +105,7 @@ function setMap(map) {
 
 async function importFile(file) {
   if (!file) return;
-  if (state.plan && !state.demoMode && !confirm("Replacing the map clears this plan, locks and undo history. Save first to keep them. Continue?")) return;
+  if ((state.plan || state.blueprints.length) && !state.demoMode && !confirm("Replacing the map clears this plan, placed blueprints, locks and undo history. Save first to keep them. Continue?")) return;
   if (state.demoMode) setDemo(false);
   const read = ++fileRead;
   stop();
@@ -131,6 +138,12 @@ function generate(fresh = false) {
     clearPlan();
     return run("plan", (signal) => api().plan({ mapText: state.file.text, request, options, signal }),
       (plan) => Object.assign(state, { plan, planned }));
+  }
+  // Only withdrawn cliff consent can do this. The backend never checks reserved areas against the map.
+  const covered = state.blueprints.find(blocked);
+  if (covered) {
+    feedback(`${covered.name}: ${blocked(covered)}. Allow cliff removal again, or restore the inputs and move the blueprint.`, true);
+    return;
   }
   const decisions = fresh ? emptyDecisions() : state.decisions;
   const fixed = !fresh && state.plan ? fixedSites(state.plan, decisions) : {};
@@ -205,6 +218,7 @@ const controls = createControls($("controls"), { onSubmit: generate, onChange: (
   state.rejected = [];
   if (state.picking && !controls.hasTarget(state.picking)) return pick(null);
   state.choosing = false;
+  state.placing = null;
   state.ghost = null;
   feedback();
   update();
@@ -296,7 +310,7 @@ $("generate-belts").addEventListener("click", () => {
     endRouting();
     $("belt-report").replaceChildren(el("p", { className: "failure" }, "Routing failed. ", event.message));
   };
-  router.postMessage(routeJob(state.plan, state.map, state.planned.options, available, job.tier));
+  router.postMessage(routeJob(state.plan, state.map, { ...state.planned.options, ...reservedOption() }, available, job.tier));
   proposal = null;
   $("belt-report").replaceChildren(el("p", { className: "dim" }, "Routing…"));
   update();
@@ -384,8 +398,8 @@ function update() {
   $("save").disabled = !editable();
   $("open").disabled = !state.map || !state.catalog || state.demoMode || Boolean(state.busy);
   $("open").title = state.map ? "" : "Import the map this plan was saved for first";
-  $("undo").disabled = !history.canUndo || !editable();
-  $("redo").disabled = !history.canRedo || !editable();
+  $("undo").disabled = !history.canUndo || !settled();
+  $("redo").disabled = !history.canRedo || !settled();
   $("demo-banner").hidden = !showsDemoData({ ...state, summary: state.file?.summary });
   $("demo-mode").checked = state.demoMode;
   $("scenario").hidden = !state.demoMode;
@@ -393,8 +407,10 @@ function update() {
   $("empty").hidden = Boolean(state.map || state.busy || state.file);
   controls.body.inert = !state.catalog && !state.demoMode;
   controls.setMarking({ picking: state.picking, canMark: Boolean(state.map) && !state.demoMode });
-  canvas.classList.toggle("picking", Boolean(state.picking || state.choosing));
-  $("picking").hidden = !state.picking;
+  canvas.classList.toggle("picking", Boolean(state.picking || state.choosing || state.placing));
+  $("picking").hidden = !state.picking && !state.placing;
+  if (state.placing) $("picking").replaceChildren(el("strong", {}, ""), `Click to place ${state.placing.name}` +
+    `${state.placing.estimated ? " (estimated footprint)" : ""}. R rotates, drag pans, Esc cancels.`);
   if (state.picking) $("picking").replaceChildren(el("span", {}, ""), `Click where ${itemName(state.picking)} should be delivered. Drag to pan, Esc to cancel.`);
   controls.setButton(state.busy === "plan" ? { label: "Cancel", disabled: false, note: "Waiting for the plan." } : {
     label: state.demoMode ? "Show demo plan" : state.plan ? "Replan factory" : "Generate factory",
@@ -414,31 +430,33 @@ function feedback(message = "", bad = false) {
   note.classList.toggle("bad", bad);
 }
 
-const snapshot = ({ plan, planned, decisions, selected, panel }) => ({ plan, planned, decisions, selected, panel });
+const snapshot = ({ plan, planned, decisions, selected, panel, blueprints }) => ({ plan, planned, decisions, selected, panel, blueprints });
 /** Call once per accepted change. A drag reaches this only through its release. */
-function remember(label) {
-  if (state.plan) history.record(label, snapshot(state));
+function remember(label, always = false) {
+  if (always || state.plan || state.blueprints.length) history.record(label, snapshot(state));
 }
 
 function step(kind) {
-  if (!editable() || drag) return;
-  const entry = history[kind](snapshot(state));
+  if (!settled() || drag) return;
+  const placed = state.blueprints, entry = history[kind](snapshot(state));
   if (!entry) return;
-  Object.assign(state, entry.state, { choosing: false, picking: null, ghost: null, error: null });
+  Object.assign(state, entry.state, { choosing: false, picking: null, placing: null, ghost: null, error: null });
   state.rejected = [];
-  controls.restore(state.planned.form);
+  if (state.planned) controls.restore(state.planned.form);
+  if (placed !== state.blueprints) clearCrossed();
   feedback(`${kind === "undo" ? "Undid" : "Redid"} ${entry.label}.`);
   update();
 }
 
 function propose({ planned = state.planned, fixed, decisions, previous = state.plan && identities(state.plan),
-  message = "", label = "replan", opening = false, sizes, overview = opening, fresh = false,
+  message = "", label = "replan", opening = false, blueprints = state.blueprints, sizes, overview = opening, fresh = false,
   accepted = !opening && !fresh ? state.plan?.management?.state : undefined, operation, reposition }) {
   const { request, options } = planned;
   fileRead++;
   const before = state.plan;
   const mapText = state.file.text;
   state.picking = null;
+  state.placing = null;
   state.choosing = false;
   if (!state.ghost?.pending) state.ghost = null;
   feedback("Checking sites…");
@@ -446,7 +464,7 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
     try {
       let prior = accepted;
       const call = (sites, management) => realApi.plan({ mapText, request,
-        options: { ...options, fixed: sites, ore: decisions.ore }, management, signal });
+        options: { ...options, fixed: sites, ore: decisions.ore, ...reservedOption(blueprints) }, management, signal });
       if (operation && !prior) {
         // Adopt the exact currently placed sites before asking for an edit by stable ID.
         const adopt = fixedSites(before, decisions, true);
@@ -460,7 +478,7 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
         prior && managementRequest(prior, operation, released, reposition));
       if (!plan.engine) throw Error("Expected a production engine response. Restart the backend.");
       checkReplay(plan, previous, fixed, decisions, opening ? sizes : siteSizes(state.plan));
-      return plan;
+      return ownReserved(plan, accepted?.options.reserved);
     } catch (error) {
       if (signal.aborted) return;
       if (!state.plan && !opening) { feedback(); throw error; }
@@ -481,12 +499,9 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
     if (!opening && !fresh && plan.management && proposal?.plan === before &&
         planned.options.allow_cliff_removal === state.planned.options.allow_cliff_removal) {
       proposal = invalidateRoutes(proposal, before, plan, beltTier());
-      $("belt-report").replaceChildren(el("p", { className: "dim" },
-        proposal.invalidated ? `${proposal.invalidated} ${proposal.invalidated === 1 ? "route" : "routes"} invalidated. ` : "",
-        proposal.routes.length ? "Unaffected belts remain visible. " : "",
-        "Generate Belt Routes to update the full proposal."));
+      showDropped();
     }
-    Object.assign(state, { plan, planned, decisions: nextDecisions, ghost: null });
+    Object.assign(state, { plan, planned, decisions: nextDecisions, blueprints, ghost: null });
     if (operation) {
       const added = addedDistrict(before, plan);
       state.selected = added ?? null;
@@ -494,7 +509,7 @@ function propose({ planned = state.planned, fixed, decisions, previous = state.p
       $("inspector").scrollTop = 0;
       fitFactory();
     }
-    if (overview || !selectedSite()) state.selected = null;
+    if (overview || !(selectedSite() || selectedBlueprint())) state.selected = null;
     if (overview) { state.panel = "overview"; $("inspector").scrollTop = 0; }
     if (overview) fitFactory();
     const outcome = plan.status === "infeasible" ? "HTTP 422 · Insufficient supply or machine capacity. Deficits are shown in Overview."
@@ -547,12 +562,16 @@ function assign(p, patch) {
 }
 
 function updateEditor() {
-  const p = selectedSite(), panel = $("editor");
+  const p = selectedSite(), panel = $("editor"), placed = selectedBlueprint();
+  if (placed && settled() && !state.rejected.length) {
+    panel.hidden = false;
+    return editBlueprint(panel, placed);
+  }
   panel.hidden = !state.plan || state.demoMode || Boolean(state.busy) || (!p && !isStale() && !state.rejected.length);
   if (panel.hidden) return;
   const button = (label, onclick, disabled = false) => el("button", { type: "button", onclick, disabled }, label);
   const reset = button("New plan", () => {
-    if (confirm("Generate from the current inputs without explicit districts, sites, locks or ore choices?")) generate(true);
+    if (confirm("Generate from the current inputs without explicit districts, sites, locks or ore choices? Placed blueprints stay.")) generate(true);
   }, Boolean(state.busy));
   if (isStale() || state.rejected.length) {
     const actions = state.rejected.map((id) => {
@@ -578,7 +597,7 @@ function updateEditor() {
   const guard = guarded(state.plan, p.id);
   const removeWhy = removalBlock(state.plan, state.decisions, p.id);
   const explicit = state.plan.instances.find((i) => i.id === p.id)?.explicit;
-  const placed = p.status === "placed", patch = p.assigned_patch;
+  const sited = p.status === "placed", patch = p.assigned_patch;
   const fallback = state.plan.gaps?.missing_layouts.find((g) => g.districts.includes(p.id));
   const choices = p.patches ?? [];
   const source = patch ?? choices.find((v) => same(v.anchor, ore[p.id]));
@@ -605,16 +624,12 @@ function updateEditor() {
     fallback && el("p", {}, fallback.reason),
     el("p", {}, p.schematic ? `${p.schematic.repeats} catalog modules · ${p.schematic.reserved} reserved`
       : p.catalog ? `Catalog #${p.catalog.index} · ${p.catalog.core.join(" × ")} + ${p.catalog.access} access per side` : "Estimated footprint",
-      placed ? ` · ${p.width} × ${p.height} · ${p.orientation}°` : ` · ${p.reason}`),
-    placed && button("Zoom to district", () => {
-      state.view = fitBounds({ min_x: p.x, min_y: p.y, max_x: p.x + p.width, max_y: p.y + p.height },
-        canvas.clientWidth, canvas.clientHeight, 68);
-      draw();
-    }),
-    placed && button("Rotate 90°", () => adjust(rotate(p)), held || guard),
-    !placed && placeAt(0),
-    !placed && placeAt(90),
-    placed && !guard && button(held ? "Unlock" : "Lock", () => {
+      sited ? ` · ${p.width} × ${p.height} · ${p.orientation}°` : ` · ${p.reason}`),
+    sited && button("Zoom to district", () => zoomTo(p)),
+    sited && button("Rotate 90°", () => adjust(rotate(p)), held || guard),
+    !sited && placeAt(0),
+    !sited && placeAt(90),
+    sited && !guard && button(held ? "Unlock" : "Lock", () => {
       remember(`${held ? "unlock" : "lock"} of ${p.id}`);
       state.choosing = false;
       state.decisions = { ...state.decisions, locked: held ? locked.filter((id) => id !== p.id) : [...locked, p.id] };
@@ -647,11 +662,160 @@ function updateEditor() {
   ].filter(Boolean));
 }
 
+// Placed blueprints. They reserve space and never reach the production request.
+
+const shapes = new Map();     // library blueprint ID to its footprint and drawing, or to why there is none
+const drawn = (p) => withLayout(p, shapes.get(p.blueprint));
+const reservedOption = (list = state.blueprints) => list.length ? { reserved: reservedAreas(list) } : {};
+
+/** Why this rectangle cannot be used now, or null. */
+function blocked(p) {
+  return obstruction(state.map, p, { sites: state.plan?.placements, blueprints: state.blueprints.filter((b) => b.id !== p.id),
+    options: { ...controls.options(), reserved: state.plan?.management?.state.options.reserved } });
+}
+
+function placingBlock() {
+  if (state.demoMode) return "Turn off demo mode to place blueprints.";
+  if (!state.map) return state.busy ? "Wait for the map to load." : "Import a map first.";
+  if (state.busy) return "Wait for the plan to finish.";
+  if (isStale()) return "The inputs changed. Replan or restore them first.";
+  const areas = state.blueprints.length + (state.plan?.management?.state.options.reserved?.length ?? 0);
+  return areas >= MAX_PLACED ? `The planner accepts up to ${MAX_PLACED} reserved areas.` : null;
+}
+
+function startPlacing(entry, layout) {
+  const shape = footprint(entry, layout);
+  shapes.set(entry.id, shape);
+  hold({ blueprint: entry.id, ref: entry.ref, name: entry.name || "Unnamed blueprint", x: 0, y: 0,
+    width: shape.width, height: shape.height, orientation: 0, estimated: shape.estimated });
+}
+
+/** Takes a blueprint in hand. It follows the pointer until it is placed or cancelled. */
+function hold(blueprint) {
+  const why = placingBlock();
+  if (why) return feedback(why, true);
+  select(null);
+  state.picking = null;
+  state.placing = blueprint;
+  update();
+  canvas.focus();
+}
+
+/** The blueprint in hand at the pointer, or in the middle of the view for the keyboard. */
+function aimed() {
+  const p = state.placing, at = state.pointer ?? { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
+  const { x, y } = screenToWorld(state.view, at.x, at.y);
+  const next = { ...p, x: Math.round(x - p.width / 2), y: Math.round(y - p.height / 2) }, why = blocked(next);
+  return { ...drawn(next), pending: !why, why };
+}
+
+function placeBlueprint() {
+  const { why, x, y } = aimed(), id = nextId(state.blueprints);
+  if (why) return feedback(`${why}. Nothing was placed.`, true);
+  setBlueprints([...state.blueprints, { id, ...state.placing, x, y }], `placement of ${state.placing.name}`, id,
+    `Placed ${state.placing.name} at ${x}, ${y}. It reserves space only.`);
+}
+
+function setBlueprints(blueprints, label, selected, message) {
+  remember(label, true);
+  Object.assign(state, { blueprints, selected, placing: null, ghost: null });
+  clearCrossed();
+  feedback(message);
+  update();
+}
+
+/** Moves or turns a placed blueprint, or leaves it alone and says why. */
+function changeBlueprint({ id, x, y, width, height, orientation }, verb) {
+  const before = state.blueprints.find((b) => b.id === id), next = { ...before, x, y, width, height, orientation };
+  const why = !same(before, next) && blocked(next);
+  if (why || same(before, next)) {
+    state.ghost = null;
+    feedback(why ? `${why}. ${before.name} was not changed.` : "Position unchanged.", Boolean(why));
+    return draw();
+  }
+  setBlueprints(state.blueprints.map((b) => (b === before ? next : b)), `${verb} of ${before.name}`, id,
+    `${before.name} is at ${x}, ${y} · ${orientation}°`);
+}
+
+const copyBlueprint = ({ id, ...blueprint }) => hold(blueprint);
+const deleteBlueprint = (b) => setBlueprints(state.blueprints.filter((other) => other !== b), `deletion of ${b.name}`, null, `Deleted ${b.name}.`);
+
+/** R turns whatever is in hand or selected. Districts only have 0 and 90 degrees, so both directions do the same. */
+function rotateSelection(quarter) {
+  const b = selectedBlueprint(), p = selectedSite();
+  if (state.placing) {
+    state.placing = turn(state.placing, quarter);
+    draw();
+  } else if (state.picking || state.choosing) return;
+  else if (b) changeBlueprint(turn(b, quarter), "rotation");
+  else if (p?.status === "placed") {
+    if (state.decisions.locked.includes(p.id)) feedback("District locked. Unlock it before rotating.", true);
+    else if (guarded(state.plan, p.id)) feedback("District protected. It cannot be rotated.", true);
+    else adjust(rotate(p));
+  }
+}
+
+/** Placed blueprints and belts cannot share ground, so routes under one are dropped. The plan stays as it is. */
+function clearCrossed() {
+  if (routing) {
+    endRouting();
+    proposal = null;
+    $("belt-report").replaceChildren(el("p", { className: "dim" }, "Routing stopped because the blueprints changed. Generate Belt Routes again."));
+  }
+  if (!proposal || proposal.plan !== state.plan) return;
+  const kept = dropRoutes(proposal, state.blueprints, beltTier());
+  if (kept.routes.length === proposal.routes.length) return;
+  proposal = kept;
+  showDropped();
+}
+
+function showDropped() {
+  $("belt-report").replaceChildren(el("p", { className: "dim" },
+    proposal.invalidated ? `${proposal.invalidated} ${proposal.invalidated === 1 ? "route" : "routes"} invalidated. ` : "",
+    proposal.routes.length ? "Unaffected belts remain visible. " : "",
+    "Generate Belt Routes to update the full proposal."));
+}
+
+function editBlueprint(panel, b) {
+  const { lost } = drawn(b), button = (label, onclick, title) => el("button", { type: "button", onclick, title }, label);
+  panel.replaceChildren(...[
+    el("button", { className: "close", type: "button", "aria-label": "Close blueprint", onclick: () => select(null) }, "×"),
+    el("h2", {}, b.name),
+    el("p", { className: "explicit" }, "Placed blueprint · Space only"),
+    el("p", {}, `${b.width} × ${b.height} tiles · ${b.x}, ${b.y} · ${b.orientation}°`),
+    b.estimated && el("p", { className: "stale" }, "Estimated footprint. The real blueprint may need more or less space."),
+    lost && el("p", { className: "stale" }, `${lost}. Its saved rectangle stays reserved.`),
+    el("p", { className: "dim" }, "Districts and belt routes stay off it. It never counts toward production, supply or ingredients."),
+    button("Rotate 90°", () => rotateSelection(1), "R, or Shift+R for counterclockwise"),
+    button("Copy", () => copyBlueprint(b), "Q"),
+    button("Delete", () => deleteBlueprint(b), "Delete"),
+    button("Zoom to blueprint", () => zoomTo(b)),
+  ].filter(Boolean));
+}
+
+/** Loads the drawings a saved plan needs. Returns what to tell the player about any that are gone. */
+async function loadShapes(blueprints) {
+  if (!blueprints.length) return "";
+  try {
+    const entries = await realApi.blueprints();
+    await Promise.all([...new Map(blueprints.map((b) => [b.blueprint, b])).values()].map(async (b) => {
+      const copies = entries.filter((e) => e.id === b.blueprint), entry = copies.find((e) => e.ref === b.ref) ?? copies[0];
+      shapes.set(b.blueprint, entry && footprint(entry, await realApi.blueprint(entry, "layout")));
+    }));
+  } catch (error) {
+    for (const b of blueprints) if (!shapes.get(b.blueprint)?.layout) shapes.set(b.blueprint, { lost: `Blueprint Library unavailable. ${error.message}` });
+  }
+  const lost = blueprints.map(drawn).filter((b) => b.lost);
+  return lost.length ? `Kept the space of ${lost.length} blueprint${lost.length === 1 ? "" : "s"} without a drawing: ` +
+    lost.map((b) => `${b.name} (${b.lost})`).join(", ") + "." : "";
+}
+
 // Destinations
 
 /** Starts marking a product's destination, or stops with null. */
 function pick(item) {
   state.choosing = false;
+  state.placing = null;
   state.ghost = null;
   feedback();
   const before = state.picking;
@@ -694,12 +858,20 @@ function pinsAndLegs() {
   return { pins, legs };
 }
 
+const zoomTo = (p) => {
+  state.view = fitBounds({ min_x: p.x, min_y: p.y, max_x: p.x + p.width, max_y: p.y + p.height },
+    canvas.clientWidth, canvas.clientHeight, 68);
+  draw();
+};
+
 function select(id, reveal = false) {
+  const placing = state.placing;
   state.choosing = false;
+  state.placing = null;
   state.ghost = null;
   feedback();
   state.selected = state.selected === id && reveal ? null : id;
-  if (state.selected) state.panel = "districts";
+  if (selectedSite()) state.panel = "districts";
   const site = state.plan?.placements.find((p) => p.id === state.selected && p.status === "placed");
   if (site && reveal) {
     const w = canvas.clientWidth, h = canvas.clientHeight, a = screenToWorld(state.view, 0, 0), b = screenToWorld(state.view, w, h);
@@ -707,6 +879,7 @@ function select(id, reveal = false) {
     const tiny = Math.max(site.width, site.height) * state.view.scale < 80;
     if (!shown || tiny) state.view = fitBounds({ min_x: site.x, min_y: site.y, max_x: site.x + site.width, max_y: site.y + site.height }, w, h, Math.min(w, h) / 4);
   }
+  if (placing) update();
   updateInspector();
   updateEditor();
   if (state.selected) { $("inspector").scrollTop = 0; $("editor").scrollTop = 0; }
@@ -721,7 +894,9 @@ function draw() {
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    renderer.draw({ ...state, entityView: $("view-mode").value === "entity",
+    const ghost = state.placing ? aimed() : state.ghost, note = $("picking").firstChild;
+    if (state.placing && note.textContent !== (ghost.why ? `${ghost.why}. ` : "")) note.textContent = ghost.why ? `${ghost.why}. ` : "";
+    renderer.draw({ ...state, ghost, blueprints: state.blueprints.map(drawn), entityView: $("view-mode").value === "entity",
       belts: $("show-belts").checked ? proposal?.entities : undefined, beltTier: beltTier(),
       placements: state.plan?.placements ?? [], ...pinsAndLegs() });
     readout();
@@ -733,8 +908,8 @@ function readout() {
   if (!state.map) { $("readout").textContent = ""; return; }
   if (!state.pointer) { $("readout").textContent = zoom; return; }
   const at = screenToWorld(state.view, state.pointer.x, state.pointer.y);
-  const district = districtAt(state.plan?.placements ?? [], at.x, at.y);
-  $("readout").textContent = [`x ${Math.floor(at.x)}, y ${Math.floor(at.y)}`, zoom, district && `Proposed ${district}`,
+  const district = districtAt(state.plan?.placements ?? [], at.x, at.y), blueprint = blueprintAt(state.blueprints, at.x, at.y);
+  $("readout").textContent = [`x ${Math.floor(at.x)}, y ${Math.floor(at.y)}`, zoom, district && `Proposed ${district}`, blueprint && `Blueprint ${blueprint.name}`,
     ...tileInfo(state.map, at.x, at.y)].filter(Boolean).join("  ·  ");
 }
 
@@ -760,10 +935,14 @@ canvas.addEventListener("pointerdown", (event) => {
   if (event.button > 1) return;
   canvas.setPointerCapture(event.pointerId);
   const at = position(event);
-  drag = { start: at, last: at, moved: false, pin: state.picking ? null : pinAt(controls.destinations(), state.view, at.x, at.y) };
+  drag = { start: at, last: at, moved: false, pin: state.picking || state.placing ? null : pinAt(controls.destinations(), state.view, at.x, at.y) };
   if (state.choosing || event.button === 1) drag.pin = null;
-  if (!event.button && !drag.pin && !state.picking && !state.choosing && editable() && state.layers.has("districts")) {
-    const world = screenToWorld(state.view, at.x, at.y);
+  const world = screenToWorld(state.view, at.x, at.y), idle = !event.button && !drag.pin && !state.picking && !state.choosing && !state.placing;
+  const blueprint = idle && settled() && blueprintAt(state.blueprints, world.x, world.y);
+  if (blueprint) {
+    select(blueprint.id);
+    drag.blueprint = blueprint;
+  } else if (idle && editable() && state.layers.has("districts")) {
     const id = districtAt(state.plan.placements, world.x, world.y);
     if (id) {
       select(id);
@@ -776,10 +955,15 @@ canvas.addEventListener("pointermove", (event) => {
   state.pointer = position(event);
   if (drag) {
     drag.moved ||= Math.hypot(state.pointer.x - drag.start.x, state.pointer.y - drag.start.y) > 4;
-    if (drag.moved && drag.site) {
+    const held = drag.site ?? drag.blueprint;
+    const x = held && held.x + Math.round((state.pointer.x - drag.start.x) / state.view.scale);
+    const y = held && held.y + Math.round((state.pointer.y - drag.start.y) / state.view.scale);
+    if (drag.moved && drag.blueprint) {
+      const why = blocked({ ...held, x, y });
+      state.ghost = { ...drawn(held), x, y, pending: !why };
+      feedback(why ? `${why}.` : `Move to ${x}, ${y} · Release to place`, Boolean(why));
+    } else if (drag.moved && drag.site) {
       if (drag.locked) return feedback("District locked. Unlock it before moving.", true);
-      const x = drag.site.x + Math.round((state.pointer.x - drag.start.x) / state.view.scale);
-      const y = drag.site.y + Math.round((state.pointer.y - drag.start.y) / state.view.scale);
       state.ghost = { ...drag.site, x, y, pending: true };
       feedback(`Move to ${x}, ${y} · Release to check`);
     } else if (drag.moved && drag.pin) {
@@ -789,14 +973,21 @@ canvas.addEventListener("pointermove", (event) => {
       state.view = panBy(state.view, state.pointer.x - drag.last.x, state.pointer.y - drag.last.y);
       drag.last = state.pointer;
     }
-  } else canvas.classList.toggle("pin", !state.picking && Boolean(pinAt(controls.destinations(), state.view, state.pointer.x, state.pointer.y)));
+  } else canvas.classList.toggle("pin", !state.picking && !state.placing && Boolean(pinAt(controls.destinations(), state.view, state.pointer.x, state.pointer.y)));
   draw();
 });
 const release = (event) => {
   const done = drag && event.type === "pointerup" ? drag : null;
-  if (drag?.site && !done) {
+  if ((drag?.site || drag?.blueprint) && !done) {
     state.ghost = null;
     feedback();
+  } else if (done?.blueprint && done.moved) {
+    drag = null;
+    changeBlueprint(state.ghost, "move");
+  } else if (done && !done.moved && state.placing && !event.button) {
+    drag = null;
+    state.pointer = done.start;
+    placeBlueprint();
   } else if (done?.site && done.moved && !done.locked) {
     adjust(state.ghost);
   } else if (done && !done.moved && state.choosing && editable()) {
@@ -814,9 +1005,10 @@ const release = (event) => {
   } else if (done && !done.moved && state.picking) {
     state.pointer = done.start;
     placeMark();
-  } else if (drag && !drag.moved && event.type === "pointerup" && state.plan && state.layers.has("districts")) {
-    const at = screenToWorld(state.view, drag.start.x, drag.start.y);
-    select(districtAt(state.plan.placements, at.x, at.y));
+  } else if (drag && !drag.moved && !state.placing && event.type === "pointerup") {
+    const at = screenToWorld(state.view, drag.start.x, drag.start.y), districts = state.plan && state.layers.has("districts");
+    const hit = blueprintAt(state.blueprints, at.x, at.y);
+    if (hit || districts || selectedBlueprint()) select(hit?.id ?? (districts ? districtAt(state.plan.placements, at.x, at.y) : null));
   }
   drag = null;
   canvas.classList.remove("dragging");
@@ -833,7 +1025,11 @@ canvas.addEventListener("wheel", (event) => {
 canvas.addEventListener("keydown", (event) => {
   const pan = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[event.key];
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.key === "Enter" && state.picking) { placeMark(); event.preventDefault(); return; }
+  if (event.key === "Enter" && (state.picking || state.placing)) {
+    if (state.placing) placeBlueprint(); else placeMark();
+    event.preventDefault();
+    return;
+  }
   if (pan) { state.view = panBy(state.view, ...pan); draw(); } else if (event.key === "+" || event.key === "=") zoom(1.5);
   else if (event.key === "-") zoom(1 / 1.5);
   else if (event.key === "0") fit();
@@ -842,14 +1038,25 @@ canvas.addEventListener("keydown", (event) => {
 });
 
 addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  if (state.busy) return;
-  if (state.picking) pick(null);
-  drag = null;
-  state.choosing = false;
-  state.ghost = null;
-  feedback();
-  update();
+  const action = shortcut(event, $("library").open), b = selectedBlueprint();
+  if (!action || state.busy) return;
+  if (action === "cancel") {
+    if (state.picking) pick(null);
+    drag = null;
+    state.choosing = false;
+    state.placing = null;
+    state.ghost = null;
+    feedback();
+    update();
+    return;
+  }
+  if (drag || !settled()) return;
+  if (action === "clockwise") rotateSelection(1);
+  else if (action === "counterclockwise") rotateSelection(-1);
+  else if (!b) return;
+  else if (action === "copy") copyBlueprint(b);
+  else deleteBlueprint(b);
+  event.preventDefault();
 });
 
 // Page wiring
@@ -882,7 +1089,7 @@ $("scenario").addEventListener("change", (event) => {
   if (state.map) generate(); else update();
 });
 $("demo-mode").addEventListener("change", (event) => {
-  if (event.target.checked && state.plan && !confirm("Demo mode clears the current plan and locks. Continue?")) return update();
+  if (event.target.checked && (state.plan || state.blueprints.length) && !confirm("Demo mode clears the current plan, placed blueprints and locks. Continue?")) return update();
   setDemo(event.target.checked);
 });
 $("empty-sample").addEventListener("click", async () => {
@@ -900,7 +1107,8 @@ function download({ filename, data }) {
   el("a", { href: url, download: filename }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
-$("export").addEventListener("click", () => download(exportPlan({ plan: state.plan, ...state.planned, summary: state.file.summary })));
+$("export").addEventListener("click", () => download(exportPlan({ plan: state.plan, ...state.planned,
+  options: { ...state.planned.options, ...reservedOption() }, summary: state.file.summary })));
 $("save").addEventListener("click", () => download({ filename: "factory.gfoe.json", data: saveData(state) }));
 const opener = el("input", { type: "file", accept: ".json", hidden: true, id: "plan-file" });
 document.body.append(opener);
@@ -913,13 +1121,20 @@ opener.addEventListener("change", async () => {
   try {
     const source = await file.text();
     if (read !== fileRead || before !== state.plan || map !== state.file || state.busy) return;
-    const { fixed, decisions, districts, sizes, migration, management, ...planned } = readSave(parseSave(source), map.digest, state.catalog);
+    const { fixed, decisions, districts, sizes, migration, management, blueprints, ...planned } = readSave(parseSave(source), map.digest, state.catalog);
+    for (const b of blueprints) {
+      const why = obstruction(state.map, b, { blueprints: blueprints.filter((other) => other !== b),
+        options: { ...planned.options, reserved: management?.options.reserved } });
+      if (why) throw Error(`Invalid saved plan: blueprint ${b.name}. ${why}. Nothing was changed.`);
+    }
+    const lost = await loadShapes(blueprints);
+    if (read !== fileRead || before !== state.plan || map !== state.file || state.busy) return;
     if (migration && !confirm(migration)) return;
-    if (state.plan && !confirm("Replace the current districts, sites and locks with this saved plan? You can undo this.")) return;
+    if ((state.plan || state.blueprints.length) && !confirm("Replace the current districts, sites, locks and placed blueprints with this saved plan? You can undo this.")) return;
     if (planned.options.allow_cliff_removal && !confirm("This plan allows cliff removal. Allow it for this preview?")) return;
     if (!migration && !same(controls.build().request, planned.request) && !confirm("Production request differs. Restore the saved inputs and recheck all sites and locks?")) return;
-    propose({ planned, fixed, decisions, sizes, previous: districts, opening: true, accepted: management, label: "opened plan",
-      message: migration ? "Older inputs restored. Sites regenerated without old locks or ore choices." : "Plan reopened. Saved sites and locks rechecked." });
+    propose({ planned, fixed, decisions, sizes, blueprints, previous: districts, opening: true, accepted: management, label: "opened plan",
+      message: migration ? "Older inputs restored. Sites regenerated without old locks or ore choices." : ["Plan reopened. Saved sites and locks rechecked.", lost].filter(Boolean).join(" ") });
   } catch (error) { feedback(error.message, true); }
 });
 $("undo").addEventListener("click", () => step("undo"));

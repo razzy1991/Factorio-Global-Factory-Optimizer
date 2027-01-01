@@ -12,6 +12,7 @@ function crosses(rect, a, b = a) {
 /** Splitters that tie a route to others, with the direction of the idle end along the belt. */
 const taps = ({ from, join }) => [from && { ...from, end: -1 }, join && { ...join, end: 1 }].filter(Boolean);
 
+/** Management edits: also drops the links they changed, and carries the rest over to the new plan. */
 export function invalidateRoutes(proposal, before, after, tier) {
   const { changed, affected_links: affected } = after.management;
   const changedIds = new Set(changed), links = new Set(affected.map(linkKey));
@@ -23,6 +24,11 @@ export function invalidateRoutes(proposal, before, after, tier) {
       for (const route of row.routes) invalid.add(route);
     }
   }
+  return { ...dropRoutes(proposal, footprints, tier, invalid), plan: after };
+}
+
+/** Drops the routes in `invalid` and any that cross these footprints, with every route joined to them. */
+export function dropRoutes(proposal, footprints, tier, invalid = new Set()) {
   for (const route of proposal.routes) {
     const hit = route.path.some((tile, i) => footprints.some((rect) =>
       crosses(rect, tile, tile.type === "input" ? route.path[i + 1] : tile)));
@@ -46,7 +52,7 @@ export function invalidateRoutes(proposal, before, after, tier) {
   const indices = new Map(routes.map((route, i) => [route, i]));
   const moved = (tap) => ({ ...tap, route: indices.get(proposal.routes[tap.route]) });
   const visible = routes.map((r) => r.join || r.from ? { ...r, ...r.from && { from: moved(r.from) }, ...r.join && { join: moved(r.join) } } : r);
-  return { ...proposal, plan: after, entities: routeEntities(visible, tier), rows: proposal.rows.map((row) => ({ ...row, routes: row.routes.filter((r) => indices.has(r)).map((r) => visible[indices.get(r)]) })),
+  return { ...proposal, entities: routeEntities(visible, tier), rows: proposal.rows.map((row) => ({ ...row, routes: row.routes.filter((r) => indices.has(r)).map((r) => visible[indices.get(r)]) })),
     routes: visible,
     invalidated: (proposal.invalidated ?? 0) + invalid.size };
 }

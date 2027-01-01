@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHistory } from "../src/history.mjs";
-import { addOperation, managementRequest, removalBlock } from "../src/management.mjs";
+import { addOperation, managementRequest, removalBlock, ownReserved } from "../src/management.mjs";
 
 const plan = { management: { state: { guards: ["built-1", "protected-1"], options: {
   fixed: { "manual-1": {} }, ore: { "iron-plate-2": [1, 2] },
@@ -32,4 +32,13 @@ test("undo and redo replay the matching opaque state without the historical oper
   assert.deepEqual(managementRequest(plan.management.state, operation), { state: plan.management.state, operation });
   assert.deepEqual(managementRequest(history.undo(next).state.plan.management.state), { state: plan.management.state });
   assert.deepEqual(managementRequest(history.redo(initial).state.plan.management.state), { state });
+});
+
+test("reservations sent for blueprints never accumulate in the management state", () => {
+  const area = (x) => ({ x, y: 0, width: 2, height: 2 });
+  const plan = { status: "complete", management: { changed: [], state: { districts: {}, options: { fixed: {}, reserved: [area(1), area(5)] } } } };
+  assert.deepEqual(ownReserved(plan, [area(1)]).management.state.options, { fixed: {}, reserved: [area(1)] });
+  assert.deepEqual(ownReserved(plan).management.state.options.reserved, []);
+  assert.equal(plan.management.state.options.reserved.length, 2);
+  assert.deepEqual(ownReserved({ status: "complete" }, []), { status: "complete" });
 });

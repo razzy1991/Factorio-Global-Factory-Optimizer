@@ -16,6 +16,7 @@ from unittest.mock import patch
 from experimental.districts.planner import ACCESS
 from experimental.gfoe import api, entities
 from experimental.gfoe.bench_engine import REFERENCE, ask
+from experimental.gfoe.blueprints import DEFAULT_PATH, BlueprintCatalog
 
 FIXTURES = Path(__file__).parent
 
@@ -69,6 +70,7 @@ def reference():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8865)
+    parser.add_argument("--blueprint-catalog", type=Path, default=DEFAULT_PATH, help="Library file, new and temporary for tests")
     parser.add_argument("--plans", type=Path)
     parser.add_argument("--reference", action="store_true")
     args = parser.parse_args()
@@ -78,6 +80,7 @@ def main():
             text = json.dumps(reference(), separators=(",", ":"))
             return (FIXTURES.parent / "tests/belt-reference.json").write_text(text + "\n", encoding="utf-8", newline="\n")
         if not args.plans:
+            api.Handler.library = BlueprintCatalog(args.blueprint_catalog)
             print(f"Stand-in banks on http://127.0.0.1:{args.port}", flush=True)
             return api.ThreadingHTTPServer(("127.0.0.1", args.port), api.Handler).serve_forever()
         args.plans.mkdir(parents=True, exist_ok=True)

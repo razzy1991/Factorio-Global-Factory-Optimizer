@@ -6,7 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
-| Blueprint annotations | Codex | Review | codex/blueprint-annotations | experimental/gfoe/ | From `e11edbc`, code `fa87e66`. Harry reviews [draft #46](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/46) and checks [both entries in Factorio](experimental/gfoe/intelligence/README.md#factorio-check-for-harry). |
+| Manual blueprint placement and shortcuts (PR 1 of 2) | Claude Code | Review | `claude/blueprint-placement` | `experimental/gui/`. Codex keeps `experimental/gfoe/`. | Harry reviews [PR #47](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/47). Hand-drawn belts (PR 2) start only when Harry says so. |
 
 ### Graphical Preview 0.1 backend coordination
 

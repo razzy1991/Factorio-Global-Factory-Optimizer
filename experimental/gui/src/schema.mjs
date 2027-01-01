@@ -28,6 +28,19 @@ const record = (v, f, check) => { object(v, f); for (const [k, x] of Object.entr
 const fields = (v, f, checks) => { object(v, f); for (const [k, check] of Object.entries(checks)) check(v[k], f ? `${f}.${k}` : k); };
 const nullable = (check) => (v, f) => v === null || check(v, f);
 
+export function validateRevisions(data) {
+  each(data, "annotations", (row, field) => {
+    fields(row, field, { key: string, usable: boolean });
+    if (!/^[a-f0-9]{64}$/.test(row.key)) fail(field + ".key", "must be a revision key");
+    if (row.usable) {
+      fields(row, field, { product: string, rate: exact });
+    } else if (row.product !== null || row.rate !== null) {
+      fail(field, "must have null product and rate when unavailable");
+    }
+  });
+  return data;
+}
+
 export function validateHealth(data) {
   object(data, "response");
   oneOf(data.version, [VERSION], "version");

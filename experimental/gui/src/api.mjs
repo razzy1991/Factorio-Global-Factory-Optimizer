@@ -1,5 +1,5 @@
 // The only file that talks to the backend. Contract: experimental/gfoe/API.md
-import { SchemaError, validateCatalog, validateHealth, validateMap, validatePlan, validateReferences } from "./schema.mjs";
+import { SchemaError, validateCatalog, validateHealth, validateMap, validatePlan, validateReferences, validateRevisions } from "./schema.mjs";
 
 export const API_BASE = "http://127.0.0.1:8765";
 export const MAX_BYTES = 64 * 1024 * 1024;
@@ -55,7 +55,7 @@ export function createApi({ base = API_BASE, fetch = globalThis.fetch.bind(globa
     importBlueprints: async (source, text) =>
       read(await call("/api/blueprints", JSON.stringify({ source, text })), (data) => data),
     blueprint: async ({ id, ref }, action, signal) =>
-      read(await call(`/api/blueprints/${id}/${ref}/${action}`, undefined, signal), (data) => data),
+      read(await call(`/api/blueprints/${id}/${ref}/${action}`, undefined, signal), action === "annotations" ? validateRevisions : (data) => data),
     catalog: async (signal) => read(await call("/api/catalog", undefined, signal), validateCatalog),
     references: async (signal) => read(await call("/api/layout-references", undefined, signal), validateReferences),
     health: async (signal) => read(await call("/api/health", undefined, signal), validateHealth),

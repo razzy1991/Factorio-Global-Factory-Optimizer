@@ -48,4 +48,4 @@ The GUI sends `blueprints` as defined in the [engine contract](../gfoe/API.md#bl
 - A report belongs to a placement when `id`, `blueprint`, `ref` and `annotation` match. Position and orientation may differ.
 - Saves add two optional fields to 0.4 and 0.5: `blueprints[].annotation`, and `counted_blueprints: string[]`, the placement IDs the plan reported on. Without the second, none are counted.
 
-**Requested from the backend.** No route lists saved revisions, so the player pastes the key. A picker needs something like `GET /api/blueprints/{id}/{ref}/annotations` returning `{key, usable, product, rate}[]` for the active game data.
+**Saved revision.** Opening the picker reads `GET /api/blueprints/{id}/{ref}/annotations` for the placed copy. The backend returns `{key, usable, product, rate}[]` newest first for the active game data. Unusable rows are disabled. Choosing a row or entering a key updates the same placement field. **Original settings** clears the key. A failed read offers Retry and keeps manual entry available.

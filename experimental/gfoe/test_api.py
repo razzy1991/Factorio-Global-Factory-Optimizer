@@ -59,6 +59,17 @@ class ApiTests(unittest.TestCase):
         self.call("map", 400, bridge(), origin="https://outside.invalid")
         self.call("missing", 404, method="GET")
 
+    def test_empty_revisions_are_json_over_http(self):
+        from .test_blueprints import blueprint, exchange
+
+        with tempfile.TemporaryDirectory() as folder:
+            library = api.BlueprintCatalog(f"{folder}/library.sqlite3")
+            library.import_text("synthetic", exchange(blueprint()))
+            item, = library.entries()
+            path = f"blueprints/{item['id']}/{item['ref']}/annotations"
+            with patch.object(api.Handler, "library", library):
+                self.assertEqual(self.call(path, 200, method="GET"), [])
+
     def test_identity_reads_git_and_survives_without_it(self):
         identity = api.identity.__wrapped__  # without the per-process cache
         with tempfile.TemporaryDirectory() as folder:

@@ -1040,6 +1040,44 @@ function editBelt(panel, b) {
   ].filter(Boolean));
 }
 
+function revisionPicker(b) {
+  let loading = false;
+  const status = el("p", { className: "dim", role: "status" });
+  const picker = el("select", { "aria-label": "Saved revision", hidden: true,
+    onchange: (e) => annotate(b, e.target.value) });
+  const manual = el("input", { type: "text", value: b.annotation ?? "", placeholder: "Paste revision key",
+    spellcheck: false, "aria-label": "Revision key", onchange: (e) => annotate(b, e.target.value) });
+  const details = el("details", { open: Boolean(b.annotation), ontoggle: () => {
+    if (details.open && details.isConnected) load();
+  } }, el("summary", {}, "Saved revision"), status, picker, manual);
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    picker.hidden = true;
+    status.textContent = "Loading saved revisions…";
+    try {
+      const rows = await realApi.blueprint({ id: b.blueprint, ref: b.ref }, "annotations", AbortSignal.timeout(8000));
+      if (!details.isConnected) return;
+      status.textContent = rows.length ? "Newest first · Replan to apply." : "No saved revisions for this copy.";
+      if (!rows.length) return;
+      picker.replaceChildren(el("option", { value: "" }, "Original settings"),
+        ...rows.map(({ key, usable, product, rate }) => el("option", { value: key, disabled: !usable },
+          `${usable ? itemName(product) + " · " + rate + "/min" : "Unavailable"} · ${key.slice(0, 8)}`)));
+      if (b.annotation && !rows.some((r) => r.key === b.annotation))
+        picker.append(el("option", { value: b.annotation, disabled: true }, "Manual key · " + b.annotation.slice(0, 8)));
+      picker.value = b.annotation ?? "";
+      picker.hidden = false;
+    } catch (error) {
+      if (details.isConnected) status.replaceChildren("Couldn't load revisions. " + error.message,
+        el("button", { type: "button", onclick: load }, "Retry"));
+    } finally {
+      loading = false;
+    }
+  }
+  return details;
+}
+
 function editBlueprint(panel, b) {
   const { lost } = drawn(b), { tag, lines } = standing(b), button = (label, onclick, title) => el("button", { type: "button", onclick, title }, label);
   panel.replaceChildren(...[
@@ -1052,10 +1090,7 @@ function editBlueprint(panel, b) {
     ...lines.map((line) => el("p", { className: "dim" }, line)),
     el("p", { className: "dim" }, ground().ports.filter((p) => p.site === b.id).map((p) => `${p.kind === "in" ? "Takes" : "Gives"} ${p.items.map(itemName).join(", ")}`).join(" · ")
       || "No verified belt ports. Belts beside it stay unconnected."),
-    el("details", { open: Boolean(b.annotation) }, el("summary", {}, "Saved revision"),
-      el("input", { type: "text", value: b.annotation ?? "", placeholder: "Revision key", spellcheck: false, "aria-label": "Revision key",
-        onchange: (e) => annotate(b, e.target.value) }),
-      el("p", { className: "dim" }, "Paste the key from the annotation tool when the blueprint does not name its own recipe or ports.")),
+    revisionPicker(b),
     button("Rotate 90°", () => rotateSelection(1), "R, or Shift+R for counterclockwise"),
     button("Copy", () => copyBlueprint(b), "Q"),
     button("Delete", () => deleteBlueprint(b), "Delete"),

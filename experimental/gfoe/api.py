@@ -125,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
     library = BlueprintCatalog()
 
     def reply(self, status, payload):
-        data = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode() if payload else b""
+        data = json.dumps(payload, allow_nan=False, separators=(",", ":")).encode() if payload is not None else b""
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))

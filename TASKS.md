@@ -6,6 +6,7 @@ Who is working on what. MASTER.md records what has been verified; this file reco
 
 | Task | Owner | Status | Branch | Files or area | Next step |
 |---|---|---|---|---|---|
+| Shared map exporter v0.1 | Codex | Working | `codex/map-exporter-integration` | integrations/map-exporter, GFOE map import | Port Format 2 and test GUI |
 | Load the global Codex rules in Claude | Claude Code | Review | `claude/shared-agent-rules` | CLAUDE.md, TASKS.md | Harry reviews the draft pull request |
 
 ### Graphical Preview 0.1 backend coordination

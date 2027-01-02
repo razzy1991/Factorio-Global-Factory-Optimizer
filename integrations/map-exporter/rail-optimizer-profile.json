@@ -1,0 +1,62 @@
+{
+  "format": "factorio-rail-optimizer-profile-v1",
+  "target_game": "Factorio Space Age 2.1.19",
+  "network": {
+    "style": "two-way-dual-track",
+    "mainline_rails": 2,
+    "traffic_side": "right",
+    "directionality": "one-way-per-rail",
+    "allow_three_way_junctions": true,
+    "allow_four_way_intersections": true,
+    "prefer_shared_mainlines": true,
+    "favor_reusable_junction_templates": true,
+    "reserve_expansion_corridors": true,
+    "clean_slate": true,
+    "unloading_architecture": "hybrid"
+  },
+  "signaling": {
+    "rail_signals": true,
+    "chain_rail_signals": true,
+    "chain_before_conflicting_intersections": true,
+    "chain_inside_conflict_zones_as_needed": true,
+    "rail_signal_on_safe_intersection_exits": true,
+    "junction_exit_clearance": "at-least-full-train-length",
+    "mainline_block_length": "based-on-train-length-and-braking-distance",
+    "blueprint_signals_require_validation": true
+  },
+  "trains": {
+    "configurable_in_app": true,
+    "default": null,
+    "selection": "optimize"
+  },
+  "optimization": {
+    "objective": "balanced",
+    "score_weights": {
+      "construction_cost": 0.4,
+      "estimated_travel_time": 0.4,
+      "future_expandability": 0.2
+    },
+    "normalize_components_before_weighting": true,
+    "include_intersection_delay": true,
+    "include_landfill_and_demolition_costs": true,
+    "rank_ore_patches_by_supply_potential": true,
+    "allow_weights_to_be_adjusted_in_app": true,
+    "resource_patch_selection": "all"
+  },
+  "build_constraints": {
+    "treat_ungenerated_chunks_as": "unknown-not-buildable-by-default",
+    "avoid_existing_factory_entities": true,
+    "avoid_water_by_default": true,
+    "allow_landfill_as_configurable_option": false,
+    "allow_elevated_rails_as_configurable_option": true,
+    "preserve_existing_rails_when_practical": false,
+    "allow_tree_removal": true,
+    "allow_cliff_removal": true
+  },
+  "status": "Design profile; not a working route solver or blueprint generator",
+  "regional_export": {
+    "radius_chunks": 64,
+    "scan_mode": "existing",
+    "center": "player"
+  }
+}

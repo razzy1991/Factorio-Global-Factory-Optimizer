@@ -1,7 +1,7 @@
 {
   "name": "map-exporter",
-  "version": "0.5.0",
-  "title": "Map Exporter - Rail Optimizer Snapshot",
+  "version": "0.6.0",
+  "title": "Map Exporter - GFOE and FRO",
   "author": "you",
   "factorio_version": "2.1",
   "description": "Exports Nauvis terrain, precise water/rocks, player structures, existing rails, stations, signals and trains as JSON for an external rail optimizer. Read-only. Adds native factory screenshot and atlas commands. Georeferenced midday atlas manifests and isolated capture folders. Regional exports and georeferenced regional imagery.",

@@ -273,7 +273,7 @@ local function parse_request(event, legacy)
     scan_mode = scan_mode, legacy = legacy, all_generated = all_generated }
 end
 
-local function export_map(opts)
+local function begin_scan(opts)
   local player = opts.player
   local surface = game.surfaces["nauvis"]
   if not surface then say(player, "Map Exporter: Nauvis surface not found."); return end
@@ -283,7 +283,7 @@ local function export_map(opts)
     say(player, "Map Exporter: move your character to Nauvis, or use the 'spawn' center option.")
     return
   end
-  local center = (opts.center_mode == "player") and player.position or spawn
+  local center = opts.center or (opts.center_mode == "player") and player.position or spawn
   local cx0, cy0 = math.floor(center.x / CHUNK), math.floor(center.y / CHUNK)
   local radius = opts.radius
   local minx,miny,maxx,maxy = cx0-radius,cy0-radius,cx0+radius,cy0+radius
@@ -299,16 +299,20 @@ local function export_map(opts)
     if #chunks==0 then say(player,"No generated chunks."); return end
   end
 
-  if opts.scan_mode == "generate" then
+  if not opts.gui and opts.scan_mode == "generate" then
     say(player, "Map Exporter: generating terrain; the game may pause on large scans.")
     surface.request_to_generate_chunks(center, radius)
     surface.force_generate_chunk_requests()
-  else
+  elseif not opts.gui then
     say(player, "Map Exporter: scanning already-generated chunks (unexplored space stays unknown)...")
   end
 
   storage.regional_sequence = (storage.regional_sequence or 0)+1
   local id = string.format("nauvis-%s-t%d-%d", tostring(surface.map_gen_settings.seed),game.tick,storage.regional_sequence)
+  if opts.gui then
+    storage.random = storage.random or game.create_random_generator()
+    id = id .. "-" .. storage.random(1, 2147483647)
+  end
   local result = {
     dataset_id=id, tick=game.tick, extent_mode=opts.all_generated and "all" or "radius",
     format_version = 2, exporter_version = "0.5.0", surface = surface.name,
@@ -330,12 +334,23 @@ local function export_map(opts)
   for _, key in ipairs({"resources", "cliffs", "enemy_spawners", "rocks", "rails",
     "rail_supports", "rail_signals", "train_stops", "rolling_stock",
     "structures", "entity_ghosts"}) do seen[key] = {} end
-  local trains_seen = {}
-  if not opts.all_generated then
-    for cx=minx,maxx do for cy=miny,maxy do chunks[#chunks+1]={x=cx,y=cy} end end
-  end
-  for _,chunk in ipairs(chunks) do
-      local cx,cy=chunk.x,chunk.y
+  local width = maxx - minx + 1
+  return {surface=surface, result=result, seen=seen, trains_seen={}, chunks=chunks,
+    minx=minx, miny=miny, width=width, total=opts.all_generated and #chunks or width*(maxy-miny+1),
+    cursor=0, player=player, gui=opts.gui, atlas=opts.atlas}
+end
+
+local function scan_batch(job, limit)
+  local surface, result, seen, trains_seen = job.surface, job.result, job.seen, job.trains_seen
+  local last = math.min(job.total, job.cursor + limit)
+  for i=job.cursor,last-1 do
+      local chunk = job.chunks[i+1]
+      local cx = chunk and chunk.x or job.minx + math.floor(i / job.width)
+      local cy = chunk and chunk.y or job.miny + i % job.width
+      if job.gui and result.scan_mode == "generate" and not surface.is_chunk_generated({cx,cy}) then
+        surface.request_to_generate_chunks({cx*CHUNK+16,cy*CHUNK+16}, 0)
+        surface.force_generate_chunk_requests()
+      end
       if surface.is_chunk_generated({ cx, cy }) then
         result.chunks_scanned = result.chunks_scanned + 1
         result.generated_chunks[#result.generated_chunks + 1] = { x = cx, y = cy }
@@ -351,20 +366,21 @@ local function export_map(opts)
         result.chunks_missing = result.chunks_missing + 1
       end
   end
-  if opts.all_generated then result.chunks_missing=(maxx-minx+1)*(maxy-miny+1)-result.chunks_scanned end
+  job.cursor = last
+end
+
+local function finish_scan(job)
+  local result, player = job.result, job.player
+  local id, b = result.dataset_id, result.bounds
+  local area = (b.right_bottom.x-b.left_top.x)*(b.right_bottom.y-b.left_top.y)
+  result.chunks_missing = area / (CHUNK*CHUNK) - result.chunks_scanned
   result.water_cells = cells_to_list(result.water_cells)
   result.tree_cells = cells_to_list(result.tree_cells)
   table.sort(result.water_runs, function(a, b)
     if a.y == b.y then return a.x < b.x end
     return a.y < b.y
   end)
-  local filename
-  if opts.legacy then
-    filename = "nauvis-map-" .. tostring(result.seed) .. ".json"
-  else
-    filename = "nauvis-rail-map-" .. tostring(result.seed) .. ".json"
-  end
-  filename = "regional-export/" .. id .. "/map.json"
+  local filename = "regional-export/" .. id .. "/map.json"
   helpers.write_file(filename, helpers.table_to_json(result), false, player and player.index or nil)
   storage.latest_region = {id=id,bounds=result.bounds,seed=result.seed,surface=result.surface,tick=result.tick}
   say(player, string.format(
@@ -374,6 +390,15 @@ local function export_map(opts)
     #result.rails, #result.rail_signals, #result.train_stops,
     #result.structures, #result.water_runs
   ))
+end
+
+local function export_map(opts)
+  if storage.job then say(opts.player, "Map Exporter: export already running."); return end
+  local job = begin_scan(opts)
+  if job then
+    scan_batch(job, job.total)
+    finish_scan(job)
+  end
 end
 
 commands.add_command("export_rail_map",
@@ -550,12 +575,10 @@ commands.add_command("capture_factory_atlas",
   end)
 
 -- Regional imagery is opt-in, one resolution per request, with a hard batch cap.
-commands.add_command("capture_region", " /capture_region [zoom] [resolution] [preview|capture]", function(event)
-  local player=screenshot_player(event)
-  if not player then return end
+local function capture_region(player, parameter)
   local region=storage.latest_region
   if not region or region.seed~=player.surface.map_gen_settings.seed then player.print("Export a regional map first."); return end
-  local a=args_of(event.parameter)
+  local a=args_of(parameter)
   local zoom,w,h=parse_screenshot_dimensions(a[1] or "0.0625",a[2] or "2048",a[2] or "2048",player)
   if not zoom then return end
   local mode=a[3] or "preview"
@@ -585,4 +608,188 @@ commands.add_command("capture_region", " /capture_region [zoom] [resolution] [pr
   end end
   helpers.write_file(dir.."atlas-manifest.json",helpers.table_to_json(m),false,player.index)
   player.print("Requested screenshots in script-output/"..dir.."; wait for all PNGs.")
+end
+
+commands.add_command("capture_region", " /capture_region [zoom] [resolution] [preview|capture]", function(event)
+  local player = screenshot_player(event)
+  if player then capture_region(player, event.parameter) end
 end)
+
+local presets = {16, 32, 64, 128}
+local modes = {"player", "spawn", "custom"}
+
+local function request(player, settings)
+  local radius = tonumber(settings.radius)
+  if not radius or radius % 1 ~= 0 or radius < 2 or radius > MAX_RADIUS then
+    return nil, "Enter a whole radius from 2 to 128."
+  end
+  if player.surface.name ~= "nauvis" then return nil, "Move to Nauvis to export." end
+  local mode = modes[settings.mode]
+  if not mode then return nil, "Choose a center." end
+  local center = player.position
+  if mode == "spawn" then center = player.force.get_spawn_position(player.surface) end
+  if mode == "custom" then
+    local x, y = tonumber(settings.x), tonumber(settings.y)
+    if not x or not y or not (math.abs(x) < 1000000 and math.abs(y) < 1000000) then
+      return nil, "Enter valid world coordinates."
+    end
+    center = {x=x, y=y}
+  end
+  local side = radius*2+1
+  if settings.atlas and side > 222 then return nil, "Atlas exceeds 64 images. Use radius 110 or less." end
+  return {player=player, radius=radius, center_mode=mode, center=center, gui=true,
+    scan_mode=settings.generate and "generate" or "existing", atlas=settings.atlas}
+end
+
+local function refresh(player)
+  local frame = player.gui.screen.map_exporter
+  if not frame then return end
+  local form = frame.form
+  local settings = {radius=form.radius.text, mode=form.center.selected_index,
+    x=form.coords.x.text, y=form.coords.y.text, generate=form.generate.state, atlas=form.atlas.state}
+  form.coords.visible = settings.mode == 3
+  form.confirm.visible = settings.generate
+  local opts, error_message = request(player, settings)
+  local job = storage.job
+  form.actions.start.enabled = not job and opts ~= nil and (not settings.generate or form.confirm.state)
+  form.actions.cancel.enabled = job ~= nil and job.player == player
+  form.progress.visible = job ~= nil
+  if job then
+    form.progress.value = job.cursor / job.total
+    form.status.caption = string.format("Scanning %d / %d chunks",job.cursor,job.total)
+  else
+    form.status.caption = error_message or (storage.messages or {})[player.index] or ""
+  end
+  local side = opts and (opts.radius*2+1)
+  form.size.caption = side and string.format("%d × %d tiles · %d chunks",side*32,side*32,side*side) or ""
+  return opts, settings
+end
+
+local function open(player)
+  local screen = player.gui.screen
+  if screen.map_exporter then screen.map_exporter.destroy(); return end
+  local saved = (storage.settings or {})[player.index] or {mode=1,radius="16",x="0",y="0"}
+  local frame = screen.add{type="frame",name="map_exporter",caption="Map Exporter",direction="vertical"}
+  frame.auto_center = true
+  local form = frame.add{type="flow",name="form",direction="vertical"}
+  form.add{type="label",name="surface_info",caption=player.surface.name.." · Seed "..tostring(player.surface.map_gen_settings.seed)}
+  form.add{type="drop-down",name="center",items={"Player position","Spawn position","Custom coordinates"},selected_index=saved.mode}
+  local coords = form.add{type="flow",name="coords",direction="horizontal"}
+  for _,axis in ipairs({"x","y"}) do
+    coords.add{type="label",caption=axis:upper()}
+    coords.add{type="textfield",name=axis,text=saved[axis]}.style.width = 110
+  end
+  form.add{type="label",caption="Radius in chunks"}
+  local buttons = form.add{type="flow",direction="horizontal"}
+  for _,radius in ipairs(presets) do
+    buttons.add{type="button",name="radius_"..radius,caption=tostring(radius)}
+  end
+  form.add{type="textfield",name="radius",text=saved.radius}.style.width = 100
+  form.add{type="label",name="size"}
+  form.add{type="checkbox",name="generate",caption="Generate missing chunks (off = existing only)",state=saved.generate or false}
+  form.add{type="checkbox",name="confirm",caption="Confirm terrain generation for this export",state=false}
+  form.add{type="checkbox",name="atlas",caption="Screenshot atlas (up to 64 images)",state=saved.atlas or false}
+  form.add{type="label",caption="script-output/regional-export/<id>/map.json"}
+  form.add{type="progressbar",name="progress"}.style.width = 320
+  local status = form.add{type="label",name="status"}
+  status.style.single_line = false
+  status.style.maximal_width = 360
+  local actions = form.add{type="flow",name="actions",direction="horizontal"}
+  actions.add{type="button",name="start",caption="Export",style="confirm_button"}
+  actions.add{type="button",name="cancel",caption="Cancel export"}
+  actions.add{type="button",name="close",caption="Close"}
+  player.opened = frame
+  refresh(player)
+end
+
+script.on_event(defines.events.on_player_changed_surface,function(event)
+  local player = game.get_player(event.player_index)
+  local frame = player.gui.screen.map_exporter
+  if frame then
+    frame.form.surface_info.caption = player.surface.name.." · Seed "..tostring(player.surface.map_gen_settings.seed)
+    frame.form.confirm.state = false
+    refresh(player)
+  end
+end)
+
+local function toolbar(player)
+  if not player.gui.top.map_exporter_button then
+    player.gui.top.add{type="button",name="map_exporter_button",caption="Export map"}
+  end
+end
+
+local function setup()
+  for _,player in pairs(game.players) do toolbar(player) end
+end
+script.on_init(setup)
+script.on_configuration_changed(setup)
+script.on_event(defines.events.on_player_created,function(event) toolbar(game.get_player(event.player_index)) end)
+
+local function report(player,message)
+  storage.messages = storage.messages or {}
+  storage.messages[player.index] = message
+  player.print("Map Exporter: "..message)
+end
+
+local function handle(event)
+  local element = event.element
+  if not element or not element.valid then return end
+  local player = game.get_player(event.player_index)
+  if element.get_mod() ~= script.mod_name then return end
+  local name = element.name
+  if element == player.gui.top.map_exporter_button then open(player); return end
+  local frame = player.gui.screen.map_exporter
+  if not frame then return end
+  local parent = element
+  while parent and parent ~= frame do parent = parent.parent end
+  if not parent then return end
+  if name == "close" or event.name == defines.events.on_gui_closed then frame.destroy(); return end
+  local form = frame.form
+  local radius = name:match("^radius_(%d+)$")
+  if radius then form.radius.text = radius end
+  if name == "cancel" and storage.job and storage.job.player == player then
+    storage.job = nil
+    report(player,"Export cancelled.")
+  elseif name == "start" and not storage.job then
+    local opts, settings = refresh(player)
+    if opts and form.actions.start.enabled then
+      form.confirm.state = false
+      storage.settings = storage.settings or {}
+      storage.settings[player.index] = settings
+      local ok, job = pcall(begin_scan,opts)
+      if ok then storage.job = job else report(player,tostring(job)) end
+    end
+  elseif name ~= "confirm" then
+    form.confirm.state = false
+  end
+  refresh(player)
+end
+
+script.on_event({defines.events.on_gui_click, defines.events.on_gui_closed,
+  defines.events.on_gui_text_changed, defines.events.on_gui_checked_state_changed,
+  defines.events.on_gui_selection_state_changed},handle)
+
+local function advance(job)
+  scan_batch(job,job.result.scan_mode == "generate" and 1 or 16)
+  if job.cursor < job.total then return end
+  finish_scan(job)
+  storage.job = nil
+  report(job.player,"Saved "..job.result.dataset_id.."/map.json")
+  if job.atlas then
+    if job.player.surface ~= job.surface then error("Map saved. Return to Nauvis to capture the atlas.") end
+    capture_region(job.player,"0.0625 2048 capture")
+  end
+end
+
+local function tick()
+  local job = storage.job
+  if not job then return end
+  if not job.player.valid or not job.surface.valid then storage.job = nil; return end
+  local ok, err = pcall(advance,job)
+  if not ok then
+    storage.job = nil
+    report(job.player,"Export error: "..tostring(err))
+  end
+  refresh(job.player)
+end
+script.on_event(defines.events.on_tick,tick)

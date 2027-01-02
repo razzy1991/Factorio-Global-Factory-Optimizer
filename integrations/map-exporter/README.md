@@ -1,3 +1,26 @@
+# Shared map exporter 0.6.0
+
+For Factorio 2.1 on Nauvis. Install [map-exporter_0.6.0.zip](map-exporter_0.6.0.zip) in the Factorio mods folder and enable it. Disable older map-exporter versions. Back up the save first. GFOE hosts future shared development. FRO can keep using its bundled exporter.
+
+1. Click **Export map** in the top toolbar. Choose player, spawn or custom world coordinates. The center chunk and radius on each side give a square of (2 × radius + 1) chunks, each 32 tiles wide.
+2. Select a preset or type an integer from 2 to 128. The first export uses existing terrain only. Settings are saved per player in the save. Generation requires a fresh confirmation each time. It creates permanent terrain and can be slow. Cancel stops future batches.
+3. Optionally enable the screenshot atlas. Use radius 110 or less. Wait for the PNGs alongside the manifest. Images can extend beyond the target and reflect the completion tick.
+4. Click **Export**. Closing the window leaves the job running. Reopen it to see progress or cancel. Keep the game running until completion. Load `script-output/regional-export/<id>/map.json` through the existing GFOE map import or FRO map loader. On Windows the default root is `%APPDATA%\Factorio`.
+
+The GUI scans 16 chunks per tick, or one at a time for generation. The final sort and JSON write can pause the game. Entities can move during a scan. All Format 2 layers travel together to protect infrastructure. The exporter records entity geometry, force and direction, but lacks machine recipes, module slots, priorities, circuit settings and inventories. Unknown chunks remain blocked. GFOE limits map requests to 64 MiB and 64 million tiles. Radius 128 exceeds the tile limit. Replaying the same save at the same tick may reuse a deterministic identifier.
+
+## Provenance
+
+Ported from [FRO bridge/map-exporter_0.5.0.zip](https://github.com/razzy1991/Factorio-Railway-Optimizer/blob/6e1571befba96628707b569e7df83c7529c78572/bridge/map-exporter_0.5.0.zip), SHA-256 `4d45f0fe4db587e3df9715d924861b316d472924b8bfe98b9c7cf9d8cbd9baa9`. The archive contains no license file. Original author metadata and profile retained. Format 2 retains the upstream exporter_version 0.5.0 for compatibility.
+
+## Checks
+
+Factorio 2.1.23, disposable seed 123, headless RCON. Tested both export commands and all-generated mode. The radius-16 export covered 196 generated and 893 missing chunks. A temporary Lua harness exercised radius and coordinate validation, a negative center, batch boundaries and one explicit generation request. GFOE normalized the resulting maps. Run `python -m unittest experimental.gfoe.test_map_export` from the repository root.
+
+Graphical interaction, screenshots, cancellation and mid-job save/load remain unverified. No FRO browser session was run.
+
+## Original console reference
+
 # Map Exporter 0.5.0
 
 Install ZIP in Factorio mods folder, replacing older version.
@@ -19,7 +42,7 @@ A **read-only** mod extending your original `map-exporter_0.1.1` for Factorio 2.
 ## Installation
 
 1. **Back up your save.** Remove or disable any old map-exporter version so only one version of this mod is installed.
-2. Place `map-exporter_0.4.0.zip` in your Factorio `mods` folder and enable it in the game's Mods menu.
+2. Place `map-exporter_0.6.0.zip` in your Factorio `mods` folder and enable it in the game's Mods menu.
 3. Load the Nauvis save; stand roughly in the **center of your existing factory**.
 4. Open the in-game console (`~`) and enter:
 

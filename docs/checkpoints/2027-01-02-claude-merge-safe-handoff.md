@@ -1,6 +1,6 @@
 # Merge-safe handoff
 
-Draft pull request from `f837c9f`. Only documentation changed.
+[PR #55](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/55) from `f837c9f`. Only documentation changed.
 
 - Pull requests no longer edit MASTER.md or TASKS.md. Each one adds its own file here instead, so two pull requests no longer conflict over those files.
 - The open pull requests are the list of active work. Each one's description gives its owner, status and next step.

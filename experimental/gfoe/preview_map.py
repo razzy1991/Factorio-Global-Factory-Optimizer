@@ -59,8 +59,34 @@ def boxes(row, kind):
         yield boxed(row["secondary_box"], kind)
 
 
+def validate_export(data, bounds):
+    """Check full bridge snapshots while retaining older, partial preview inputs."""
+    if "format_version" not in data:
+        return
+    require(type(data["format_version"]) is int and data["format_version"] == 2,
+            "Expected map format_version 2")
+    if "exporter_version" not in data and "chunks_scanned" not in data:
+        return
+    for layer in (*LAYERS, "generated_chunks", "resources", "water_runs", "enemy_spawners"):
+        require(layer in data, f"Incomplete Format 2 export: missing {layer}")
+    x, y, r, b = bounds
+    require(all(value % 32 == 0 for value in bounds), "Expected chunk-aligned export bounds")
+    chunks = set()
+    for row in entries(data, "generated_chunks"):
+        cx, cy = point(row, True)
+        require(x <= cx * 32 < r and y <= cy * 32 < b, "Generated chunk outside export bounds")
+        require((cx, cy) not in chunks, "Duplicate generated chunk")
+        chunks.add((cx, cy))
+    total = (r - x) * (b - y) // 1024
+    for key, expected in (("chunks_scanned", len(chunks)), ("chunks_missing", total - len(chunks))):
+        require(type(data.get(key)) is int and data[key] == expected,
+                f"Invalid {key} for generated_chunks and bounds")
+    require(chunks, "No generated chunks. Choose a center on generated terrain.")
+
+
 def normalize(data):
     x, y, r, b = bounds_of(data)
+    validate_export(data, (x, y, r, b))
     terrain, resources, structures = [], [], []
     if "water_runs" in data or "water_cells" in data:
         for row in entries(data, "generated_chunks"):

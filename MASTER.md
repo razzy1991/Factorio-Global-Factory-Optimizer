@@ -1,13 +1,10 @@
-﻿# GFOE - Current handoff
-## Shared map exporter v0.1 · Draft PR #54
+﻿# GFOE - Handoff
 
-[Installation, usage and provenance](integrations/map-exporter/README.md) · [Factorio 2.1 mod](integrations/map-exporter/map-exporter_0.6.0.zip)
+New checkpoints go in [docs/checkpoints](docs/checkpoints/README.md), one file per pull request, newest last by name. This file keeps the checkpoints up to 1 January 2027 and changes only when Harry asks. Task pull requests do not edit it.
 
-GFOE hosts the shared FRO Format 2 exporter. Use the Nauvis toolbar for batched exports. The existing preview importer checks coverage and required protection layers. On a disposable seed 123 save, three headless RCON exports matched FRO 0.5.0 field for field. GFOE normalized the exports and passed three focused tests at `76febcc`. The GUI request and batch logic ran in a temporary Lua harness. Graphical interaction, screenshots, cancellation and mid-job reload still need manual checks. Radius 128 exceeds the GFOE preview limit. Machine settings and recipes are absent upstream.
+## Checkpoint · Blueprints count toward production in the GUI (merged #51)
 
-## Previous checkpoint · Blueprints count toward production in the GUI
-
-[Draft PR #51](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/51) from `73c478d`. Code checked at `d05aa81`. [Use, limits and replay](experimental/gui/README.md#blueprints-that-count-toward-production) · [Counted](experimental/gui/screenshots/production-counted.png) · [Belt to a district](experimental/gui/screenshots/production-belt.png)
+[Merged PR #51](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/51) from `73c478d`. Code checked at `d05aa81`. [Use, limits and replay](experimental/gui/README.md#blueprints-that-count-toward-production) · [Counted](experimental/gui/screenshots/production-counted.png) · [Belt to a district](experimental/gui/screenshots/production-belt.png)
 
 - Generate and Replan send placed `blueprints`. The page shows each one's rate and needs, or why it reserves space only. Only `experimental/gui/` changed.
 - A saved annotation key can be pasted per blueprint. Belts connect to the verified ports it names.
@@ -17,7 +14,7 @@ GFOE hosts the shared FRO Format 2 exporter. Use the Nauvis toolbar for batched 
 
 **Not verified.** Advanced circuit blueprints in the page, private maps and blueprints, sustained delivery, or anything in Factorio. Python is unchanged and left to CI. Keys must come from the annotation CLI, because no route lists them.
 
-Next: Harry's review.
+Merged 1 January 2027.
 
 ## Previous checkpoint · Manual belt placement (PR 2 of 2)
 
@@ -381,7 +378,7 @@ Benchmark: python -B -m experimental.gfoe benchmark --out repeat.json
 ## Review boundary
 Keep FRO and the smelter optimizer read-only. Default cliff protection applies. Further development and deployment require separate approval.
 
-## Graphical Preview 0.1 frontend (Claude Code) - 2026-12-29 (Review)
+## Graphical Preview 0.1 frontend (Claude Code) - 2026-12-29 (merged #12)
 
 [PR #12](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/12) · [Launch, use and limits](experimental/gui/README.md). A local web page for importing a map export, editing a v0.1 production request and reviewing proposed districts. Start `0467ca7`. All code is under `experimental/gui/`. Planners, backend and CI are unchanged.
 
@@ -390,13 +387,13 @@ Keep FRO and the smelter optimizer read-only. Default cliff protection applies. 
 - Dragging the developed map (211,367 entries) kept the full 144 Hz at seven zoom levels.
 - Plans are nominal rates with estimated footprints. Nothing was checked in Factorio. Stop for Harry's review.
 
-## GUI tests in CI (Claude Code) - 2026-12-29 (Review)
+## GUI tests in CI (Claude Code) - 2026-12-29 (merged #13)
 
 [PR #13](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/13). A separate `gui` job in `.github/workflows/tests.yml` runs `node --test` in `experimental/gui/` on Node 22 for every pull request. All 94 tests passed in a fresh LF clone, and adding a product to `recipes.py` there made them fail as intended. Stop for Harry's review.
 
-## Separate checkpoint · RC5 plan with exported data (Review)
+## Separate checkpoint · RC5 plan with exported data (merged #35)
 
-[Draft PR #35](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/35), baseline `1521472` (merged #34). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
+[Merged PR #35](https://github.com/razzy1991/Factorio-Global-Factory-Optimizer/pull/35), baseline `1521472` (merged #34). [Design](docs/RATE_CALCULATOR_INTEGRATION_DESIGN.md).
 
 - `Start-GFOE.ps1 -GameData <file>` plans with [exported game data](GAME_INTELLIGENCE.md#plan-with-it). Without it, GFOE uses the built-in tables and all 160 saved responses are unchanged.
 - One `Catalog` is passed from the API to every calculation, so a plan never mixes sources. A test scales every recipe and speed without changing any rate, and the plan must stay the same.
